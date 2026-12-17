@@ -128,8 +128,8 @@ LRU eviction/bounds, and cache/uncached parity. UI tests also assert repeated `s
 
 - Issue capture: no candidates produced by this plan; plan-end batch
   `Issues: created 0; commented 0; skipped 0; previously declined 0; held privately 0; failed 0; deferred 0`.
-- Issue closes: `gh:212` recorded as `awaiting merge` (direct push to `develop`, no PR); the issue
-  remains open pending merge/approval.
+- Issue closes: `gh:212` recorded as `closed #212` (`completed`) after explicit approval; direct
+  push to `develop` with no PR; closing comment posted with verified summary and commit list.
 - CI watches: `4a5ae1d32` red (ours) — stale skill API references, fixed in `78c110f1c`;
   `78c110f1c` run `50117394553` green after rerunning two transiently failed jobs (Ubuntu Node 22
   docs-site Code Editor assertions and Windows Node 24 build host exit `-1073741502`). See

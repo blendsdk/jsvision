@@ -57,4 +57,4 @@ full docs-site unit suite 146 files / 1800 tests pass on Node 22, the 4 affected
 
 | Issue | PR | Commits | Branch | State |
 |-------|----|---------|--------|-------|
-| gh:212 | — (direct push to integration branch; no PR) | d9c383583, 0a6f0fad3, da22de5b8, 8d29659d8, 525d39034, 5a4ca7221, 4a5ae1d32, 15c4fd09d, 78c110f1c | develop | awaiting merge |
+| gh:212 | — (direct push to integration branch; no PR) | d9c383583, 0a6f0fad3, da22de5b8, 8d29659d8, 525d39034, 5a4ca7221, 4a5ae1d32, 15c4fd09d, 78c110f1c, ff32d55fb | develop | closed #212 |
