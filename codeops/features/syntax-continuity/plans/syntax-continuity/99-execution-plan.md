@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 23:17
-> **Progress**: 6/15 tasks (40%)
+> **Last Updated**: 2026-12-17 23:23
+> **Progress**: 8/15 tasks (53%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -77,8 +77,8 @@ presentation syntax, reuse previous exact scheduler results in the showcase, and
 **Objective**: Turn spec oracles green, add edge/lifecycle/Unicode/hostile/perf coverage, and verify Phase 1.
 
 - [x] 1.3.1 Turn `packages/code-editor/src/ui/syntax-continuity.spec.test.ts` green by fixing implementation only; never edit spec expectations to match behavior. (gh:194) ✅ (completed: 2026-12-17 23:17; spec 7/7 green; code-editor existing impl test green)
-- [ ] 1.3.2 Add `packages/code-editor/src/syntax-rebase.impl.test.ts` covering insertion/deletion/replacement table, boundary/intersection matrix, multi-edit original coordinates, surrogate/combining/wide/ASCII UTF-16 cases, hostile/excessive input, immutable ordered output, history clearing, degraded/stale/foreign/rejected lifecycle, and counter invariants. (gh:194)
-- [ ] 1.3.3 Add `packages/code-editor/src/syntax-rebase.perf.test.ts` covering near-100,000-span/5,000-edit worst case, repeated single-character edit over large spans, retention/counter checks; verify Phase 1 with focused tests plus `yarn workspace @jsvision/code-editor typecheck`, `yarn workspace @jsvision/code-editor test`, and `yarn workspace @jsvision/code-editor check:docs`. (gh:194)
+- [x] 1.3.2 Add `packages/code-editor/src/syntax-rebase.impl.test.ts` covering insertion/deletion/replacement table, boundary/intersection matrix, multi-edit original coordinates, surrogate/combining/wide/ASCII UTF-16 cases, hostile/excessive input, immutable ordered output, history clearing, degraded/stale/foreign/rejected lifecycle, and counter invariants. (gh:194) ✅ (completed: 2026-12-17 23:23; 24 impl tests pass covering table/Unicode/hostile/controller lifecycle)
+- [x] 1.3.3 Add `packages/code-editor/src/syntax-rebase.perf.test.ts` covering near-100,000-span/5,000-edit worst case, repeated single-character edit over large spans, retention/counter checks; verify Phase 1 with focused tests plus `yarn workspace @jsvision/code-editor typecheck`, `yarn workspace @jsvision/code-editor test`, and `yarn workspace @jsvision/code-editor check:docs`. (gh:194) ✅ (completed: 2026-12-17 23:23; 3 perf tests pass enforced; code-editor full 62 files/417 tests, typecheck, check:docs pass)
 
 **Deliverables**:
 - Linear validation/rebase helper, controller presentation syntax lifecycle/getter, projection update
