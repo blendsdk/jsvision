@@ -94,8 +94,8 @@ export type InputEvent = KeyEvent | MouseEvent | WheelEvent | PasteEvent | Focus
 export interface QueryResponse {
   /** The raw recognised bytes, for the capability layer to parse further. */
   readonly raw: Uint8Array;
-  /** The reply classification. */
-  readonly kind: 'da1' | 'da2' | 'xtversion' | 'decrpm' | 'unknown';
+  /** The reply classification; keyboard reports use `kitty-flags` or `xtqmodkeys`. */
+  readonly kind: 'da1' | 'da2' | 'xtversion' | 'decrpm' | 'kitty-flags' | 'xtqmodkeys' | 'unknown';
 }
 
 /**

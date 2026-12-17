@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 13:00
-> **Progress**: 0/14 tasks (0%)
+> **Last Updated**: 2026-12-17 13:54
+> **Progress**: 4/14 tasks (29%)
 > **Preflight**: Refined 2026-12-17 — see [00-preflight-report.md](00-preflight-report.md)
 > **CodeOps Artifact Schema**: 1
 
@@ -32,30 +32,32 @@ ST-11 iTerm keyboard reason `'table'`), with all other component spec expectatio
 
 ## Phase 1: Enhanced keyboard decoder and security
 
-> **Phase baseline tree**: recorded by exec-plan at phase start
+> **Phase baseline tree**: 8c9061329f9174a102596c2a94be99cc51611f92
 > **Reasoning**: xhigh — untrusted escape-sequence parser and modifier/key mapping
 > **Expected modification set**: `packages/core/src/engine/input/keys.ts`, `decoder.ts` (and small
-> internal input module if needed), explicit requirements-driven amendment to
-> `packages/core/test/input-function-keys.spec.test.ts` (`99999u` printable scalar), new core
-> decoder specs/impl tests
+> internal input module if needed), `packages/core/src/engine/input/events.ts` and
+> `packages/core/src/engine/capability/responses.ts` (named query kind + Kitty reply demux),
+> explicit requirements-driven amendments to `packages/core/test/input-function-keys.spec.test.ts`
+> (`99999u` printable scalar) and its impl rejection list, new core decoder specs/impl tests,
+> roadmap transition rows
 
 **Reference**: 03-02 · ST-4, ST-5 · Plan AR-04, AR-08
 
 ### Step 1.1: Specification tests
 
-- [ ] 1.1.1 `[spec-author]` Amend the recorded `input-function-keys.spec.test.ts` `99999u` case to
+- [x] 1.1.1 `[spec-author]` Amend the recorded `input-function-keys.spec.test.ts` `99999u` case to ✅ (completed: 2026-12-17 13:51; keyboard decoder spec added; 99999u oracle amended)
   expect printable U+1869F (keep `57364:2u`/`57364;2;3u` drops), then add
   `packages/core/test/keyboard-decoder.spec.test.ts` covering ST-4/ST-5: Kitty CSI-u matrix,
   printable/named mapping incl. astral scalar, valid colon alternate/text validation/ignore,
   functional F1–F12, xterm `27;mod;code~` and CSI-u forms, keymap chord lookup, strict drop rules
   (invalid/control colon/text, modifier/event bits, unmapped PUA), parameterized SS3 whole-drop,
   chunk carry, query-reply demux with kinds, and legacy regression cases.
-- [ ] 1.1.2 Run focused core decoder specs and record expected red failures before production
+- [x] 1.1.2 Run focused core decoder specs and record expected red failures before production ✅ (completed: 2026-12-17 13:51; keyboard decoder specs red: 8 failed, 9 passed)
   changes.
 
 ### Step 1.2: Implementation
 
-- [ ] 1.2.1 Implement exact CSI-u/xterm modified-key parsing with colon alternate/text validation,
+- [x] 1.2.1 Implement exact CSI-u/xterm modified-key parsing with colon alternate/text validation, ✅ (completed: 2026-12-17 13:52; enhanced decoder grammar implemented; focused decoder tests 22/22)
   printable scalar mapping incl. astral, mapping helpers, modifier/event/subparam filtering,
   parameterized SS3 whole-drop, and drop/resync behavior in
   `packages/core/src/engine/input/keys.ts`/`decoder.ts` while preserving legacy decoder paths and
@@ -64,7 +66,7 @@ ST-11 iTerm keyboard reason `'table'`), with all other component spec expectatio
 
 ### Step 1.3: Green, implementation tests, and verification
 
-- [ ] 1.3.1 Turn Phase 1 specs green; add `packages/core/test/keyboard-decoder.impl.test.ts` for
+- [x] 1.3.1 Turn Phase 1 specs green; add `packages/core/test/keyboard-decoder.impl.test.ts` for ✅ (completed: 2026-12-17 13:54; core tests 862/862, typecheck, check:docs, verify:local)
   hostile/fuzz/overflow/colon/text/SS3-leak/chunk-split/resync cases; run core
   typecheck/test/check:docs and `yarn verify:local`.
 

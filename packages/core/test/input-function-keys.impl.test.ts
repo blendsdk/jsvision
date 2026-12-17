@@ -57,9 +57,12 @@ test('should enforce family-specific modifier boundaries', () => {
 });
 
 test('should reject unknown function identifiers and Linux finals', () => {
-  for (const sequence of ['\x1b[57363u', '\x1b[57376u', '\x1b[99999u', '\x1b[[F', '\x1b[[Z']) {
+  for (const sequence of ['\x1b[57363u', '\x1b[57376u', '\x1b[[F', '\x1b[[Z']) {
     expect(decodeEvents(sequence), sequence).toHaveLength(0);
   }
+  expect(decodeEvents('\x1b[99999u')).toStrictEqual([
+    { type: 'key', key: String.fromCodePoint(99999), ctrl: false, alt: false, shift: false, codepoint: 99999 },
+  ]);
 });
 
 test('should preserve unrelated legacy CSI behavior', () => {

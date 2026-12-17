@@ -23,7 +23,7 @@ export interface ResponseMatch {
   /** Index just past the consumed sequence. */
   readonly end: number;
   /** Grammar classification of the matched response. */
-  readonly kind: 'da1' | 'da2' | 'xtversion' | 'decrpm';
+  readonly kind: 'da1' | 'da2' | 'xtversion' | 'decrpm' | 'kitty-flags' | 'xtqmodkeys';
   /** Capability hint extracted from the sequence (empty for pure-demux matches). */
   readonly hint: RuntimeHint;
 }
@@ -71,9 +71,10 @@ export function matchResponse(bytes: Uint8Array, start: number): ResponseScan {
 
 /**
  * Match a CSI response: `ESC [` then parameter bytes (0x30–0x3f), intermediate
- * bytes (0x20–0x2f), and a final byte (0x40–0x7e). Only the primary/secondary
- * DA (`…c`) and the `?2026` DECRPM (`…$y`) grammars are recognised; any other
- * CSI returns `null` (left for the caller to treat as input).
+ * bytes (0x20–0x2f), and a final byte (0x40–0x7e). Recognised grammars are the
+ * primary/secondary DA (`…c`), the `?2026` DECRPM (`…$y`), and the bounded
+ * Kitty keyboard flags report (`?<0–65535>u`); any other CSI returns `null`
+ * (left for the caller to treat as input).
  */
 function matchCsi(bytes: Uint8Array, start: number): ResponseScan {
   let j = start + 2;
@@ -117,6 +118,19 @@ function matchCsi(bytes: Uint8Array, start: number): ResponseScan {
     // value 0 = mode not recognised; 1/2/3/4 = recognised (supported).
     const recognised = fields[1] !== undefined && fields[1] !== '0';
     return { end, kind: 'decrpm', hint: recognised ? { sync2026: true } : {} };
+  }
+
+  // Kitty keyboard flags report: `ESC [ ? <flags> u`, where flags is 0–65535.
+  if (
+    final === 0x75 &&
+    intermediates.length === 0 &&
+    params.length >= 2 &&
+    params.length <= 6 &&
+    params.startsWith('?') &&
+    /^[0-9]+$/.test(params.slice(1)) &&
+    Number(params.slice(1)) <= 0xffff
+  ) {
+    return { end, kind: 'kitty-flags', hint: {} };
   }
 
   return null;

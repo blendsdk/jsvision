@@ -61,7 +61,9 @@ markers are not accepted for keyboard CSI-u; query replies are matched before ke
 - Legacy `CSI 1;mod A/B/C/D/H/F`, `CSI n;mod ~`, `CSI Z`, unparameterized SS3, Ctrl/Alt/UTF-8 paths
   unchanged.
 - Keep query-response demux priority ahead of keyboard decoding so `CSI ? flags u` (capability
-  reply) never becomes a key event; route it to `queries` with the named response kind. Incomplete
+  reply) never becomes a key event; route it to `queries` with the named response kind. Phase 1
+  implements the named kind union and Kitty-flags reply matcher so decoder demux is testable;
+  Phase 3 adds XTQMODKEYS matching, hints, and probe/table/docs completion. Incomplete
   sequences still carry; malformed input drops ESC and resyncs as today. *(Plan AR-04)*
 - Avoid expanding `keys.ts` beyond reasonable size; if functional tables grow substantially, add a
   small internal module under `input/` without changing public surface. *(Plan AR-08)*
