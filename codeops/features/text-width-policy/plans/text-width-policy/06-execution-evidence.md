@@ -100,9 +100,15 @@ LRU eviction/bounds, and cache/uncached parity. UI tests also assert repeated `s
   individually. The new benchmark evidence and deterministic reuse tests record the intended
   performance behavior; CI owns the authoritative serial perf gate.
 - Generated surfaces: `yarn skill:api` (7 pages refreshed) and `yarn skill:check` passed;
-  `yarn workspace @jsvision/docs-site docs:api` completed.
-- Local checks: `yarn lint` (eslint + prettier check) passed; `yarn verify:local` checked changed
-  files with formatting/lint and commit attribution clean.
+  `yarn workspace @jsvision/docs-site docs:api` completed; `@jsvision/examples`
+  `api-reference.spec.test.ts` 8/8 pass.
+- Local checks: `yarn lint` (eslint + prettier check) passed; `yarn lint:fix` was run before the
+  final push with no remaining changes; `yarn verify:local` checked changed files with
+  formatting/lint and commit attribution clean; full docs-site unit suite 146 files / 1800 tests
+  passed on Node 22.
+- CI: `78c110f1c` run `50117394553` passed all six build/test matrix cells after rerunning two
+  transiently failed jobs (see `05-findings.md` → CI watches), including the full `yarn verify`
+  gate, `perf:check`, and `skill:check`.
 
 ## Reviews and remediation
 
@@ -122,8 +128,14 @@ LRU eviction/bounds, and cache/uncached parity. UI tests also assert repeated `s
 
 - Issue capture: no candidates produced by this plan; plan-end batch
   `Issues: created 0; commented 0; skipped 0; previously declined 0; held privately 0; failed 0; deferred 0`.
-- Issue closes / CI watches: recorded in `05-findings.md` after the final push.
+- Issue closes: `gh:212` recorded as `awaiting merge` (direct push to `develop`, no PR); the issue
+  remains open pending merge/approval.
+- CI watches: `4a5ae1d32` red (ours) — stale skill API references, fixed in `78c110f1c`;
+  `78c110f1c` run `50117394553` green after rerunning two transiently failed jobs (Ubuntu Node 22
+  docs-site Code Editor assertions and Windows Node 24 build host exit `-1073741502`). See
+  `05-findings.md` → CI watches.
 
 ## Cleanup
 
-Cleanup pending final workspace-hygiene pass.
+Done — all owned temporary artifacts under `$CODEOPS_TMPDIR` removed; the benchmark harness was
+never committed or retained; the working tree is clean at the final ledger commit.

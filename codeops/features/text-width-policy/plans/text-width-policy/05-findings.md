@@ -33,3 +33,28 @@
 - Phase 1 independent performance audit: PE-001/PE-002 (major per-call policy allocation and per-cell buffer re-resolution), PE-003/PE-004 (minor lazy segmentation and cache-key allocation).
 - Scoped re-review: FIXED — all Phase 1 findings RV-001–RV-003 and PE-001–PE-004 verified resolved; no new critical/major findings (non-blocking note: uncached boundary/partial scans re-segment by design).
 - Phase 2 correctness review: RV-001–RV-006; performance audit PE-001–PE-003. All actionable findings fixed in `5a4ca7221`; scoped re-review found RV-R-001 (dialog button-band policy mismatch) and RV-R-002 (editor indicator refresh), fixed in `4a5ae1d32`; final affected UI suite 35 files / 275 tests, core 133 files / 908 tests pass.
+
+## CI watches
+
+| Commit | Phase | Started | State |
+|--------|-------|---------|-------|
+| 4a5ae1d3275ac5459c0b234bf578c4e2d7b25458 | phase 2 review fixes | 2026-12-17T17:32:44Z | red (ours) |
+| 78c110f1c6c9888d02eebb909201c5e2b55f5a28 | plan end | 2026-12-17T17:44:23Z | green (rerun) |
+
+CI summary: `4a5ae1d32` `red (ours)` in both Node 22 and Node 24 jobs — `@jsvision/examples`
+`test/api-reference.spec.test.ts` ST-A2 reported 7 stale committed skill API reference pages after
+the Phase 2 JSDoc/signature changes; fixed in `78c110f1c` by regenerating
+`tools/jsvision-skill/references/api` (`yarn skill:api`) and aligning the core capability oracle.
+The first attempt of run `50117394553` on `78c110f1c` failed transiently: the Ubuntu Node 22 job
+reported 7 Code Editor docs assertions while the same suite passed locally on Node 22/24 and in the
+Ubuntu Node 24 CI cell, and the Windows Node 24 job aborted during build with host exit
+`-1073741502`. Rerunning the failed jobs made all six matrix cells green on the same commit (run
+`50117394553` attempt 2). Local verification at `78c110f1c`: `api-reference.spec.test.ts` 8/8 pass,
+full docs-site unit suite 146 files / 1800 tests pass on Node 22, the 4 affected docs-site files
+93/93 pass on both Node 22 and Node 24, and `skill:check` passes.
+
+## Issue closes
+
+| Issue | PR | Commits | Branch | State |
+|-------|----|---------|--------|-------|
+| gh:212 | — (direct push to integration branch; no PR) | d9c383583, 0a6f0fad3, da22de5b8, 8d29659d8, 525d39034, 5a4ca7221, 4a5ae1d32, 15c4fd09d, 78c110f1c | develop | awaiting merge |
