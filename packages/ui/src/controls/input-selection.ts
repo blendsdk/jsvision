@@ -4,8 +4,14 @@
  * a value index on display-column boundaries. Plain functions over strings and indices — no view or
  * reactive dependency.
  */
-import { graphemeSegments, graphemeWidth, nextGraphemeBoundary, prevGraphemeBoundary } from '@jsvision/core';
-import type { KeyEvent, WidthMode } from '@jsvision/core';
+import {
+  graphemeSegments,
+  graphemeWidth,
+  nextGraphemeBoundary,
+  prevGraphemeBoundary,
+  resolveTextWidthPolicy,
+} from '@jsvision/core';
+import type { KeyEvent, TextWidthPolicy, WidthMode } from '@jsvision/core';
 import { nextWord, prevWord } from './input-editing.js';
 
 export { nextWord, prevWord };
@@ -89,15 +95,21 @@ export function selectionBlock(curPos: number, anchor: number): SelectionRange {
  * @param localX   The view-local mouse column.
  * @param firstPos The current display-column horizontal scroll offset.
  * @param value    The field value string.
- * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'`.
  * @returns The cluster-boundary value index under the mouse.
  */
-export function mousePos(localX: number, firstPos: number, value: string, widthMode: WidthMode = 'wcwidth'): number {
+export function mousePos(
+  localX: number,
+  firstPos: number,
+  value: string,
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
+): number {
   const offset = Math.max(localX, 1) - 1 + firstPos; // 0-based display column in the value
   if (offset < 0) return 0;
+  const resolved = resolveTextWidthPolicy(policy);
   let display = 0;
   for (const part of graphemeSegments(value)) {
-    const width = graphemeWidth(part.segment, widthMode);
+    const width = graphemeWidth(part.segment, resolved);
     display += width;
     if (width === 0) continue;
     if (offset < display) return part.index;

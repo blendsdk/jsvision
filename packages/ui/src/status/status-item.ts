@@ -91,8 +91,7 @@ export class StatusItemView extends View implements StatusItem {
    * @returns The `{ width, height: 1 }` this item wants.
    */
   override measure(_available?: Size2D, context?: LayoutMeasureContext): Size2D {
-    const widthMode = context?.widthMode ?? 'wcwidth';
-    return { width: stringWidth(parseTilde(this.rawText()).text, widthMode) + 2, height: 1 };
+    return { width: stringWidth(parseTilde(this.rawText()).text, context) + 2, height: 1 };
   }
 
   /**
@@ -123,13 +122,13 @@ export class StatusItemView extends View implements StatusItem {
     const hotStyle = this.pressed ? selAccent : accent;
 
     const raw = this.rawText();
-    const widthMode = ctx.caps.unicode.widthMode;
-    const width = stringWidth(parseTilde(raw).text, widthMode) + 2;
+    const policy = ctx.caps.unicode;
+    const width = stringWidth(parseTilde(raw).text, policy) + 2;
     ctx.fillRect(0, 0, width, 1, ' ', style); // colour the full span, both pad columns included
     let displayCol = 0;
     for (const seg of tildeSegments(raw)) {
       ctx.text(1 + displayCol, 0, seg.text, enabled && seg.hot ? hotStyle : style);
-      displayCol += stringWidth(seg.text, widthMode);
+      displayCol += stringWidth(seg.text, policy);
     }
   }
 }

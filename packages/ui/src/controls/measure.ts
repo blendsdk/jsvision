@@ -2,24 +2,33 @@
  * Display-width helpers shared by the controls, plus the word-wrap built on them. The measures report
  * how many terminal columns a grapheme cluster or string occupies, using the same Unicode width
  * rules the screen buffer uses, so wrapping and centering math agrees with what actually gets drawn
- * (wide CJK/emoji = 2 columns, combining marks = 0, emoji clusters = 2). {@link wrapText} is the
- * wrap a `Text` view draws with, exposed here so a caller can pre-count the lines a message needs.
+ * (wide CJK = 2 columns, combining marks = 0, emoji clusters = 2 under the default wide-compatible
+ * policy and 1 under `emoji: 'narrow'`). {@link wrapText} is the wrap a `Text` view draws with,
+ * exposed here so a caller can pre-count the lines a message needs.
  */
-import { graphemeSegments, graphemeWidth, stringWidth as coreStringWidth } from '@jsvision/core';
-import type { WidthMode } from '@jsvision/core';
+import {
+  graphemeSegments,
+  graphemeWidth,
+  resolveTextWidthPolicy,
+  stringWidth as coreStringWidth,
+} from '@jsvision/core';
+import type { TextWidthPolicy, WidthMode } from '@jsvision/core';
 
 /** Width-resolution mode — the stand-alone default matches the screen buffer's default. */
 export const WIDTH_MODE: WidthMode = 'wcwidth';
+
+/** Input accepted by UI width helpers: a legacy width mode or an explicit text width policy. */
+type WidthPolicyInput = WidthMode | TextWidthPolicy;
 
 /**
  * Display width of a single glyph or grapheme cluster.
  *
  * @param ch A glyph or cluster string.
- * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'` with emoji `'unknown'`.
  * @returns 0 (zero-width), 1 (narrow), or 2 (wide).
  */
-export function glyphWidth(ch: string, widthMode: WidthMode = WIDTH_MODE): number {
-  return graphemeWidth(ch, widthMode);
+export function glyphWidth(ch: string, policy: WidthPolicyInput = WIDTH_MODE): number {
+  return graphemeWidth(ch, policy);
 }
 
 /**
@@ -30,8 +39,9 @@ export function glyphWidth(ch: string, widthMode: WidthMode = WIDTH_MODE): numbe
  * separate code points.
  *
  * @param s The string to measure.
- * @param widthMode Width-resolution mode; defaults to `'wcwidth'`. Use `'ambiguous-wide'` to widen
- *   East-Asian Ambiguous characters to 2 columns.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'` with emoji
+ *   `'unknown'`. Pass `'ambiguous-wide'` to widen East-Asian Ambiguous characters, or
+ *   `{ emoji: 'narrow' }` to measure emoji-presentation clusters as one cell.
  * @returns The total display width in columns.
  * @example
  * ```ts
@@ -42,10 +52,11 @@ export function glyphWidth(ch: string, widthMode: WidthMode = WIDTH_MODE): numbe
  * stringWidth('👨‍👩‍👧'); // 2 — one emoji cluster
  * stringWidth('¡');       // 1
  * stringWidth('¡', 'ambiguous-wide'); // 2
+ * stringWidth('👨‍👩‍👧', { emoji: 'narrow' }); // 1 — narrow emoji policy
  * ```
  */
-export function stringWidth(s: string, widthMode: WidthMode = WIDTH_MODE): number {
-  return coreStringWidth(s, widthMode);
+export function stringWidth(s: string, policy: WidthPolicyInput = WIDTH_MODE): number {
+  return coreStringWidth(s, policy);
 }
 
 /**
@@ -57,15 +68,16 @@ export function stringWidth(s: string, widthMode: WidthMode = WIDTH_MODE): numbe
  *
  * @param text Text to clip.
  * @param width Maximum terminal-cell width.
- * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'` with emoji `'unknown'`.
  * @returns The longest complete-cluster prefix that fits.
  */
-export function clipCellText(text: string, width: number, widthMode: WidthMode = WIDTH_MODE): string {
+export function clipCellText(text: string, width: number, policy: WidthPolicyInput = WIDTH_MODE): string {
   if (!Number.isSafeInteger(width) || width <= 0) return '';
+  const resolved = resolveTextWidthPolicy(policy);
   let result = '';
   let cells = 0;
   for (const { segment } of graphemeSegments(text)) {
-    const glyphCells = graphemeWidth(segment, widthMode);
+    const glyphCells = graphemeWidth(segment, resolved);
     if (glyphCells === 0) {
       if (result.length > 0) result += segment;
       continue;
@@ -97,7 +109,7 @@ export function clipCellText(text: string, width: number, widthMode: WidthMode =
  *
  * @param content The text to wrap.
  * @param width   The available width in display columns.
- * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'` with emoji `'unknown'`.
  * @returns The wrapped lines — one or more per source paragraph, or an empty array when `width` is
  *          zero or less.
  * @example
@@ -114,9 +126,10 @@ export function clipCellText(text: string, width: number, widthMode: WidthMode =
  * const height = wrapText(message, width - 2).length + 4; // 5
  * ```
  */
-export function wrapText(content: string, width: number, widthMode: WidthMode = WIDTH_MODE): string[] {
+export function wrapText(content: string, width: number, policy: WidthPolicyInput = WIDTH_MODE): string[] {
   const lines: string[] = [];
   if (width <= 0) return lines;
+  const resolved = resolveTextWidthPolicy(policy);
   for (const paragraph of content.split('\n')) {
     const n = paragraph.length;
     if (n === 0) {
@@ -129,7 +142,7 @@ export function wrapText(content: string, width: number, widthMode: WidthMode = 
       index: part.index,
       end: part.index + part.segment.length,
       segment: part.segment,
-      width: graphemeWidth(part.segment, widthMode),
+      width: graphemeWidth(part.segment, resolved),
     }));
     const clusterIndex = new Map<number, number>();
     clusters.forEach((cluster, index) => clusterIndex.set(cluster.index, index));

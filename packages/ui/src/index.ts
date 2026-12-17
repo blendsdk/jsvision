@@ -24,7 +24,16 @@ export { UI_ACCELERATOR_MANIFEST } from './i18n/scopes.js';
 // builder, and the `Attr` style-attribute constants (a runtime object used by value in a custom
 // `draw()`), plus the `CapabilityProfile`/`Style`/`Keymap`/`KeyboardProtocolMode` types.
 export { resolveCapabilities, resolveCapabilitiesAsync, createKeymap, Attr } from '@jsvision/core';
-export type { CapabilityProfile, Style, Keymap, KeyboardProtocolMode } from '@jsvision/core';
+export type {
+  CapabilityProfile,
+  Style,
+  Keymap,
+  KeyboardProtocolMode,
+  WidthMode,
+  EmojiWidthMode,
+  TextWidthPolicy,
+  ResolvedTextWidthPolicy,
+} from '@jsvision/core';
 
 // Layout engine — flexbox-style layout that works in whole terminal cells, so
 // boxes always fill their container exactly with no rounding gaps.

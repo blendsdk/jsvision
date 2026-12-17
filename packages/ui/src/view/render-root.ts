@@ -69,11 +69,11 @@ export interface RenderRoot {
    * Update the terminal capability profile used for drawing and serialization.
    *
    * Compares profiles structurally: an equal profile is a no-op. A changed profile updates the
-   * active caps, updates the screen buffer's width-mode policy, marks a full recompose pending,
-   * and invalidates the committed baseline so the next flush emits a full adapted frame. When
-   * `unicode.widthMode` changes, the next flush also re-runs layout so auto-sized bounds follow the
-   * new measurement mode; other capability changes stay recompose-only. This is a state mark only;
-   * call `flush()` or `serialize()` to apply it.
+   * active caps, updates the screen buffer's width policy, marks a full recompose pending, and
+   * invalidates the committed baseline so the next flush emits a full adapted frame. When
+   * `unicode.widthMode` or `unicode.emoji` changes, the next flush also re-runs layout so
+   * auto-sized bounds follow the new measurement policy; other capability changes stay
+   * recompose-only. This is a state mark only; call `flush()` or `serialize()` to apply it.
    *
    * @param caps The new resolved capability profile.
    * @example
@@ -210,7 +210,7 @@ class RenderRootImpl implements RenderRoot, ViewHost {
     this.logger = opts.logger ?? createLogger();
     this.scheduler = opts.schedule ?? ((flush): void => queueMicrotask(flush));
     this.healFocusSeam = opts.healFocus;
-    this.current = new ScreenBuffer(size.width, size.height, BLANK, this.caps.unicode.widthMode);
+    this.current = new ScreenBuffer(size.width, size.height, BLANK, this.caps.unicode);
     rootImplementations.set(this, this);
   }
 
@@ -242,7 +242,7 @@ class RenderRootImpl implements RenderRoot, ViewHost {
 
   resize(size: Size2D): void {
     this.viewport = size;
-    this.current = new ScreenBuffer(size.width, size.height, BLANK, this.caps.unicode.widthMode);
+    this.current = new ScreenBuffer(size.width, size.height, BLANK, this.caps.unicode);
     this.needsReflow = true;
     this.baselineInvalid = true;
     this.scheduleFlush();
@@ -289,11 +289,12 @@ class RenderRootImpl implements RenderRoot, ViewHost {
   setCaps(caps: CapabilityProfile): void {
     if (capsEqual(this.caps, caps)) return;
     const widthModeChanged = this.caps.unicode.widthMode !== caps.unicode.widthMode;
+    const emojiChanged = this.caps.unicode.emoji !== caps.unicode.emoji;
     this.caps = caps;
-    this.current.setWidthMode(caps.unicode.widthMode);
+    this.current.setTextWidthPolicy(caps.unicode);
     this.pendingRecompose = true;
     this.baselineInvalid = true;
-    if (widthModeChanged) this.needsReflow = true;
+    if (widthModeChanged || emojiChanged) this.needsReflow = true;
   }
 
   /** @see RenderRoot.resetFrame */
@@ -326,12 +327,7 @@ class RenderRootImpl implements RenderRoot, ViewHost {
       this.previousFrame.width !== this.current.width ||
       this.previousFrame.height !== this.current.height
     ) {
-      this.previousFrame = new ScreenBuffer(
-        this.current.width,
-        this.current.height,
-        BLANK,
-        this.caps.unicode.widthMode,
-      );
+      this.previousFrame = new ScreenBuffer(this.current.width, this.current.height, BLANK, this.caps.unicode);
     }
     this.previousFrame.copyFrom(this.current);
     this.baselineInvalid = false;
@@ -383,7 +379,10 @@ class RenderRootImpl implements RenderRoot, ViewHost {
 
     if (wasReflow) {
       // Layout changed, so every view's cached position may be stale → recompose the whole tree.
-      reflow(this.rootView, this.viewport, { widthMode: this.caps.unicode.widthMode });
+      reflow(this.rootView, this.viewport, {
+        widthMode: this.caps.unicode.widthMode,
+        emoji: this.caps.unicode.emoji,
+      });
       this.fullCompose();
     } else if (wasRecompose) {
       this.fullCompose();

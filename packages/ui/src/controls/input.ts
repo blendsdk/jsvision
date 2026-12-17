@@ -19,16 +19,13 @@
  */
 import { View } from '../view/index.js';
 import type { DrawContext, DispatchEvent, Point } from '../view/index.js';
-import { signal } from '../reactive/index.js';
-import type { Signal } from '../reactive/index.js';
-import type { KeyEvent, MouseEvent, WidthMode } from '@jsvision/core';
+import { signal, type Signal } from '../reactive/index.js';
+import { resolveTextWidthPolicy, type KeyEvent, type MouseEvent } from '@jsvision/core';
 import type { Validator } from './validators/index.js';
 import { Commands } from '../status/index.js';
 import { selectionBlock, mousePos, motionOf, caretAfterMotion } from './input-selection.js';
-import { clipboardCommand, applyPaste, insertFilled } from './input-clipboard.js';
-import type { ClipboardAction } from './input-clipboard.js';
-import { clampBoundary, computeDelete } from './input-editing.js';
-import type { EditState, DeleteKind } from './input-editing.js';
+import { clipboardCommand, applyPaste, insertFilled, type ClipboardAction } from './input-clipboard.js';
+import { clampBoundary, computeDelete, type EditState, type DeleteKind } from './input-editing.js';
 import * as inputRender from './input-render.js';
 /** Options for {@link Input}. */
 export interface InputOptions {
@@ -75,8 +72,8 @@ export class Input extends View {
   protected curPos = 0;
   /** First visible display column (horizontal-scroll offset, aligned to a cluster boundary). */
   protected firstPos = 0;
-  /** Active width mode observed on the last draw (drives caret/scroll/mouse geometry). */
-  protected widthMode: WidthMode = 'wcwidth';
+  /** Active width policy observed on the last draw (drives caret/scroll/mouse geometry). */
+  protected textWidthPolicy = resolveTextWidthPolicy();
   /** Selection start (inclusive) as a string index; `selStart === selEnd` means no selection. */
   protected selStart = 0;
   /** Selection end (exclusive) as a string index. Invariant: `selStart ≤ selEnd`. */
@@ -180,9 +177,9 @@ export class Input extends View {
    * @param ctx The clipped, view-local paint context.
    */
   override draw(ctx: DrawContext): void {
-    const widthMode = ctx.caps.unicode.widthMode;
-    if (widthMode !== this.widthMode) {
-      this.widthMode = widthMode;
+    const policy = resolveTextWidthPolicy(ctx.caps.unicode);
+    if (policy !== this.textWidthPolicy) {
+      this.textWidthPolicy = policy;
       this.adjustScroll(); // realign the display-column scroll offset to the new cluster widths
     }
     inputRender.paintInput(ctx, {
@@ -204,7 +201,7 @@ export class Input extends View {
    */
   override desiredCaret(): Point | null {
     if (!this.state.focused) return null;
-    const caretCol = inputRender.displayedPos(this.value(), this.curPos, this.widthMode) - this.firstPos + 1;
+    const caretCol = inputRender.displayedPos(this.value(), this.curPos, this.textWidthPolicy) - this.firstPos + 1;
     if (caretCol < 0 || caretCol >= this.bounds.width) return null;
     return { x: caretCol, y: 0 };
   }
@@ -212,7 +209,7 @@ export class Input extends View {
   /** Keep the caret on screen by clamping the cluster-aligned display-column scroll offset. */
   protected adjustScroll(): void {
     const w = this.bounds.width;
-    this.firstPos = inputRender.clampScrollPos(this.value(), this.curPos, w, this.firstPos, this.widthMode);
+    this.firstPos = inputRender.clampScrollPos(this.value(), this.curPos, w, this.firstPos, this.textWidthPolicy);
   }
 
   /**
@@ -458,10 +455,10 @@ export class Input extends View {
     const v = this.value();
     if (inner.kind === 'down') {
       if (local.x === 0 && this.firstPos > 0) {
-        this.firstPos = inputRender.prevScrollPos(v, this.firstPos, this.widthMode); // left arrow: one cluster
+        this.firstPos = inputRender.prevScrollPos(v, this.firstPos, this.textWidthPolicy); // left arrow: one cluster
         this.lastDownX = null;
-      } else if (local.x === w - 1 && inputRender.canScrollRight(v, w, this.firstPos, this.widthMode)) {
-        this.firstPos = inputRender.nextScrollPos(v, this.firstPos, this.widthMode); // right arrow: one cluster
+      } else if (local.x === w - 1 && inputRender.canScrollRight(v, w, this.firstPos, this.textWidthPolicy)) {
+        this.firstPos = inputRender.nextScrollPos(v, this.firstPos, this.textWidthPolicy); // right arrow: one cluster
         this.lastDownX = null;
       } else if (this.lastDownX === local.x) {
         this.selectAll(true); // a second press on the same cell is a double-click
@@ -494,6 +491,6 @@ export class Input extends View {
 
   /** Map a view-local mouse column to the displayed cluster's start boundary. */
   protected posFromMouse(localX: number): number {
-    return mousePos(localX, this.firstPos, this.value(), this.widthMode);
+    return mousePos(localX, this.firstPos, this.value(), this.textWidthPolicy);
   }
 }

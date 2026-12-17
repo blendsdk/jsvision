@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 17:52
-> **Progress**: 8/19 tasks (42%)
+> **Last Updated**: 2026-12-17 18:10
+> **Progress**: 16/19 tasks (84%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -96,7 +96,7 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 
 ## Phase 2: UI measurement/drawing propagation and controls/geometry consistency
 
-> **Phase baseline tree**: _(recorded by exec-plan at phase start)_
+> **Phase baseline tree**: b2d6b0fde3ca954876d6734cb162c8b6d93f3ca9
 > **Lenses**: correctness, maintainability, standards, perf, api-surface
 > **Reasoning**: high — cross-cutting policy flow through layout/measure/draw/buffer and stateful geometry caches
 > **Expected modification set**: `packages/ui/src/controls/{measure,text,button,label,switch,input,input-render,input-selection,button-group}.ts`, `packages/ui/src/layout/{types,layout}.ts`, `packages/ui/src/view/{draw-context,render-root}.ts`, `packages/ui/src/surface/surface.ts`, `packages/ui/src/date/{calendar,calendar-metrics,calendar-localization}.ts`, `packages/ui/src/table/{data-grid,grid-rows}.ts`, `packages/ui/src/tabs/tab-strip.ts`, `packages/ui/src/window/frame.ts`, `packages/ui/src/group-box/group-box.ts`, `packages/ui/src/status/status-item.ts`, `packages/ui/src/feedback/progress-bar.ts`, `packages/ui/src/dialog/message-box.ts`, `packages/ui/src/editor/{format,dialogs,editor-width,editor-draw,editor,editor-actions}.ts`, `packages/ui/src/editor/buffer/navigate.ts`, `packages/ui/src/index.ts`, `packages/ui/test/text-width-policy.spec.test.ts` (new), `packages/ui/test/text-width-policy-render.spec.test.ts` (new), `packages/ui/test/text-width-policy.impl.test.ts` (new), `codeops/file-size-decisions.md`
@@ -106,26 +106,26 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Reference**: `03-02-ui-policy-propagation.md` §Interfaces and helpers/§Audit list/§DrawContext write details/§RenderRoot / Surface cascade · `07-testing-strategy.md` ST-6 (UI), ST-8–ST-12 · AR-05–AR-07
 **Objective**: Author UI specification oracles before UI implementation changes.
 
-- [ ] 2.1.1 `[spec-author]` Write `packages/ui/test/text-width-policy.spec.test.ts` (ST-6 UI reuse, ST-8–ST-9, ST-11) and `packages/ui/test/text-width-policy-render.spec.test.ts` (ST-10, ST-12) covering UI width helpers, layout context/layout, `RenderRoot` caps/reflow, `DrawContext`/`Surface`, and representative controls/geometry under narrow/wide/unknown/legacy modes. (gh:212)
-- [ ] 2.1.2 Run both new UI spec files and record the expected red failures before implementation. (gh:212)
+- [x] 2.1.1 `[spec-author]` Write `packages/ui/test/text-width-policy.spec.test.ts` (ST-6 UI reuse, ST-8–ST-9, ST-11) and `packages/ui/test/text-width-policy-render.spec.test.ts` (ST-10, ST-12) covering UI width helpers, layout context/layout, `RenderRoot` caps/reflow, `DrawContext`/`Surface`, and representative controls/geometry under narrow/wide/unknown/legacy modes. (gh:212) ✅ (completed: 2026-12-17 17:59; UI spec files authored; baseline focused UI 23 tests pass)
+- [x] 2.1.2 Run both new UI spec files and record the expected red failures before implementation. (gh:212) ✅ (completed: 2026-12-17 17:59; red: 9 failed, 3 passed)
 
 ### Step 2.2: Implementation
 
 **Reference**: `03-02-ui-policy-propagation.md` §Interfaces and helpers/§Audit list/§DrawContext write details/§RenderRoot / Surface cascade · AR-05–AR-07
 **Objective**: Propagate full caps/layout policy through UI measurement, drawing, buffers, controls, and geometry caches.
 
-- [ ] 2.2.1 Update the UI kernel: policy-aware `controls/measure.ts` (`glyphWidth`/`stringWidth`/`clipCellText`/`wrapText`), `layout/types.ts` + `layout/layout.ts` `emoji` context propagation, `view/draw-context.ts` full-policy writes/clip/box/mask with single-cell chrome preserved, `view/render-root.ts` full caps buffer/reflow/reflow-on-emoji-change, `surface/surface.ts` policy wiring, and UI type exports in `packages/ui/src/index.ts`. (gh:212)
-- [ ] 2.2.2 Update text/action/dialog helpers to pass the active policy: `controls/{text,button,label,switch}.ts`, `status/status-item.ts`, `feedback/progress-bar.ts`, `group-box/group-box.ts`, `window/frame.ts`, `dialog/message-box.ts`, and `editor/{format,dialogs}.ts` + `editor/buffer/navigate.ts`. (gh:212)
-- [ ] 2.2.3 Update stateful views/geometry caches to use normalized policy keys and pass policy through measurement/drawing/hit-testing: `controls/{input,input-render,input-selection}.ts`, `date/{calendar,calendar-metrics,calendar-localization}.ts`, `table/{data-grid,grid-rows}.ts`, `tabs/tab-strip.ts`, and `editor/{editor-width,editor-draw,editor,editor-actions}.ts`. (gh:212)
+- [x] 2.2.1 Update the UI kernel: policy-aware `controls/measure.ts` (`glyphWidth`/`stringWidth`/`clipCellText`/`wrapText`), `layout/types.ts` + `layout/layout.ts` `emoji` context propagation, `view/draw-context.ts` full-policy writes/clip/box/mask with single-cell chrome preserved, `view/render-root.ts` full caps buffer/reflow/reflow-on-emoji-change, `surface/surface.ts` policy wiring, and UI type exports in `packages/ui/src/index.ts`. (gh:212) ✅ (completed: 2026-12-17 18:00; UI propagation implemented; 12 UI policy specs green)
+- [x] 2.2.2 Update text/action/dialog helpers to pass the active policy: `controls/{text,button,label,switch}.ts`, `status/status-item.ts`, `feedback/progress-bar.ts`, `group-box/group-box.ts`, `window/frame.ts`, `dialog/message-box.ts`, and `editor/{format,dialogs}.ts` + `editor/buffer/navigate.ts`. (gh:212) ✅ (completed: 2026-12-17 18:00; UI propagation implemented; 12 UI policy specs green)
+- [x] 2.2.3 Update stateful views/geometry caches to use normalized policy keys and pass policy through measurement/drawing/hit-testing: `controls/{input,input-render,input-selection}.ts`, `date/{calendar,calendar-metrics,calendar-localization}.ts`, `table/{data-grid,grid-rows}.ts`, `tabs/tab-strip.ts`, and `editor/{editor-width,editor-draw,editor,editor-actions}.ts`. (gh:212) ✅ (completed: 2026-12-17 18:00; UI propagation implemented; 12 UI policy specs green)
 
 ### Step 2.3: Green, implementation tests, verification
 
 **Reference**: `07-testing-strategy.md` ST-6, ST-10–ST-12 · AR-05–AR-07
 **Objective**: Turn UI spec oracles green, prove consistency/cache edges via implementation tests, and verify UI checks.
 
-- [ ] 2.3.1 Turn both new UI spec files green by fixing implementation only; never edit spec expectations to match behavior. (gh:212)
-- [ ] 2.3.2 Add `packages/ui/test/text-width-policy.impl.test.ts` covering ST-6 UI cache reuse/segmenter counting, `setCaps` non-scheduling/buffer-policy/reflow edges, calendar/grid policy cache keys, Input/editor narrow-emoji caret/mouse/scroll edges, Surface resize/clone policy, and hostile inputs. (gh:212)
-- [ ] 2.3.3 Verify Phase 2: run focused UI tests (new specs/impl + affected existing specs), `yarn workspace @jsvision/ui typecheck`, and `yarn workspace @jsvision/ui check:docs`; record results. (gh:212)
+- [x] 2.3.1 Turn both new UI spec files green by fixing implementation only; never edit spec expectations to match behavior. (gh:212) ✅ (completed: 2026-12-17 18:02; 12 UI spec tests green)
+- [x] 2.3.2 Add `packages/ui/test/text-width-policy.impl.test.ts` covering ST-6 UI cache reuse/segmenter counting, `setCaps` non-scheduling/buffer-policy/reflow edges, calendar/grid policy cache keys, Input/editor narrow-emoji caret/mouse/scroll edges, Surface resize/clone policy, and hostile inputs. (gh:212) ✅ (completed: 2026-12-17 18:02; UI impl tests added; 131 focused tests pass)
+- [x] 2.3.3 Verify Phase 2: run focused UI tests (new specs/impl + affected existing specs), `yarn workspace @jsvision/ui typecheck`, and `yarn workspace @jsvision/ui check:docs`; record results. (gh:212) ✅ (completed: 2026-12-17 18:10; full UI 364 files/2172 tests, typecheck, check:docs pass)
 
 **Deliverables**:
 - Full policy propagation through UI layout/draw/buffer/Surface/controls/geometry and cache keys

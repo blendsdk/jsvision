@@ -17,7 +17,7 @@
  * The close glyph is `×` (rather than a filled square) because a square renders at an ambiguous width
  * on many terminals and would misalign.
  */
-import type { Style, WidthMode } from '@jsvision/core';
+import type { Style, TextWidthPolicy, WidthMode } from '@jsvision/core';
 import type { DrawContext, Point } from '../view/index.js';
 import type { Size2D } from '../layout/index.js';
 import { clipCellText, stringWidth } from '../controls/measure.js';
@@ -31,7 +31,8 @@ const FRAME_TITLE_CHROME = 16;
  *
  * @param title Visible title text.
  * @param numbered Whether the frame also shows a window number.
- * @param widthMode Width-resolution mode used to measure the title; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy used to measure the title; defaults to
+ *   `'wcwidth'` with emoji `'unknown'`.
  * @returns Required full frame width in terminal cells.
  * @example
  * import { frameTitleMinimumWidth } from '@jsvision/ui';
@@ -39,8 +40,12 @@ const FRAME_TITLE_CHROME = 16;
  * const width = frameTitleMinimumWidth('Settings');
  * const wide = frameTitleMinimumWidth('¡', false, 'ambiguous-wide');
  */
-export function frameTitleMinimumWidth(title: string, numbered = false, widthMode: WidthMode = 'wcwidth'): number {
-  return stringWidth(title, widthMode) + FRAME_TITLE_CHROME + (numbered ? 4 : 0);
+export function frameTitleMinimumWidth(
+  title: string,
+  numbered = false,
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
+): number {
+  return stringWidth(title, policy) + FRAME_TITLE_CHROME + (numbered ? 4 : 0);
 }
 
 /** A frame hit-zone — what a mouse-down at a window-local point means. */
@@ -149,7 +154,7 @@ export function drawFrame(ctx: DrawContext, size: Size2D, state: FrameState, rol
   if (w < 2 || h < 2) return; // too small for a frame — draw nothing
   const theme = ctx.role(role);
   const chrome = chromeOpsOf(ctx) ?? ctx;
-  const widthMode = ctx.caps.unicode.widthMode;
+  const policy = ctx.caps.unicode;
   const borderStyle = { fg: theme.border, bg: theme.bg };
   const titleStyle = { fg: theme.title, bg: theme.bg };
   // The brighter icon accent: the `[ ]` brackets keep the border colour, while the inner icon glyph
@@ -171,9 +176,9 @@ export function drawFrame(ctx: DrawContext, size: Size2D, state: FrameState, rol
   if (state.title.length > 0) {
     let max = w - FRAME_TITLE_CHROME;
     if (state.number !== undefined) max -= 4; // −4: window number
-    const titleText = clipCellText(state.title, max, widthMode);
+    const titleText = clipCellText(state.title, max, policy);
     if (titleText.length > 0) {
-      const i = Math.max(1, Math.floor((w - stringWidth(titleText, widthMode)) / 2));
+      const i = Math.max(1, Math.floor((w - stringWidth(titleText, policy)) / 2));
       ctx.text(i - 1, 0, ` ${titleText} `, titleStyle);
     }
   }

@@ -4,8 +4,14 @@
  * arrows appear and which clusters belong in each visible cell. No instance state, so they are easy
  * to test in isolation.
  */
-import { graphemeSegments, graphemeWidth, sanitize, stringWidth } from '@jsvision/core';
-import type { Style, WidthMode } from '@jsvision/core';
+import {
+  graphemeSegments,
+  graphemeWidth,
+  resolveTextWidthPolicy,
+  sanitize,
+  stringWidth,
+} from '@jsvision/core';
+import type { Style, TextWidthPolicy, WidthMode } from '@jsvision/core';
 import type { DrawContext } from '../view/index.js';
 import { chromeOpsOf } from '../view/draw-context.js';
 import { clampBoundary } from './input-editing.js';
@@ -41,11 +47,16 @@ export interface InputPaintState {
  * @param v        The value string.
  * @param w        The field width in cells.
  * @param firstPos The first visible display column (horizontal scroll offset).
- * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'`.
  * @returns `true` when a `►` arrow should show / a right-scroll is possible.
  */
-export function canScrollRight(v: string, w: number, firstPos: number, widthMode: WidthMode = 'wcwidth'): boolean {
-  return stringWidth(v, widthMode) - firstPos + 2 > w;
+export function canScrollRight(
+  v: string,
+  w: number,
+  firstPos: number,
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
+): boolean {
+  return stringWidth(v, policy) - firstPos + 2 > w;
 }
 
 /**
@@ -53,12 +64,16 @@ export function canScrollRight(v: string, w: number, firstPos: number, widthMode
  *
  * @param value The value string.
  * @param pos A UTF-16 index (snapped to a cluster boundary).
- * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'`.
  * @returns The display column offset from the start of the value.
  */
-export function displayedPos(value: string, pos: number, widthMode: WidthMode = 'wcwidth'): number {
+export function displayedPos(
+  value: string,
+  pos: number,
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
+): number {
   const clamped = clampBoundary(value, pos);
-  return stringWidth(value.slice(0, clamped), widthMode);
+  return stringWidth(value.slice(0, clamped), policy);
 }
 
 /**
@@ -66,14 +81,18 @@ export function displayedPos(value: string, pos: number, widthMode: WidthMode = 
  * Used to keep horizontal scroll offsets aligned to cluster starts.
  *
  * @param value The value string.
- * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'`.
  * @returns Ascending display-column boundaries.
  */
-export function displayScrollStops(value: string, widthMode: WidthMode = 'wcwidth'): number[] {
+export function displayScrollStops(
+  value: string,
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
+): number[] {
+  const resolved = resolveTextWidthPolicy(policy);
   const stops = [0];
   let display = 0;
   for (const part of graphemeSegments(value)) {
-    const width = graphemeWidth(part.segment, widthMode);
+    const width = graphemeWidth(part.segment, resolved);
     if (width === 0) continue;
     display += width;
     if (display !== stops[stops.length - 1]) stops.push(display);
@@ -86,11 +105,15 @@ export function displayScrollStops(value: string, widthMode: WidthMode = 'wcwidt
  *
  * @param value The value string.
  * @param firstPos Current display-column scroll offset.
- * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'`.
  * @returns The previous boundary, or 0 when none is earlier.
  */
-export function prevScrollPos(value: string, firstPos: number, widthMode: WidthMode = 'wcwidth'): number {
-  const stops = displayScrollStops(value, widthMode);
+export function prevScrollPos(
+  value: string,
+  firstPos: number,
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
+): number {
+  const stops = displayScrollStops(value, policy);
   let previous = 0;
   for (const stop of stops) {
     if (stop < firstPos) previous = stop;
@@ -104,11 +127,15 @@ export function prevScrollPos(value: string, firstPos: number, widthMode: WidthM
  *
  * @param value The value string.
  * @param firstPos Current display-column scroll offset.
- * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'`.
  * @returns The next boundary, or `firstPos` when already at the end.
  */
-export function nextScrollPos(value: string, firstPos: number, widthMode: WidthMode = 'wcwidth'): number {
-  const stops = displayScrollStops(value, widthMode);
+export function nextScrollPos(
+  value: string,
+  firstPos: number,
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
+): number {
+  const stops = displayScrollStops(value, policy);
   for (const stop of stops) if (stop > firstPos) return stop;
   return firstPos;
 }
@@ -122,16 +149,23 @@ export function nextScrollPos(value: string, firstPos: number, widthMode: WidthM
  * @param v        The value string.
  * @param w        The field width in cells.
  * @param firstPos The first visible display column (horizontal scroll offset).
- * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'`.
  * @returns The cluster/glyph for that cell, an empty string for a wide continuation, or a space.
  */
-export function glyphAt(col: number, v: string, w: number, firstPos: number, widthMode: WidthMode = 'wcwidth'): string {
+export function glyphAt(
+  col: number,
+  v: string,
+  w: number,
+  firstPos: number,
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
+): string {
   if (col === 0 && firstPos > 0) return LEFT_ARROW;
-  if (col === w - 1 && canScrollRight(v, w, firstPos, widthMode)) return RIGHT_ARROW;
+  if (col === w - 1 && canScrollRight(v, w, firstPos, policy)) return RIGHT_ARROW;
   const target = col - 1 + firstPos; // 0-based display column in the value
+  const resolved = resolveTextWidthPolicy(policy);
   let display = 0;
   for (const part of graphemeSegments(v)) {
-    const width = graphemeWidth(part.segment, widthMode);
+    const width = graphemeWidth(part.segment, resolved);
     if (width === 0) continue;
     if (target >= display && target < display + width) {
       return target === display ? part.segment : '';
@@ -151,7 +185,7 @@ export function glyphAt(col: number, v: string, w: number, firstPos: number, wid
  * @param curPos Current caret index (a cluster boundary).
  * @param width Field width in cells.
  * @param firstPos Current display-column scroll offset.
- * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'`.
  * @returns The aligned display-column scroll offset.
  */
 export function clampScrollPos(
@@ -159,10 +193,10 @@ export function clampScrollPos(
   curPos: number,
   width: number,
   firstPos: number,
-  widthMode: WidthMode = 'wcwidth',
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
 ): number {
-  const stops = displayScrollStops(value, widthMode);
-  const caretDisplay = displayedPos(value, curPos, widthMode);
+  const stops = displayScrollStops(value, policy);
+  const caretDisplay = displayedPos(value, curPos, policy);
   let first = 0;
   for (const stop of stops) {
     if (stop <= firstPos) first = stop;
@@ -199,7 +233,7 @@ export function resolvePlaceholder(p: string | (() => string) | undefined): stri
  */
 export function paintInput(ctx: DrawContext, s: InputPaintState): void {
   const { value: v, focused, selStart, selEnd, curPos, firstPos } = s;
-  const widthMode = ctx.caps.unicode.widthMode;
+  const policy = resolveTextWidthPolicy(ctx.caps.unicode);
   const style = ctx.color(focused ? 'inputSelected' : 'inputNormal');
   const arrows = ctx.color('inputArrows');
   const selectionStyle = focused && selStart < selEnd ? ctx.color('inputSelection') : style;
@@ -208,7 +242,7 @@ export function paintInput(ctx: DrawContext, s: InputPaintState): void {
   ctx.fillRect(0, 0, w, h, ' ', style);
   if (w <= 1) return;
 
-  const showRight = canScrollRight(v, w, firstPos, widthMode);
+  const showRight = canScrollRight(v, w, firstPos, policy);
   const areaWidth = Math.max(0, w - 1 - (showRight ? 1 : 0));
   const placeholder = s.placeholder === undefined ? '' : sanitize(resolvePlaceholder(s.placeholder));
 
@@ -217,7 +251,7 @@ export function paintInput(ctx: DrawContext, s: InputPaintState): void {
       const muted: Style = { fg: ctx.color('inputPlaceholder').fg, bg: style.bg };
       let offset = 0;
       for (const part of graphemeSegments(placeholder)) {
-        const clusterWidth = graphemeWidth(part.segment, widthMode);
+        const clusterWidth = graphemeWidth(part.segment, policy);
         if (clusterWidth === 0) continue;
         if (offset + clusterWidth > areaWidth) break;
         ctx.text(1 + offset, 0, part.segment, muted);
@@ -227,7 +261,7 @@ export function paintInput(ctx: DrawContext, s: InputPaintState): void {
   } else {
     let displayStart = 0;
     for (const part of graphemeSegments(v)) {
-      const clusterWidth = graphemeWidth(part.segment, widthMode);
+      const clusterWidth = graphemeWidth(part.segment, policy);
       const start = displayStart;
       displayStart += clusterWidth;
       if (clusterWidth === 0 || displayStart <= firstPos) continue;
@@ -243,7 +277,7 @@ export function paintInput(ctx: DrawContext, s: InputPaintState): void {
   if (firstPos > 0) chrome.text(0, 0, LEFT_ARROW, arrows);
 
   if (focused) {
-    const caretCol = displayedPos(v, curPos, widthMode) - firstPos + 1;
+    const caretCol = displayedPos(v, curPos, policy) - firstPos + 1;
     if (caretCol >= 0 && caretCol < w) {
       const reversed: Style = { fg: style.bg, bg: style.fg };
       let underCaret = ' ';
@@ -251,7 +285,7 @@ export function paintInput(ctx: DrawContext, s: InputPaintState): void {
         if (placeholder !== '') {
           let offset = 0;
           for (const part of graphemeSegments(placeholder)) {
-            const clusterWidth = graphemeWidth(part.segment, widthMode);
+            const clusterWidth = graphemeWidth(part.segment, policy);
             if (clusterWidth === 0) continue;
             if (caretCol - 1 >= offset && caretCol - 1 < offset + clusterWidth) {
               underCaret = part.segment;
@@ -261,7 +295,7 @@ export function paintInput(ctx: DrawContext, s: InputPaintState): void {
           }
         }
       } else {
-        const cell = glyphAt(caretCol, v, w, firstPos, widthMode);
+        const cell = glyphAt(caretCol, v, w, firstPos, policy);
         if (cell !== '') underCaret = cell;
       }
       if (underCaret === LEFT_ARROW || underCaret === RIGHT_ARROW) chrome.text(caretCol, 0, underCaret, reversed);

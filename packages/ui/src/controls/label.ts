@@ -70,11 +70,11 @@ export class Label extends View {
     const accent = accentStyle(ctx.color('labelShortcut'), ctx.revealAccelerators);
     const { width, height } = ctx.size;
     ctx.fillRect(0, 0, width, height, ' ', base);
-    const widthMode = ctx.caps.unicode.widthMode;
+    const policy = ctx.caps.unicode;
     let displayCol = 0;
     for (const seg of tildeSegments(this.raw)) {
       ctx.text(displayCol, 0, seg.text, seg.hot ? accent : base);
-      displayCol += stringWidth(seg.text, widthMode);
+      displayCol += stringWidth(seg.text, policy);
     }
   }
 

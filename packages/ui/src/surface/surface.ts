@@ -16,7 +16,7 @@
  * repaints automatically when the surface changes.
  */
 import { ScreenBuffer, resolveCapabilities, defaultTheme, stringWidth as coreStringWidth } from '@jsvision/core';
-import type { Cell, Style, Theme, CapabilityProfile, WidthMode } from '@jsvision/core';
+import type { Cell, Style, Theme, CapabilityProfile, TextWidthPolicy, WidthMode } from '@jsvision/core';
 import { signal } from '../reactive/index.js';
 import type { Signal } from '../reactive/index.js';
 import { makeDrawContext } from '../view/index.js';
@@ -42,9 +42,9 @@ export interface SurfaceOptions {
   fill?: Style & { char?: string };
 }
 
-/** Display width of a string in whole grapheme clusters under widthMode. */
-function displayWidth(str: string, widthMode: WidthMode): number {
-  return coreStringWidth(str, widthMode);
+/** Display width of a string in whole grapheme clusters under a width policy. */
+function displayWidth(str: string, policy: WidthMode | TextWidthPolicy): number {
+  return coreStringWidth(str, policy);
 }
 
 /**
@@ -90,7 +90,7 @@ export class Surface {
     this.fill = opts.fill ?? DEFAULT_FILL;
     this.theme = opts.theme ?? defaultTheme;
     this.caps = opts.caps ?? DEFAULT_CAPS;
-    this.buf = new ScreenBuffer(opts.size.x, opts.size.y, this.fill, this.caps.unicode.widthMode);
+    this.buf = new ScreenBuffer(opts.size.x, opts.size.y, this.fill, this.caps.unicode);
     this.size = { x: this.buf.width, y: this.buf.height };
   }
 
@@ -104,12 +104,12 @@ export class Surface {
    * @returns A surface sized to fit the rows, with each row written at the left edge.
    */
   static from(rows: readonly string[], opts?: Omit<SurfaceOptions, 'size'>): Surface {
-    const widthMode = (opts?.caps ?? DEFAULT_CAPS).unicode.widthMode;
+    const policy = (opts?.caps ?? DEFAULT_CAPS).unicode;
     let width = 0;
-    for (const row of rows) width = Math.max(width, displayWidth(row, widthMode));
+    for (const row of rows) width = Math.max(width, displayWidth(row, policy));
     const height = rows.length;
     const s = new Surface({ size: { x: Math.max(1, width), y: Math.max(1, height) }, ...opts });
-    for (let y = 0; y < rows.length; y += 1) s.buf.text(0, y, rows[y], DEFAULT_FILL, widthMode);
+    for (let y = 0; y < rows.length; y += 1) s.buf.text(0, y, rows[y], DEFAULT_FILL, policy);
     s.bump();
     return s;
   }
@@ -126,7 +126,7 @@ export class Surface {
    * dimension clamps to 1, so the buffer is never unusable.
    */
   resize(size: Point): void {
-    const next = new ScreenBuffer(size.x, size.y, this.fill, this.caps.unicode.widthMode);
+    const next = new ScreenBuffer(size.x, size.y, this.fill, this.caps.unicode);
     const minW = Math.min(this.buf.width, next.width);
     const minH = Math.min(this.buf.height, next.height);
     for (let y = 0; y < minH; y += 1) {

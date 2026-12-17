@@ -44,7 +44,8 @@ import { crossOf, mainOf, normalizeProps, sizeFromAxis, toCells } from './types.
  * @param viewport The available area; clamped to integers ≥ 0. The root is
  *   placed at origin `(0,0)` with this size (its own `size` prop is not used —
  *   the root always fills the viewport).
- * @param options Optional measurement options; `widthMode` defaults to `'wcwidth'`.
+ * @param options Optional measurement options; `widthMode` defaults to `'wcwidth'` and `emoji` to
+ *   `'unknown'`.
  * @returns A {@link LayoutResult} mapping every box to its parent-relative rect.
  * @example
  * import { layout, type LayoutBox } from '@jsvision/ui';
@@ -61,7 +62,10 @@ import { crossOf, mainOf, normalizeProps, sizeFromAxis, toCells } from './types.
  */
 export function layout(root: LayoutBox, viewport: Size2D, options?: Partial<LayoutMeasureContext>): LayoutResult {
   const result: LayoutResult = new Map();
-  const context: LayoutMeasureContext = { widthMode: options?.widthMode ?? 'wcwidth' };
+  const context: LayoutMeasureContext = {
+    widthMode: options?.widthMode ?? 'wcwidth',
+    emoji: options?.emoji ?? 'unknown',
+  };
   const rootRect: Rect = {
     x: 0,
     y: 0,

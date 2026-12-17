@@ -182,7 +182,7 @@ export class ProgressBar extends View {
     const fillStyle = ctx.color('progressFill');
     const trackStyle = ctx.color('progressTrack');
     const text = this.resolveLabel();
-    const widthMode = ctx.caps.unicode.widthMode;
+    const policy = ctx.caps.unicode;
 
     // Carve the view rect into a label region + the bar sub-rect.
     let bx = 0;
@@ -190,7 +190,7 @@ export class ProgressBar extends View {
     let bw = width;
     let bh = height;
     if (text !== '') {
-      const lw = stringWidth(text, widthMode);
+      const lw = stringWidth(text, policy);
       const labelStyle = ctx.color('staticText');
       if (this.labelPos === 'top' || this.labelPos === 'top-left') {
         if (height >= 2) {
@@ -270,7 +270,7 @@ export class ProgressBar extends View {
   ): void {
     const pct = Math.round(v * 100); // 0..100 (v already clamped)
     const label = `${pct}%`; // ASCII digits + '%' → display width == length
-    const labelWidth = stringWidth(label, ctx.caps.unicode.widthMode);
+    const labelWidth = stringWidth(label, ctx.caps.unicode);
     const start = Math.max(0, Math.floor((bw - labelWidth) / 2));
     const cy = by + Math.floor(bh / 2);
     // Fill boundary in whole cells, matching the bar drawn for these caps (shared fillEighths → cell).

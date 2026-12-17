@@ -8,8 +8,22 @@
  * the screen buffer — which also clips to the screen edge and sanitizes text so no control sequence
  * can be injected. Widgets never emit raw escape sequences.
  */
-import { Attr, graphemeSegments, graphemeWidth, sanitize, stringWidth as coreStringWidth } from '@jsvision/core';
-import type { Cell, Style, Theme, ScreenBuffer, CapabilityProfile, WidthMode } from '@jsvision/core';
+import {
+  Attr,
+  graphemeSegments,
+  graphemeWidth,
+  resolveTextWidthPolicy,
+  sanitize,
+  stringWidth as coreStringWidth,
+} from '@jsvision/core';
+import type {
+  Cell,
+  Style,
+  Theme,
+  ScreenBuffer,
+  CapabilityProfile,
+  ResolvedTextWidthPolicy,
+} from '@jsvision/core';
 import type { Rect, Size2D } from '../layout/index.js';
 import type { DrawContext, ThemeRoleName } from './types.js';
 import { themeRoleToStyle } from './theme-style.js';
@@ -18,18 +32,21 @@ import { intersect } from './geometry.js';
 /** Style used when a writer's `style` argument is omitted (terminal default fg/bg). */
 const DEFAULT_STYLE: Style = { fg: 'default', bg: 'default' };
 
-/** Sum of the display widths of a string's grapheme clusters under `widthMode`. */
-function displayWidth(str: string, widthMode: WidthMode): number {
-  return coreStringWidth(str, widthMode);
+/** Single-cell chrome policy: one column per glyph regardless of width/emoji mode. */
+const SINGLE_CELL_POLICY: ResolvedTextWidthPolicy = resolveTextWidthPolicy('wcwidth');
+
+/** Sum of the display widths of a string's grapheme clusters under the resolved policy. */
+function displayWidth(str: string, policy: ResolvedTextWidthPolicy): number {
+  return coreStringWidth(str, policy);
 }
 
 /** Clip `str` to at most `maxWidth` display columns without splitting a grapheme cluster. */
-function clipToWidth(str: string, maxWidth: number, widthMode: WidthMode): string {
+function clipToWidth(str: string, maxWidth: number, policy: ResolvedTextWidthPolicy): string {
   if (maxWidth <= 0) return '';
   let out = '';
   let used = 0;
   for (const { segment } of graphemeSegments(str)) {
-    const width = graphemeWidth(segment, widthMode);
+    const width = graphemeWidth(segment, policy);
     if (width === 0) {
       if (out.length > 0) out += segment;
       continue;
@@ -194,7 +211,7 @@ function maskedSet(
   y: number,
   char: string,
   style: Style,
-  widthMode: WidthMode,
+  policy: ResolvedTextWidthPolicy,
   mask: WriteMask,
   onBoundaryCross?: () => void,
 ): void {
@@ -204,7 +221,7 @@ function maskedSet(
     maskedWriteKnown(buffer, x, y, ' ', style, 1, mask, onBoundaryCross);
     return;
   }
-  const width = graphemeWidth(char, widthMode);
+  const width = graphemeWidth(char, policy);
   if (width === 0) return;
   maskedWriteKnown(buffer, x, y, char, style, width === 2 ? 2 : 1, mask, onBoundaryCross);
 }
@@ -218,8 +235,8 @@ function maskedSet(
  * @param theme    The active theme, for `color(role)` resolution.
  * @param caps     The resolved terminal capabilities for this frame — surfaced on the context so a
  *                 widget can pick its ASCII vs. Unicode glyph form at draw time; the render root
- *                 passes the same profile it encodes the frame with. Its `unicode.widthMode`
- *                 drives cluster widths, clipping, and box-title centering.
+ *                 passes the same profile it encodes the frame with. Its `unicode.widthMode` and
+ *                 `unicode.emoji` drive cluster widths, clipping, and box-title centering.
  * @param revealAccelerators Whether the hotkey overlay is revealed for this view this frame.
  *                 Optional, default `false`, so callers that don't reveal accelerators (and bare
  *                 test-constructed contexts) are unaffected.
@@ -280,7 +297,7 @@ function buildDrawContext(
   const size: Size2D = { width: viewRect.width, height: viewRect.height };
   const clipRight = clip.x + clip.width;
   const clipBottom = clip.y + clip.height;
-  const widthMode = caps.unicode.widthMode;
+  const widthPolicy = resolveTextWidthPolicy(caps.unicode);
   const maskEmpty = mask !== null && mask.length === 0;
   let maskLeft = 0;
   let maskTop = 0;
@@ -308,9 +325,15 @@ function buildDrawContext(
   }
 
   /** Write one glyph through either the direct buffer or the configured cell-write mask. */
-  function writeGlyph(absX: number, absY: number, glyph: string, style: Style, overrideWidthMode: WidthMode): void {
-    if (mask === null) buffer.set(absX, absY, glyph, style, overrideWidthMode);
-    else maskedSet(buffer, absX, absY, glyph, style, overrideWidthMode, mask, onBoundaryCross);
+  function writeGlyph(
+    absX: number,
+    absY: number,
+    glyph: string,
+    style: Style,
+    policy: ResolvedTextWidthPolicy,
+  ): void {
+    if (mask === null) buffer.set(absX, absY, glyph, style, policy);
+    else maskedSet(buffer, absX, absY, glyph, style, policy, mask, onBoundaryCross);
   }
 
   /**
@@ -325,15 +348,15 @@ function buildDrawContext(
 
   /**
    * Write one glyph/cluster at an absolute cell, dropping it if outside the clip. A width-2 cluster
-   * straddling the clip's right edge is dropped whole — never a half-glyph. Single-cell writes pass
-   * the `'wcwidth'` override so explicitly-one-cell chrome (box borders) stays one cell.
+   * straddling the clip's right edge is dropped whole — never a half-glyph. Text writes use the
+   * active policy so a narrow emoji cluster keeps its one-cell width when stored.
    */
   function putGlyph(absX: number, absY: number, glyph: string, style: Style, w: 0 | 1 | 2): boolean {
     if (absY < clip.y || absY >= clipBottom) return false;
     if (absX < clip.x) return false;
     if (absX + Math.max(1, w) > clipRight) return false;
     if (!maskEmpty && maskCanReach(absX, absY, w)) {
-      writeGlyph(absX, absY, glyph, style, w === 1 ? 'wcwidth' : widthMode);
+      writeGlyph(absX, absY, glyph, style, widthPolicy);
     }
     return true;
   }
@@ -350,7 +373,7 @@ function buildDrawContext(
         absX += 1;
         continue;
       }
-      const width = graphemeWidth(segment, widthMode);
+      const width = graphemeWidth(segment, widthPolicy);
       if (width === 0) {
         // A standalone zero-width cluster composes onto the preceding written base cell; with no
         // base before it (a leading mark) it is dropped.
@@ -370,7 +393,7 @@ function buildDrawContext(
     if (absY < clip.y || absY >= clipBottom) return;
     if (absX < clip.x || absX + 1 > clipRight) return;
     if (!maskEmpty && maskCanReach(absX, absY, 1)) {
-      writeGlyph(absX, absY, glyph, style, 'wcwidth');
+      writeGlyph(absX, absY, glyph, style, SINGLE_CELL_POLICY);
     }
   }
 
@@ -385,7 +408,7 @@ function buildDrawContext(
         absX += 1;
         continue;
       }
-      const width = graphemeWidth(segment, 'wcwidth');
+      const width = graphemeWidth(segment, SINGLE_CELL_POLICY);
       if (width === 0) continue;
       putChromeGlyph(absX, absY, segment, style);
       absX += width;
@@ -455,7 +478,7 @@ function buildDrawContext(
     const region = intersect({ x: ox + x, y: oy + y, width: w, height: h }, clip);
     if (region.width <= 0 || region.height <= 0) return;
     const cp = char.codePointAt(0) ?? 0x20;
-    const width: 0 | 1 | 2 = cp < 0x20 || cp === 0x7f ? 1 : graphemeWidth(char, widthMode);
+    const width: 0 | 1 | 2 = cp < 0x20 || cp === 0x7f ? 1 : graphemeWidth(char, widthPolicy);
     if (width === 0) return;
     if (mask !== null) {
       fillMaskedRegion(region, cp < 0x20 || cp === 0x7f ? ' ' : char, style, width === 2 ? 2 : 1);
@@ -464,10 +487,10 @@ function buildDrawContext(
     for (let row = 0; row < region.height; row += 1) {
       for (let col = 0; col < region.width;) {
         if (width === 2 && col + 1 >= region.width) {
-          writeGlyph(region.x + col, region.y + row, ' ', style, widthMode);
+          writeGlyph(region.x + col, region.y + row, ' ', style, widthPolicy);
           col += 1;
         } else {
-          writeGlyph(region.x + col, region.y + row, char, style, widthMode);
+          writeGlyph(region.x + col, region.y + row, char, style, widthPolicy);
           col += width;
         }
       }
@@ -486,14 +509,14 @@ function buildDrawContext(
     const region = intersect({ x: ox + x, y: oy + y, width: w, height: h }, clip);
     if (region.width <= 0 || region.height <= 0) return;
     const cluster = [...graphemeSegments(sanitize(char))][0]?.segment ?? ' ';
-    if (graphemeWidth(cluster, 'wcwidth') === 0) return;
+    if (graphemeWidth(cluster, SINGLE_CELL_POLICY) === 0) return;
     if (mask !== null) {
       fillMaskedRegion(region, cluster, style, 1);
       return;
     }
     for (let row = 0; row < region.height; row += 1) {
       for (let col = 0; col < region.width; col += 1) {
-        writeGlyph(region.x + col, region.y + row, cluster, style, 'wcwidth');
+        writeGlyph(region.x + col, region.y + row, cluster, style, SINGLE_CELL_POLICY);
       }
     }
   }
@@ -508,24 +531,24 @@ function buildDrawContext(
     const ay = oy + y;
     const g = BOX_SINGLE;
     fillRect(x, y, w, h, ' ', style); // opaque interior (clipped)
-    putGlyph(ax, ay, g.tl, style, 1);
-    putGlyph(ax + w - 1, ay, g.tr, style, 1);
-    putGlyph(ax, ay + h - 1, g.bl, style, 1);
-    putGlyph(ax + w - 1, ay + h - 1, g.br, style, 1);
+    putChromeGlyph(ax, ay, g.tl, style);
+    putChromeGlyph(ax + w - 1, ay, g.tr, style);
+    putChromeGlyph(ax, ay + h - 1, g.bl, style);
+    putChromeGlyph(ax + w - 1, ay + h - 1, g.br, style);
     for (let col = 1; col < w - 1; col += 1) {
-      putGlyph(ax + col, ay, g.h, style, 1);
-      putGlyph(ax + col, ay + h - 1, g.h, style, 1);
+      putChromeGlyph(ax + col, ay, g.h, style);
+      putChromeGlyph(ax + col, ay + h - 1, g.h, style);
     }
     for (let row = 1; row < h - 1; row += 1) {
-      putGlyph(ax, ay + row, g.v, style, 1);
-      putGlyph(ax + w - 1, ay + row, g.v, style, 1);
+      putChromeGlyph(ax, ay + row, g.v, style);
+      putChromeGlyph(ax + w - 1, ay + row, g.v, style);
     }
     if (title !== undefined && title.length > 0) {
       // Center by DISPLAY width (not code-point count) and clip to the interior, so a CJK/emoji title
       // stays centered and never overruns the frame.
       const interior = w - 2;
-      const label = clipToWidth(` ${title} `, interior, widthMode);
-      const tx = x + 1 + Math.max(0, Math.floor((interior - displayWidth(label, widthMode)) / 2));
+      const label = clipToWidth(` ${title} `, interior, widthPolicy);
+      const tx = x + 1 + Math.max(0, Math.floor((interior - displayWidth(label, widthPolicy)) / 2));
       text(tx, y, label, style); // view-local coords → clipped like any text
     }
   }

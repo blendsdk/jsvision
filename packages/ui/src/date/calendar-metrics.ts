@@ -12,7 +12,8 @@
  * The **header** is common to all densities: `↑↓` at the far left (change month), a centred
  * `⟨month⟩ ⟨year⟩` block, and `↑↓` at the far right (change year), spanning exactly the content width.
  */
-import type { WidthMode } from '@jsvision/core';
+import { resolveTextWidthPolicy } from '@jsvision/core';
+import type { TextWidthPolicy, WidthMode } from '@jsvision/core';
 import { clipCellText, stringWidth } from '../controls/measure.js';
 
 /** How much room the month grid gets. `compact` is tightest; `comfortable` is the default. */
@@ -118,7 +119,7 @@ const SHAPES: Record<CalendarDensity, DensityShape> = {
  * @param todayLabel      The localized word used for the footer button.
  * @param monthNames      Localized month names whose widest display width must fit the header.
  * @param weekdayNames    Localized two- and three-cell weekday labels that may widen each day cell.
- * @param widthMode       Width-resolution mode; defaults to `'wcwidth'`.
+ * @param policy          Legacy width mode or text width policy; defaults to `'wcwidth'`.
  * @returns The resolved geometry.
  */
 export function metricsFor(
@@ -127,22 +128,23 @@ export function metricsFor(
   todayLabel: string = TODAY_LABEL,
   monthNames: readonly string[] = [],
   weekdayNames?: { readonly short2: readonly string[]; readonly short3: readonly string[] },
-  widthMode: WidthMode = 'wcwidth',
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
 ): CalendarMetrics {
+  const resolved = resolveTextWidthPolicy(policy);
   const s = SHAPES[density];
   const selectedWeekdays = s.weekdayLen === 2 ? weekdayNames?.short2 : weekdayNames?.short3;
   const widestWeekday =
-    selectedWeekdays?.reduce((width, label) => Math.max(width, stringWidth(label, widthMode)), 0) ?? 0;
+    selectedWeekdays?.reduce((width, label) => Math.max(width, stringWidth(label, resolved)), 0) ?? 0;
   const cellWidth = Math.max(s.cellWidth, s.weekdayInset + widestWeekday);
   const wkw = showWeekNumbers ? 3 : 0;
   // Rightmost day field = 6*cellWidth + dayInset + 1 (the 2-digit occupies dayInset..dayInset+1); +1 → width.
   const dayGridWidth = 6 * cellWidth + s.dayInset + 2;
   const weekdayGridWidth = 6 * cellWidth + s.weekdayInset + widestWeekday;
   const gridWidth = Math.max(dayGridWidth, weekdayGridWidth);
-  const widestMonth = monthNames.reduce((width, month) => Math.max(width, stringWidth(month, widthMode)), 0);
+  const widestMonth = monthNames.reduce((width, month) => Math.max(width, stringWidth(month, resolved)), 0);
   const headerWidth = 4 + Math.max(9, widestMonth) + 1 + 4;
   const todayFace = todayButtonFace(todayLabel);
-  const footerWidth = s.footer ? 10 + 1 + stringWidth(todayFace, widthMode) : 0;
+  const footerWidth = s.footer ? 10 + 1 + stringWidth(todayFace, resolved) : 0;
   const contentWidth = Math.max(gridWidth, headerWidth, footerWidth);
   const width = wkw + contentWidth;
 
@@ -157,7 +159,7 @@ export function metricsFor(
     const textY = dividerY + 1;
     // The button width auto-derives from its (translatable) word + padding, so it right-aligns correctly
     // whatever the word — a single source of truth shared by the draw (via `todayFace`) and the hit-zone.
-    const todayWidth = stringWidth(todayFace, widthMode);
+    const todayWidth = stringWidth(todayFace, resolved);
     footer = {
       dividerY,
       textY,
@@ -216,8 +218,9 @@ export function weekdayLabels(
   m: CalendarMetrics,
   firstDayOfWeek: 0 | 1,
   labels?: { readonly short2: readonly string[]; readonly short3: readonly string[] },
-  widthMode: WidthMode = 'wcwidth',
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
 ): string[] {
+  const resolved = resolveTextWidthPolicy(policy);
   const base =
     labels === undefined
       ? m.weekdayLen === 2
@@ -227,13 +230,14 @@ export function weekdayLabels(
         ? labels.short2
         : labels.short3;
   const available = Math.max(0, m.cellWidth - m.weekdayInset);
-  return base.map((_, j) => clipCellText(base[(j + firstDayOfWeek) % 7] ?? '', available, widthMode));
+  return base.map((_, j) => clipCellText(base[(j + firstDayOfWeek) % 7] ?? '', available, resolved));
 }
 
 /** Centre `s` in `width` columns (extra padding, if odd, goes on the right). */
-function centre(s: string, width: number, widthMode: WidthMode = 'wcwidth'): string {
-  const clipped = clipCellText(s, width, widthMode);
-  const cells = stringWidth(clipped, widthMode);
+function centre(s: string, width: number, policy: WidthMode | TextWidthPolicy = 'wcwidth'): string {
+  const resolved = resolveTextWidthPolicy(policy);
+  const clipped = clipCellText(s, width, resolved);
+  const cells = stringWidth(clipped, resolved);
   if (cells >= width) return clipped;
   const left = Math.floor((width - cells) / 2);
   return ' '.repeat(left) + clipped + ' '.repeat(width - cells - left);
@@ -245,28 +249,29 @@ function centre(s: string, width: number, widthMode: WidthMode = 'wcwidth'): str
  *
  * The four arrow glyphs are single-cell UI chrome: the line renders in exactly `m.contentWidth`
  * columns when the arrows are painted with chrome writes and the centred block is drawn with
- * `widthMode`. The returned string's raw `stringWidth(..., widthMode)` counts those ambiguous arrow
+ * `policy`. The returned string's raw `stringWidth(..., policy)` counts those ambiguous arrow
  * code points at their nominal mode width, so `Calendar.draw` splits the arrow pairs out before
  * rendering.
  *
  * @param m         The metrics (supplies `contentWidth`).
  * @param monthName The full month name (e.g. `"September"`).
  * @param year      The visible year.
- * @param widthMode Width-resolution mode used for the centred month/year block; defaults to `'wcwidth'`.
+ * @param policy    Legacy width mode or text width policy for the centred block; defaults to `'wcwidth'`.
  * @returns The header string with four single-cell arrow glyphs and an active-mode block.
  */
 export function headerLine(
   m: CalendarMetrics,
   monthName: string,
   year: number,
-  widthMode: WidthMode = 'wcwidth',
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
 ): string {
+  const resolved = resolveTextWidthPolicy(policy);
   if (m.contentWidth < 4) {
-    return clipCellText(`${ARROW_UP}${ARROW_DOWN}${ARROW_UP}${ARROW_DOWN}`, m.contentWidth, widthMode);
+    return clipCellText(`${ARROW_UP}${ARROW_DOWN}${ARROW_UP}${ARROW_DOWN}`, m.contentWidth, resolved);
   }
-  const monthPadding = Math.max(0, 9 - stringWidth(monthName, widthMode));
+  const monthPadding = Math.max(0, 9 - stringWidth(monthName, resolved));
   const block = `${' '.repeat(monthPadding)}${monthName} ${String(year).padStart(4)}`;
-  return `${ARROW_UP}${ARROW_DOWN}${centre(block, m.contentWidth - 4, widthMode)}${ARROW_UP}${ARROW_DOWN}`;
+  return `${ARROW_UP}${ARROW_DOWN}${centre(block, m.contentWidth - 4, resolved)}${ARROW_UP}${ARROW_DOWN}`;
 }
 
 /**
@@ -277,14 +282,15 @@ export function headerLine(
  *
  * @param m Intrinsic localized metrics.
  * @param assignedWidth Live width assigned by the parent layout.
- * @param widthMode Width-resolution mode used when clipping footer text; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy used when clipping footer text; defaults to `'wcwidth'`.
  * @returns Metrics whose interactive header/footer geometry fits the assigned width.
  */
 export function fitCalendarMetrics(
   m: CalendarMetrics,
   assignedWidth: number,
-  widthMode: WidthMode = 'wcwidth',
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
 ): CalendarMetrics {
+  const resolved = resolveTextWidthPolicy(policy);
   const width = Number.isSafeInteger(assignedWidth) ? Math.max(0, Math.min(m.width, assignedWidth)) : m.width;
   if (width === m.width) return m;
   const wkw = Math.min(m.wkw, width);
@@ -296,7 +302,7 @@ export function fitCalendarMetrics(
           ...m.footer,
           todayW: Math.min(m.footer.todayW, contentWidth),
           todayX: Math.max(wkw, width - Math.min(m.footer.todayW, contentWidth)),
-          todayFace: clipCellText(m.footer.todayFace, contentWidth, widthMode),
+          todayFace: clipCellText(m.footer.todayFace, contentWidth, resolved),
         };
   return {
     ...m,

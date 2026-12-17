@@ -20,4 +20,4 @@
 
 - Phase 1 independent correctness review: RV-001 (major regional-indicator wide/unknown charWidth contract), RV-002/RV-003 (minor JSDoc/allocations).
 - Phase 1 independent performance audit: PE-001/PE-002 (major per-call policy allocation and per-cell buffer re-resolution), PE-003/PE-004 (minor lazy segmentation and cache-key allocation).
-- Scoped re-review: pending after fix commit.
+- Scoped re-review: FIXED — all Phase 1 findings RV-001–RV-003 and PE-001–PE-004 verified resolved; no new critical/major findings (non-blocking note: uncached boundary/partial scans re-segment by design).

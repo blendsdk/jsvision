@@ -12,7 +12,8 @@
  *
  * The box-drawing glyphs used are all single-width so column math stays exact — see {@link TAB_GLYPHS}.
  */
-import type { WidthMode } from '@jsvision/core';
+import { resolveTextWidthPolicy } from '@jsvision/core';
+import type { ResolvedTextWidthPolicy, TextWidthPolicy, WidthMode } from '@jsvision/core';
 import { View } from '../view/index.js';
 import type { DrawContext, DispatchEvent } from '../view/index.js';
 import { signal } from '../reactive/index.js';
@@ -84,8 +85,8 @@ function labelText(title: string): string {
 }
 
 /** The full drawn width of tab `t`: leading pad + label + trailing pad + (`×` + one trailing pad) when closeable. */
-function slotWidth(t: Tab, widthMode: WidthMode): number {
-  return stringWidth(labelText(t.title), widthMode) + 2 + (t.closeable === true ? 2 : 0);
+function slotWidth(t: Tab, policy: ResolvedTextWidthPolicy): number {
+  return stringWidth(labelText(t.title), policy) + 2 + (t.closeable === true ? 2 : 0);
 }
 
 /** Minimal `Tab` shape the strip reads (the real {@link import('./tab-view.js').Tab}). */
@@ -107,7 +108,8 @@ interface Tab {
  * @param active      The active tab index (already clamped by the container).
  * @param width       The strip width in columns.
  * @param scrollHint  The caller's current scroll offset (a first-visible index; re-clamped here).
- * @param widthMode   Width-resolution mode for label measurement; defaults to `'wcwidth'`.
+ * @param policy      Legacy width mode or text width policy for label measurement; defaults to
+ *   `'wcwidth'` with emoji `'unknown'`.
  * @returns The laid-out {@link StripGeometry}.
  */
 export function stripGeometry(
@@ -115,8 +117,9 @@ export function stripGeometry(
   active: number,
   width: number,
   scrollHint: number,
-  widthMode: WidthMode = 'wcwidth',
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
 ): StripGeometry {
+  const resolved = resolveTextWidthPolicy(policy);
   const n = tabs.length;
   if (n === 0 || width < 3) {
     return { slots: [], showLeftArrow: false, showRightArrow: false, leftArrowX: 0, rightArrowX: 0, firstVisible: 0 };
@@ -124,12 +127,12 @@ export function stripGeometry(
 
   // Total width needed to draw every slot + separators inside the corners (cols 1..width-2).
   let total = 0;
-  for (let i = 0; i < n; i += 1) total += slotWidth(tabs[i], widthMode) + (i > 0 ? 1 : 0); // +1 for each `┬`
+  for (let i = 0; i < n; i += 1) total += slotWidth(tabs[i], resolved) + (i > 0 ? 1 : 0); // +1 for each `┬`
   const interior = width - 2; // cols between `┌` (0) and `┐` (width-1)
 
   if (total <= interior) {
     // No overflow: place every slot from col 1, separators between.
-    const slots = placeSlots(tabs, 0, n, 1, widthMode);
+    const slots = placeSlots(tabs, 0, n, 1, resolved);
     return { slots, showLeftArrow: false, showRightArrow: false, leftArrowX: 0, rightArrowX: 0, firstVisible: 0 };
   }
 
@@ -146,7 +149,7 @@ export function stripGeometry(
     let used = 0;
     let activeFits = false;
     for (let i = first; i < n; i += 1) {
-      const w = slotWidth(tabs[i], widthMode) + (i > first ? 1 : 0);
+      const w = slotWidth(tabs[i], resolved) + (i > first ? 1 : 0);
       if (used + w > winWidth) break;
       used += w;
       if (i === active) {
@@ -165,11 +168,11 @@ export function stripGeometry(
   let last = first - 1;
   for (let i = first; i < n; i += 1) {
     const sep = i > first ? 1 : 0;
-    const w = slotWidth(tabs[i], widthMode);
+    const w = slotWidth(tabs[i], resolved);
     if (used + sep + w > winWidth) break;
     x += sep;
     used += sep + w;
-    slots.push(makeSlot(tabs[i], i, x, widthMode));
+    slots.push(makeSlot(tabs[i], i, x, resolved));
     x += w;
     last = i;
   }
@@ -185,20 +188,26 @@ export function stripGeometry(
 }
 
 /** Place slots `[from, to)` starting at column `startX`, `┬`-separated. */
-function placeSlots(tabs: readonly Tab[], from: number, to: number, startX: number, widthMode: WidthMode): TabSlot[] {
+function placeSlots(
+  tabs: readonly Tab[],
+  from: number,
+  to: number,
+  startX: number,
+  policy: ResolvedTextWidthPolicy,
+): TabSlot[] {
   const slots: TabSlot[] = [];
   let x = startX;
   for (let i = from; i < to; i += 1) {
     if (i > from) x += 1; // `┬` separator column
-    slots.push(makeSlot(tabs[i], i, x, widthMode));
-    x += slotWidth(tabs[i], widthMode);
+    slots.push(makeSlot(tabs[i], i, x, policy));
+    x += slotWidth(tabs[i], policy);
   }
   return slots;
 }
 
 /** Build one {@link TabSlot} for tab `t` at index `i`, leading pad at `x`. */
-function makeSlot(t: Tab, i: number, x: number, widthMode: WidthMode): TabSlot {
-  const labelW = stringWidth(labelText(t.title), widthMode);
+function makeSlot(t: Tab, i: number, x: number, policy: ResolvedTextWidthPolicy): TabSlot {
+  const labelW = stringWidth(labelText(t.title), policy);
   const width = labelW + 2 + (t.closeable === true ? 2 : 0);
   // `×` (when closeable) sits after the trailing pad, with one more pad after it: ` label × ` →
   // close col = x + 1 + labelW + 1.
@@ -243,8 +252,8 @@ export class TabStrip extends View {
   override focusable = true;
   /** The overflow scroll offset (a first-visible tab index); owned here, clamped by `stripGeometry`. */
   private readonly scroll: Signal<number> = signal(0);
-  /** Width mode of the most recent draw, used by hit-test geometry. */
-  private widthMode: WidthMode = 'wcwidth';
+  /** Width policy of the most recent draw, used by hit-test geometry. */
+  private textWidthPolicy: ResolvedTextWidthPolicy = resolveTextWidthPolicy();
   private readonly cfg: TabStripConfig;
 
   /**
@@ -262,8 +271,8 @@ export class TabStrip extends View {
   }
 
   /** The current geometry for the laid-out width (shared by draw + hit-test). */
-  private geometry(width: number, widthMode: WidthMode = this.widthMode): StripGeometry {
-    return stripGeometry(this.cfg.tabs(), this.cfg.active(), width, this.scroll(), widthMode);
+  private geometry(width: number, policy: WidthMode | TextWidthPolicy = this.textWidthPolicy): StripGeometry {
+    return stripGeometry(this.cfg.tabs(), this.cfg.active(), width, this.scroll(), policy);
   }
 
   /**
@@ -276,13 +285,13 @@ export class TabStrip extends View {
   override draw(ctx: DrawContext): void {
     const width = ctx.size.width;
     if (width < 2) return;
-    const widthMode = ctx.caps.unicode.widthMode;
-    this.widthMode = widthMode;
+    const policy = resolveTextWidthPolicy(ctx.caps.unicode);
+    this.textWidthPolicy = policy;
     const frame = ctx.color('staticText'); // neutral gray frame/line colour (tab* are now green faces)
     const chrome = chromeOpsOf(ctx) ?? ctx;
     const tabs = this.cfg.tabs();
     const active = this.cfg.active();
-    const geo = this.geometry(width, widthMode);
+    const geo = this.geometry(width, policy);
 
     // Base: `┌` … `─` fill … `┐`, all in the frame colour. Slots + notches overdraw the fill.
     chrome.fillRect(0, 0, width, 1, TAB_GLYPHS.h, frame);
@@ -328,7 +337,7 @@ export class TabStrip extends View {
     let displayCol = 0;
     for (const seg of tildeSegments(tab.title)) {
       ctx.text(labelStart + displayCol, 0, seg.text, seg.hot ? hotStyle : style);
-      displayCol += stringWidth(seg.text, ctx.caps.unicode.widthMode);
+      displayCol += stringWidth(seg.text, ctx.caps.unicode);
     }
   }
 

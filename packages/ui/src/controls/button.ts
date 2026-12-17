@@ -145,7 +145,7 @@ export class Button extends View {
    * @returns The natural `{ width, height }` in terminal cells.
    */
   override measure(_available?: Size2D, context?: LayoutMeasureContext): Size2D {
-    return { width: stringWidth(this.parsed.text, context?.widthMode ?? 'wcwidth') + 4, height: 2 };
+    return { width: stringWidth(this.parsed.text, context) + 4, height: 2 };
   }
 
   /**
@@ -214,13 +214,13 @@ export class Button extends View {
     face: ReturnType<DrawContext['color']>,
     accent: ReturnType<DrawContext['color']>,
   ): void {
-    const widthMode = ctx.caps.unicode.widthMode;
-    const textW = stringWidth(this.parsed.text, widthMode);
+    const policy = ctx.caps.unicode;
+    const textW = stringWidth(this.parsed.text, policy);
     const l = Math.max(1, Math.floor((s - textW - 1) / 2));
     let displayCol = 0;
     for (const seg of tildeSegments(this.raw)) {
       ctx.text(indent + l + displayCol, row, seg.text, seg.hot ? accent : face);
-      displayCol += stringWidth(seg.text, widthMode);
+      displayCol += stringWidth(seg.text, policy);
     }
   }
 

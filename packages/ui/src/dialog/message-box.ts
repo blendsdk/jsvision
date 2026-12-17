@@ -6,7 +6,8 @@
  * directly.
  */
 import type { I18n } from '@jsvision/i18n';
-import type { WidthMode } from '@jsvision/core';
+import { resolveTextWidthPolicy } from '@jsvision/core';
+import type { TextWidthPolicy, WidthMode } from '@jsvision/core';
 import { Text, Label, Input, buttonGroup, measureButtonGroup } from '../controls/index.js';
 import type { Validator, Button } from '../controls/index.js';
 import { stringWidth } from '../controls/measure.js';
@@ -127,7 +128,8 @@ export interface FrameworkDialogGeometry {
  * @param textWidths Display-cell widths of titles, captions, and caller text.
  * @param buttons Complete framework-owned action group.
  * @param maximumTextDialogWidth Optional compatibility cap applied only to text-driven expansion.
- * @param widthMode Width-resolution mode for button measurement; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy for button measurement; defaults to
+ *   `'wcwidth'` with emoji `'unknown'`.
  * @returns Resolved surface size and wrapping column count.
  */
 export function frameworkDialogGeometry(
@@ -136,9 +138,9 @@ export function frameworkDialogGeometry(
   textWidths: readonly number[],
   buttons: readonly Button[],
   maximumTextDialogWidth = Number.MAX_SAFE_INTEGER,
-  widthMode: WidthMode = 'wcwidth',
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
 ): FrameworkDialogGeometry {
-  const context = { widthMode };
+  const context = resolveTextWidthPolicy(policy);
   const unwrapped = measureButtonGroup(
     buttons,
     {

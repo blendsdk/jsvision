@@ -9,12 +9,14 @@
  * `Size2D`/`Rect`/`Padding` are defined here rather than imported — the engine
  * package exposes no geometry types of its own.
  */
-import type { WidthMode } from '@jsvision/core';
+import type { EmojiWidthMode, WidthMode } from '@jsvision/core';
 
 /**
- * Measurement context threaded through layout so auto-sized text agrees with the active width mode.
+ * Measurement context threaded through layout so auto-sized text agrees with the active text width
+ * policy (width mode plus optional emoji-width policy).
  *
- * `RenderRoot` supplies its `caps.unicode.widthMode`; standalone helpers default to `'wcwidth'`.
+ * `RenderRoot` supplies its `caps.unicode` fields; standalone helpers default `widthMode` to
+ * `'wcwidth'` and `emoji` to `'unknown'` (wide-compatible).
  *
  * @example
  * import { layout, type LayoutBox } from '@jsvision/ui';
@@ -22,13 +24,22 @@ import type { WidthMode } from '@jsvision/core';
  * const box: LayoutBox = {
  *   props: { size: { kind: 'auto' } },
  *   children: [],
- *   measure: (_available, context) => ({ width: context?.widthMode === 'ambiguous-wide' ? 2 : 1, height: 1 }),
+ *   measure: (_available, context) => ({
+ *     width: context?.emoji === 'narrow' ? 1 : 2,
+ *     height: 1,
+ *   }),
  * };
- * layout({ props: {}, children: [box] }, { width: 10, height: 1 }, { widthMode: 'ambiguous-wide' });
+ * layout(
+ *   { props: {}, children: [box] },
+ *   { width: 10, height: 1 },
+ *   { widthMode: 'ambiguous-wide', emoji: 'narrow' },
+ * );
  */
 export interface LayoutMeasureContext {
-  /** Active Unicode width-resolution mode for text measurement. */
+  /** Active Unicode width-resolution mode for East-Asian Ambiguous code points. */
   readonly widthMode: WidthMode;
+  /** Active emoji-presentation width policy; omitted contexts default to `'unknown'`. */
+  readonly emoji?: EmojiWidthMode;
 }
 
 /** Cell dimensions (width × height) in integer terminal cells. */

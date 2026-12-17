@@ -84,10 +84,9 @@ export class Text extends View {
    */
   override measure(_available?: Size2D, context?: LayoutMeasureContext): Size2D {
     const content = typeof this.content === 'function' ? this.content() : this.content;
-    const widthMode = context?.widthMode ?? 'wcwidth';
     const lines = content.split('\n');
     let width = 0;
-    for (const line of lines) width = Math.max(width, stringWidth(line, widthMode));
+    for (const line of lines) width = Math.max(width, stringWidth(line, context));
     return { width, height: Math.max(1, lines.length) };
   }
 
@@ -98,7 +97,7 @@ export class Text extends View {
     const style = ctx.color(role);
     const { width, height } = ctx.size;
     ctx.fillRect(0, 0, width, height, ' ', style); // clear the whole field first
-    const lines = wrapText(content, width, ctx.caps.unicode.widthMode);
+    const lines = wrapText(content, width, ctx.caps.unicode);
     for (let y = 0; y < height && y < lines.length; y += 1) {
       const line = lines[y];
       if (line !== undefined && line !== '') ctx.text(0, y, line, style);

@@ -115,10 +115,9 @@ export class Switch extends View {
 
   /** Advertise the intrinsic single-row size: caption + track + on/off word. */
   override measure(_available?: Size2D, context?: LayoutMeasureContext): Size2D {
-    const widthMode = context?.widthMode ?? 'wcwidth';
     let width = TRACK_WIDTH;
-    if (this.parsed.text.length > 0) width += stringWidth(this.parsed.text, widthMode) + 1; // caption + gap
-    const textW = Math.max(stringWidth(this.onLabel, widthMode), stringWidth(this.offLabel, widthMode));
+    if (this.parsed.text.length > 0) width += stringWidth(this.parsed.text, context) + 1; // caption + gap
+    const textW = Math.max(stringWidth(this.onLabel, context), stringWidth(this.offLabel, context));
     if (textW > 0) width += textW + 1; // gap + widest on/off word (so a toggle never clips)
     return { width, height: 1 };
   }
@@ -139,7 +138,7 @@ export class Switch extends View {
     const field = ctx.color('staticText');
     ctx.fill(' ', field);
 
-    const widthMode = ctx.caps.unicode.widthMode;
+    const policy = ctx.caps.unicode;
     const chrome = chromeOpsOf(ctx) ?? ctx;
     let x = 0;
     if (this.parsed.text.length > 0) {
@@ -147,9 +146,9 @@ export class Switch extends View {
       let displayCol = 0;
       for (const seg of tildeSegments(this.raw)) {
         ctx.text(x + displayCol, 0, seg.text, seg.hot ? accent : field);
-        displayCol += stringWidth(seg.text, widthMode);
+        displayCol += stringWidth(seg.text, policy);
       }
-      x += stringWidth(this.parsed.text, widthMode) + 1;
+      x += stringWidth(this.parsed.text, policy) + 1;
     }
 
     // Track colours: dim when off, green when on (brighter fg when focused), cyan-dim when disabled.
