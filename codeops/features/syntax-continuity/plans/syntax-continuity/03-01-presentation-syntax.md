@@ -122,10 +122,12 @@ interface PresentationSyntaxSnapshot {
     are not retained alongside presentation state. *(AR-09)*
   - rejected/read-only/stale/over-cap mutations never reach rebase, so presentation is unchanged.
   - existing fold reconciliation, LSP sync, event queue, and structural behavior remain untouched.
-- Syntax validation uses guarded direct reads with a category set and returns a detached frozen
-  copy; pure `rebaseSyntaxSpans` shares the normalized edit/sweep core and freezes detached output.
-  Perf tests cover near-ceiling validation and offset-0 100k-span edits in addition to the
-  100k/5k linear sweep; `scripts/check-performance.mjs` includes the new perf file. *(AR-03, AR-09)*
+- Syntax validation walks untrusted spans with descriptor-safe own-data reads (never invoking
+  accessors or accepting inherited span properties), validates ordering/bounds/categories via a
+  category set, and returns a detached frozen copy; pure `rebaseSyntaxSpans` shares the normalized
+  edit/sweep core and freezes detached output. Perf tests cover near-ceiling validation and
+  offset-0 100k-span edits in addition to the 100k/5k linear sweep;
+  `scripts/check-performance.mjs` includes the new perf file. *(AR-03, AR-09)*
 - `#reloadExternalText`: clear presentation snapshot along with exact/fold state.
 - `dispose`: clear presentation snapshot.
 - Direct `document.replaceDocument` changes lineage without controller notification; getter and

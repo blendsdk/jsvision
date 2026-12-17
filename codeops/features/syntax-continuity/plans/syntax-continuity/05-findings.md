@@ -5,6 +5,7 @@
 | PE-001 | 1 | MAJOR | packages/code-editor/src/syntax-rebase.ts | fixed |
 | PE-002 | 1 | MAJOR | packages/code-editor/src/syntax-rebase.ts | fixed |
 | PE-003 | 1 | MINOR | packages/code-editor/src/controller.ts | fixed |
+| PE-004 | 1 | MAJOR | packages/code-editor/src/syntax-rebase.ts | fixed |
 | RV-001 | 1 | MINOR | packages/code-editor/src | none (no findings) |
 
 ## Rulings
@@ -21,6 +22,11 @@
 - **PE-003** — stale exact `#languageResult` retained the previous syntax array alongside the
   rebased presentation snapshot after accepted edits. Fixed by clearing the exact result reference
   on accepted mutation after rebasing presentation state.
+- **PE-004** — Scoped performance re-review confirmed PE-001–PE-003 fixed (100k offset-0 edits
+  ~2.6ms p50/~7.3ms p95; warm validation ~15ms) but flagged the optimized direct-read validation
+  invoking non-throwing accessors and accepting inherited span properties. Fixed by restoring
+  descriptor-safe own-data reads for array items and span properties while keeping the 120ms
+  validation budget; added non-throwing accessor and inherited-property regression assertions.
 - **RV-001** — Phase 1 correctness review reported no findings after reviewing the rebase sweep,
   lifecycle, projection, and tests.
 

@@ -50,24 +50,11 @@ describe('syntax span validation', () => {
   });
 
   it('rejects malformed, unordered, overlapping, over-limit, and accessor-bearing input safely', () => {
-    const accessorError = new Error('hostile getter');
-    const accessorSpan = Object.defineProperties(
-      { to: 1, category: 'keyword' },
-      {
-        from: {
-          get() {
-            throw accessorError;
-          },
-        },
-      },
-    );
+    const getter = vi.fn(() => 0);
+    const accessorSpan = Object.defineProperties({ to: 1, category: 'keyword' }, { from: { get: getter } });
+    const inheritedSpan = Object.create({ from: 0, to: 1, category: 'keyword' }) as unknown;
     const accessorArray: unknown[] = [];
-    Object.defineProperty(accessorArray, '0', {
-      enumerable: true,
-      get() {
-        throw accessorError;
-      },
-    });
+    Object.defineProperty(accessorArray, '0', { enumerable: true, get: getter });
     const cases: readonly unknown[] = [
       null,
       'syntax',
@@ -85,6 +72,7 @@ describe('syntax span validation', () => {
         { from: 0, to: 1, category: 'keyword' },
       ],
       [accessorSpan],
+      [inheritedSpan],
       accessorArray,
     ];
     for (const candidate of cases) expect(validateSyntaxSpans(candidate, 2, 10)).toBeUndefined();
@@ -92,6 +80,7 @@ describe('syntax span validation', () => {
     expect(validateSyntaxSpans([span(0, 1)], 5, 0)).toBeUndefined();
     expect(validateSyntaxSpans([], 5, -1)).toBeUndefined();
     expect(validateSyntaxSpans([], -1, 10)).toBeUndefined();
+    expect(getter).not.toHaveBeenCalled();
   });
 });
 
@@ -212,7 +201,7 @@ describe('controller presentation syntax lifecycle', () => {
     expect(controller.presentationSyntax).toEqual([]);
   });
 
-  it('rejects hostile exact results that throw on access without changing counters', () => {
+  it('rejects hostile exact results without invoking accessors or changing counters', () => {
     const document = createDocumentModel({ text: 'abc', languageId: 'typescript' });
     const controller = createCodeEditorController({ document });
     controller.setLanguageResult(languageResult(controller, { syntax: [span(0, 2)] }));
@@ -221,21 +210,19 @@ describe('controller presentation syntax lifecycle', () => {
     ).toBe(true);
     const presentation = controller.presentationSyntax;
     const metrics = controller.metrics;
-    const hostileSyntax = [
+    const getter = vi.fn(() => 0);
+    const hostileAccessor = [
       Object.defineProperties(
         { to: 1, category: 'keyword' },
         {
-          from: {
-            get() {
-              throw new Error('hostile accessor');
-            },
-          },
+          from: { get: getter },
         },
       ),
     ];
-    expect(() =>
-      controller.setLanguageResult(languageResult(controller, { syntax: hostileSyntax as never })),
-    ).not.toThrow();
+    const hostileInherited = [Object.create({ from: 0, to: 1, category: 'keyword' })];
+    controller.setLanguageResult(languageResult(controller, { syntax: hostileAccessor as never }));
+    controller.setLanguageResult(languageResult(controller, { syntax: hostileInherited as never }));
+    expect(getter).not.toHaveBeenCalled();
     expect(controller.presentationSyntax).toBe(presentation);
     expect(controller.languageResult).toBeUndefined();
     expect(controller.metrics).toEqual(metrics);

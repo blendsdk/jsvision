@@ -123,6 +123,7 @@ retainedState: {
     readonly telemetryEvents: number;
   }
 languageResult: LocalLanguageResult | undefined
+presentationSyntax: readonly SyntaxSpan[]
 foldableRegions: readonly { readonly from: number; readonly to: number }[]
 folds: readonly { readonly from: number; readonly to: number }[]
 setLanguageResult(result: LocalLanguageResult | undefined): void

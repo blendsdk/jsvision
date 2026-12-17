@@ -53,11 +53,11 @@ export function validateSyntaxSpans(
     const spans: SyntaxSpan[] = new Array(value.length);
     let previousEnd = 0;
     for (let index = 0; index < value.length; index += 1) {
-      const item = value[index];
+      const item = ownData(value, String(index));
       if (typeof item !== 'object' || item === null) return undefined;
-      const from = item.from;
-      const to = item.to;
-      const category = item.category;
+      const from = ownData(item, 'from');
+      const to = ownData(item, 'to');
+      const category = ownData(item, 'category');
       if (
         typeof from !== 'number' ||
         typeof to !== 'number' ||
@@ -207,12 +207,14 @@ function validateIntoMutable(spans: readonly SyntaxSpan[]): MutableSyntaxSpan[] 
   const mutable: MutableSyntaxSpan[] = new Array(spans.length);
   let previousEnd = 0;
   for (let index = 0; index < spans.length; index += 1) {
-    const span = spans[index];
-    if (span === undefined) return undefined;
-    const from = span.from;
-    const to = span.to;
-    const category = span.category;
+    const span = ownData(spans, String(index));
+    if (typeof span !== 'object' || span === null) return undefined;
+    const from = ownData(span, 'from');
+    const to = ownData(span, 'to');
+    const category = ownData(span, 'category');
     if (
+      typeof from !== 'number' ||
+      typeof to !== 'number' ||
       !Number.isSafeInteger(from) ||
       !Number.isSafeInteger(to) ||
       from < previousEnd ||
