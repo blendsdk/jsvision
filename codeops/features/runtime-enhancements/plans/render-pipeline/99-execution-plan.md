@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17
-> **Progress**: 0/13 tasks (0%)
+> **Last Updated**: 2026-12-17 10:48
+> **Progress**: 2/13 tasks (15%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -31,7 +31,7 @@ package build/typecheck/test/check:docs and required docs/skill checks listed be
 
 ## Phase 1: Core frame, serializer hot path, and Host seam
 
-> **Phase baseline tree**: recorded by exec-plan at phase start
+> **Phase baseline tree**: 51dcb11e8299cf81869c96b2960748deaa3d7832
 > **Reasoning**: high — allocation/lifecycle changes in shared rendering and host primitives
 > **Expected modification set**: `packages/core/src/engine/render/` (`buffer.ts`, `serialize.ts`),
 > `color/encode.ts`, `safety/sanitize.ts`, `host/host.ts`, `host/types.ts`, core specs/impl tests;
@@ -42,14 +42,14 @@ package build/typecheck/test/check:docs and required docs/skill checks listed be
 
 ### Step 1.1: Specification tests and pre-change evidence
 
-- [ ] 1.1.1 `[spec-author]` Before any production edit, capture exact pre-change serializer byte
+- [x] 1.1.1 `[spec-author]` Before any production edit, capture exact pre-change serializer byte ✅ (completed: 2026-12-17 10:48; core spec authored with exact pre-change fixtures)
   strings/fixtures from the current baseline, then add `packages/core/test/render-pipeline.spec.test.ts`
   covering ST-1–ST-7: `copyFrom` identity/values and `TuiError` mismatch with unchanged target,
   deep `clone`, exact byte-identical serialize with default/custom encoder (full/partial, wide
   glyph/fallback, sync on/off, repeated styles, malformed `|` colors), sanitize fast-path
   equivalence, `Host.renderSerialized` trusted write/trailer/readiness/baseline behavior,
   `Host.render` compatibility, frozen `effectiveCaps`, and `rows()` not called by serialize.
-- [ ] 1.1.2 Run focused core render-pipeline specs and record expected red failures before
+- [x] 1.1.2 Run focused core render-pipeline specs and record expected red failures before ✅ (completed: 2026-12-17 10:48; 6 expected red failures recorded; pre-change bench baseline captured)
   production changes; capture and record pre-change `yarn bench` medians (core compose+diff,
   single-cell, serialize-only only) before serializer edits.
 
