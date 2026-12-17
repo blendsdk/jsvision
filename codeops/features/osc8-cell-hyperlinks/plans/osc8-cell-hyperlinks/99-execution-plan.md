@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 21:22
-> **Progress**: 6/18 tasks (33%)
+> **Last Updated**: 2026-12-17 21:23
+> **Progress**: 8/18 tasks (44%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -51,7 +51,7 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 
 ## Phase 1: Core cell link model, URL validation, and OSC 8 serializer
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill from a temporary-index snapshot of committed, staged, unstaged, and untracked phase-start state)_
+> **Phase baseline tree**: `c7472a6729552dccd592e4cc856315bfc4c6dc8a`
 > **Lenses**: correctness, security, maintainability, standards, api-surface
 > **Reasoning**: high — URL security boundary, additive public cell/style API, and serializer transition/diff correctness
 > **Expected modification set**: `packages/core/src/engine/render/{types,osc,buffer,serialize,index}.ts`, `packages/core/src/engine/index.ts`, `packages/core/test/osc8-hyperlinks.spec.test.ts` (new), `packages/core/test/osc8-hyperlinks.impl.test.ts` (new), `codeops/features/osc8-cell-hyperlinks/plans/osc8-cell-hyperlinks/{99-execution-plan.md,05-findings.md,06-execution-evidence.md}` (plan-local), `codeops/file-size-decisions.md`
@@ -79,8 +79,8 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Objective**: Turn core spec oracles green, add implementation coverage, and verify core checks.
 
 - [x] 1.3.1 Turn `packages/core/test/osc8-hyperlinks.spec.test.ts` green by fixing implementation only; never edit spec expectations to match behavior. (gh:214) ✅ (completed: 2026-12-17 21:22; 11 core OSC 8 specs green)
-- [ ] 1.3.2 Add `packages/core/test/osc8-hyperlinks.impl.test.ts` covering serializer transition internals, link-free byte parity fixtures, direct cell mutation defense, wide continuation-only link change, link clear/orphan/blank, clone/copyFrom, hostile/multiline URLs, and extra buffer/serializer edge cases (ST-7/ST-8 internals). (gh:214)
-- [ ] 1.3.3 Verify Phase 1: run focused core tests (new spec/impl plus baseline OSC/serialize/security/buffer suites), full core suite, `yarn workspace @jsvision/core typecheck`, and `yarn workspace @jsvision/core check:docs`; record results. (gh:214)
+- [x] 1.3.2 Add `packages/core/test/osc8-hyperlinks.impl.test.ts` covering serializer transition internals, link-free byte parity fixtures, direct cell mutation defense, wide continuation-only link change, link clear/orphan/blank, clone/copyFrom, hostile/multiline URLs, and extra buffer/serializer edge cases (ST-7/ST-8 internals). (gh:214) ✅ (completed: 2026-12-17 21:23; 10 core OSC 8 impl tests pass)
+- [x] 1.3.3 Verify Phase 1: run focused core tests (new spec/impl plus baseline OSC/serialize/security/buffer suites), full core suite, `yarn workspace @jsvision/core typecheck`, and `yarn workspace @jsvision/core check:docs`; record results. (gh:214) ✅ (completed: 2026-12-17 21:23; core focused 74, full 135 files/929 tests, typecheck, check:docs pass)
 
 **Deliverables**:
 - Shared URL sanitizer/validator, additive `Cell.link`/`Style.link`, link-aware buffer lifecycle, and capability-gated OSC 8 serializer
