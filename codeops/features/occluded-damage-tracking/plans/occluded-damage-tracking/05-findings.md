@@ -22,7 +22,9 @@
 
 - Phase 1 independent correctness review: `RV-001`–`RV-004` (1 major parity gap, 1 major oracle-process violation, 1 major masked-fill work gap, 1 minor wide-pair oracle gap).
 - Phase 1 independent performance audit: `PE-001`–`PE-003` (1 major masked-fill work gap, 2 minor allocation/oracle gaps).
-- Fix commits: implementation/perf/logic fixes included in the follow-up commit after the spec-only oracle commits; scoped re-review evidence recorded below.
+- Fix commits: spec-only oracle commits `8b322d372`, `bbace99ad`, `251f6fae7`; implementation/perf/logic
+  fixes in `bb91a3711`; shipped JSDoc example CI fix in `0139f68ac`; docs/evidence bookkeeping in
+  `8b033266c`; scoped re-review evidence below.
 
 ## Scoped re-review
 
@@ -36,4 +38,15 @@
 
 | Commit | Phase | Started | State |
 |--------|-------|---------|-------|
-| bb91a3711e56288b41f69782c08850d5388aa450 | phase 1 | 2026-12-17T16:02:05Z | watching |
+| bb91a3711e56288b41f69782c08850d5388aa450 | phase 1 | 2026-12-17T16:02:05Z | red (ours) |
+| 8b033266c7c1eba3c2f2d68de5d6a6fc71bd1290 | plan end | 2026-12-17T16:09:00Z | green |
+
+CI summary: `bb91a3711` `red (ours)` (`@jsvision/docs-site#test` non-compiling JSDoc examples) →
+fixed in `0139f68ac` (docs examples) and `8b033266c`; final code SHA CI run `50096987846` all
+required checks green.
+
+## Issue closes
+
+| Issue | PR | Commits | Branch | State |
+|-------|----|---------|--------|-------|
+| gh:215 | — (direct push to integration branch; no PR) | 22bd8d753, 8b322d372, b56af7583, bbace99ad, 251f6fae7, bb91a3711, 0139f68ac, 8b033266c | develop | awaiting merge |

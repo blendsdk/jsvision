@@ -1,8 +1,8 @@
 # Portfolio Roadmap: Ink
 
 > **Status**: Active
-> **Last Updated**: 2026-12-17 16:36
-> **Features**: 2 / 5 done — 8 completed features were archived on 2026-07-21, leaving `bun-runtime`, `docs-website`, and `occluded-damage-tracking` active while `runtime-enhancements` and `width-mode-propagation` are complete (plus `kanban-app`, a parked exploration with no roadmap, and the `_maintenance` feature). Deferred datagrid follow-ons (CSV/paste import · windowed-source row export · treeshake check) and the layout-DSL follow-on GH #131 now live on their archived roadmaps
+> **Last Updated**: 2026-12-17 17:10
+> **Features**: 3 / 5 done — 8 completed features were archived on 2026-07-21, leaving `bun-runtime` and `docs-website` active while `runtime-enhancements`, `width-mode-propagation`, and `occluded-damage-tracking` are complete (plus `kanban-app`, a parked exploration with no roadmap, and the `_maintenance` feature). Deferred datagrid follow-ons (CSV/paste import · windowed-source row export · treeshake check) and the layout-DSL follow-on GH #131 now live on their archived roadmaps
 > **CodeOps Skills Version**: 3.0.0
 
 ## Legend
@@ -17,7 +17,7 @@
 | docs-website | [→](features/docs-website/00-roadmap.md) | RD-01/02/03/06 ✅ Done · RD-05 🔄 executing (187/193 tasks) · RD-08 🔄 executing (246/246 Guide tasks complete; separate Reference/trust planning remains) · RD-04/07/09/10 ✏️ drafted | 4/10 RDs | 🔄 | 2026-07-30 |
 | runtime-enhancements | [→](features/runtime-enhancements/00-roadmap.md) | RD-01 ✅ Done (render pipeline) · RD-02 ✅ Done (Unicode text & Input) · RD-03 ✅ Done (keyboard protocol & capability truth) | 3/3 RDs | ✅ | 2026-12-17 |
 | width-mode-propagation | [→](features/width-mode-propagation/00-roadmap.md) | GH #213 ✅ Done (datagrid + code-editor active width-mode propagation) | 1/1 issue | ✅ | 2026-12-17 |
-| occluded-damage-tracking | [→](features/occluded-damage-tracking/00-roadmap.md) | T-01 🔄 Executing (gh:215 occluded-window damage tracking) | n/a | 🔄 | 2026-12-17 |
+| occluded-damage-tracking | [→](features/occluded-damage-tracking/00-roadmap.md) | T-01 ✅ Done (gh:215 occluded-window damage tracking) | 1/1 issue | ✅ | 2026-12-17 |
 
 ## Archived
 

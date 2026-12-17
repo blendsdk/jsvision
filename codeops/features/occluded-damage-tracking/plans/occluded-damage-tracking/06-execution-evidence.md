@@ -8,9 +8,9 @@
 
 - Replaced `RenderRoot`'s occluded-dirty full-tree `fullCompose()` fallback with an ordered paint
   timeline (view draws + drop shadows) and whole-stack masked replay in package-internal
-  `packages/ui/src/view/compose.ts` (450 lines); `render-root.ts` shrunk to 508 lines and keeps the
-  same public API/flush/baseline behavior.
-- Added package-internal masked `DrawContext` writes in `draw-context.ts` (454 lines): per-row mask
+  `packages/ui/src/view/compose.ts` (499 lines); `render-root.ts` is 514 lines and keeps the same
+  public API/flush/baseline behavior.
+- Added package-internal masked `DrawContext` writes in `draw-context.ts` (595 lines): per-row mask
   spans for fills, mask-bounded glyph/shadow writes, wide-pair/orphan-repair parity, combining-mark
   gating, sanitize preservation, and `boundary-crossing` fallback when a width-2 write straddles a
   damage edge.
@@ -64,7 +64,8 @@ mask-interval fix; the final `1.311 ms` median is the recorded after value.
 - `yarn workspace @jsvision/ui typecheck` — passed (final fix + final docs edit).
 - `yarn workspace @jsvision/ui check:docs` — 196 files, 0 banned refs, 0 missing examples.
 - `yarn workspace @jsvision/datagrid check:docs` — 58 files, 0 banned refs, 0 missing examples.
-- `yarn workspace @jsvision/ui test` — 361 files / 2153 tests passed (final fix).
+- `yarn workspace @jsvision/ui test` — 361 files / 2153 tests passed (final fix and final tooling
+  verification).
 - `yarn workspace @jsvision/docs-site vitest run --project unit` — 146 files / 1800 tests passed;
   focused final run `writing-your-own-widget-guide.spec/impl + jsdoc-examples` — 3 files / 35 tests
   passed (jsdoc-examples 12/12 after fixing non-compiling shipped examples).
@@ -72,9 +73,12 @@ mask-interval fix; the final `1.311 ms` median is the recorded after value.
 - `yarn skill:check` — all integrity checks green.
 - `yarn perf:check` — passed after the fix commit (serial: core perf budget 2 tests, i18n bench
   within thresholds, UI editor perf 1 test, datagrid perf 1 test, code-editor 5 files / 24 tests).
-- `yarn verify:local` — passed; touched files checked for formatting/lint/commit attribution.
-- File-size check: all changed source/test files under thresholds (`compose.ts` 450/700,
-  `draw-context.ts` 454/700, `render-root.ts` 508/700, new tests/fixtures <=300/300); no split
+- `yarn verify:local` — passed on final changed files; formatting/lint/commit attribution clean.
+- Final regression checks after docs/CI fixes: UI typecheck, UI/datagrid `check:docs`, docs-site
+  typecheck, docs-site focused guide/jsdoc tests 3 files / 35 tests, docs-site unit 146 files / 1800
+  tests, full UI 361 files / 2153 tests.
+- File-size check: all changed source/test files under thresholds (`compose.ts` 499/700,
+  `draw-context.ts` 595/700, `render-root.ts` 514/700, new tests/fixtures <=300/300); no split
   decisions or registry writes required.
 
 ## Reviews and remediation
@@ -92,11 +96,18 @@ mask-interval fix; the final `1.311 ms` median is the recorded after value.
 
 ## Issues and CI
 
-- Issue capture: no candidates produced by this plan; batch summary recorded at plan close.
-- CI watch for final pushed code SHA `bb91a3711e56288b41f69782c08850d5388aa450`: recorded in
-  `05-findings.md`.
+- Issue capture: no candidates produced by this plan; plan-end batch
+  `Issues: created 0; commented 0; skipped 0; previously declined 0; held privately 0; failed 0; deferred 0`.
+- CI watches:
+  - `bb91a3711e56288b41f69782c08850d5388aa450`: `red (ours)` — `@jsvision/docs-site#test`
+    `jsdoc-examples` failed on the non-public `makeDrawContext` example plus four pre-existing
+    datagrid examples; fixed in `0139f68ac` / bookkeeping code SHA `8b033266c`.
+  - `8b033266c7c1eba3c2f2d68de5d6a6fc71bd1290`: `green` — CI run
+    `https://github.com/blendsdk/jsvision/actions/runs/50096987846`; all required checks passed.
+- Issue closes: `gh:215` recorded as `awaiting merge` (direct push to `develop`, no PR); close
+  ledger is in `05-findings.md`.
 
 ## Cleanup
 
-Pending final cleanup of `$CODEOPS_TMPDIR` run assets (benchmark/debug scripts, patch files,
-verification logs, CI watcher output).
+`Cleanup: done` — all run-created files under `$CODEOPS_TMPDIR` deleted (benchmark/debug scripts,
+patch files, verification logs, commit-message files, CI watcher output).

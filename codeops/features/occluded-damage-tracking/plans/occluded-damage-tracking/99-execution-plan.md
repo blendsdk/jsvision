@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 17:07
-> **Progress**: 11/12 tasks (92%)
+> **Last Updated**: 2026-12-17 17:12
+> **Progress**: 12/12 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -60,7 +60,7 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Reference**: `03-01-occluded-damage.md` §Architecture/§Dirty-Frame Replay Algorithm/§Masked DrawContext Write Contract · `07-testing-strategy.md` ST-1–ST-12 · AR-02–AR-05, AR-07, AR-11, AR-12
 **Objective**: Author the immutable specification oracles before any implementation change.
 
-- [x] 1.1.1 `[spec-author]` Write `packages/ui/test/view.occluded-damage.spec.test.ts` (ST-1, ST-2, ST-3, ST-5, ST-6, ST-7, ST-9) and `packages/ui/test/view.occluded-damage-overlays.spec.test.ts` (ST-4, ST-8, ST-10, ST-11, ST-12) from the 07 ST-cases. (gh:215) ✅ (completed: 2026-12-17 16:39; spec tests authored; UI typecheck passed)
+- [x] 1.1.1 `[spec-author]` Write `packages/ui/test/view.occluded-damage.spec.test.ts` (ST-1, ST-2, ST-3, ST-5, ST-6, ST-7, ST-9), `packages/ui/test/view.occluded-damage-overlays.spec.test.ts` (ST-4, ST-8, ST-10, ST-11, ST-12), and `packages/ui/test/view.occluded-damage-boundaries.spec.test.ts` (ST-1/ST-6 boundary + cell-work cases) from the 07 ST-cases. (gh:215) ✅ (completed: 2026-12-17 16:39; spec tests authored; UI typecheck passed)
 - [x] 1.1.2 Run the two new spec files and record expected red failures before implementation. (gh:215) ✅ (completed: 2026-12-17 16:39; red: 11 failed, 2 passed (baseline fallback/wide-orphan))
 
 ### Step 1.2: Implementation
@@ -106,7 +106,7 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 
 - [x] 2.1.1 Update stale `render-root.ts` module/interface JSDoc, the widget-guide `invalidate()`/partial-repaint contract paragraph, and the root `CHANGELOG.md` Unreleased entry; run `yarn workspace @jsvision/ui check:docs` and the focused docs-site guide tests (`test/writing-your-own-widget-guide.spec.test.ts`, `test/writing-your-own-widget-guide.impl.test.ts`) and docs-site typecheck. (gh:215) ✅ (completed: 2026-12-17 17:03; docs/guide/changelog checks and before/after evidence recorded)
 - [x] 2.1.2 Run the multi-window desktop benchmark per AR-08 (120×40 truecolor, 16 overlapping windows × 12 content views = 209 views, covered background edit; temporary script under `$CODEOPS_TMPDIR`); use the before capture already recorded on baseline `7f4f2ec96` before implementation edits and the after capture on the implemented tree; record viewport/caps/fixture/command/revision/numbers and cleanup in `06-execution-evidence.md`, delete the temporary script, and run serial `yarn perf:check`. (gh:215) ✅ (completed: 2026-12-17 17:03; docs/guide/changelog checks and before/after evidence recorded)
-- [ ] 2.1.3 Run final `yarn workspace @jsvision/ui test`, `yarn workspace @jsvision/ui typecheck`, `yarn workspace @jsvision/ui check:docs`, and `yarn verify:local`; review the diff for dead code, unintended public API changes, and CodeOps-ID comment leaks; record final evidence. (gh:215)
+- [x] 2.1.3 Run final `yarn workspace @jsvision/ui test`, `yarn workspace @jsvision/ui typecheck`, `yarn workspace @jsvision/ui check:docs`, and `yarn verify:local`; review the diff for dead code, unintended public API changes, and CodeOps-ID comment leaks; record final evidence. (gh:215) ✅ (completed: 2026-12-17 17:12; final UI 361 files/2153 tests, typecheck, check:docs, docs-site 146/1800, verify:local green)
 - [x] 2.1.4 Fix CI: @jsvision/docs-site#test — compile shipped JSDoc examples after CI red on the pushed code SHA; rerun docs-site jsdoc-examples/unit checks and verify:local. (gh:215) ✅ (completed: 2026-12-17 17:07; docs-site jsdoc 12/12, unit 146/1800, check:docs, verify:local)
 
 **Deliverables**:
