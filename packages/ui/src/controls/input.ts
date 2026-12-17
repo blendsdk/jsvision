@@ -5,8 +5,10 @@
  * Supports the usual line-editor gestures: typing, `Backspace`/`Delete` (and `Ctrl`+those to delete
  * a whole word), `Home`/`End`, `Left`/`Right` (and `Ctrl`+arrows to move by word), `Shift`+any of
  * those to extend a selection, `Ctrl+A` to select all, mouse click/drag to position and select, and
- * clipboard cut/copy/paste. When the value is longer than the field, it scrolls horizontally and
- * shows `◄`/`►` edge arrows.
+ * clipboard cut/copy/paste. Editing, selection, clipboard, and mouse mapping operate on whole
+ * grapheme clusters while public `caretPos`/`selection` remain UTF-16 cluster-boundary offsets; when
+ * the value is wider than the field it scrolls horizontally in display columns and shows `◄`/`►`
+ * edge arrows.
  *
  * Pass an optional `validator` to constrain input: it filters each keystroke live and, when the
  * field loses focus, checks the completed value and sets {@link Input.invalid} if it fails.
@@ -19,21 +21,20 @@ import { View } from '../view/index.js';
 import type { DrawContext, DispatchEvent, Point } from '../view/index.js';
 import { signal } from '../reactive/index.js';
 import type { Signal } from '../reactive/index.js';
-import type { KeyEvent, MouseEvent } from '@jsvision/core';
+import type { KeyEvent, MouseEvent, WidthMode } from '@jsvision/core';
 import type { Validator } from './validators/index.js';
 import { Commands } from '../status/index.js';
 import { selectionBlock, mousePos, motionOf, caretAfterMotion } from './input-selection.js';
 import { clipboardCommand, applyPaste, insertFilled } from './input-clipboard.js';
 import type { ClipboardAction } from './input-clipboard.js';
-import { computeDelete } from './input-editing.js';
+import { clampBoundary, computeDelete } from './input-editing.js';
 import type { EditState, DeleteKind } from './input-editing.js';
-import { canScrollRight, displayedPos, paintInput, resolvePlaceholder } from './input-render.js';
-
+import * as inputRender from './input-render.js';
 /** Options for {@link Input}. */
 export interface InputOptions {
   /** The two-way bound text. Reading it renders the field; editing writes back. Required. */
   value: Signal<string>;
-  /** Maximum stored length. Default: unbounded. */
+  /** UTF-16 cap on typed/pasted/filled text (whole-cluster truncation); default unbounded. */
   maxLength?: number;
   /** A rule that filters keystrokes live and validates the completed value on focus-leave. */
   validator?: Validator;
@@ -70,10 +71,12 @@ export class Input extends View {
   /** Optional live + blocking validator. */
   protected readonly validator?: Validator;
   protected readonly placeholder?: string | Signal<string>;
-  /** The caret index into the value. */
+  /** The caret index into the value (a UTF-16 cluster boundary). */
   protected curPos = 0;
-  /** First visible character index (the horizontal-scroll offset). */
+  /** First visible display column (horizontal-scroll offset, aligned to a cluster boundary). */
   protected firstPos = 0;
+  /** Active width mode observed on the last draw (drives caret/scroll/mouse geometry). */
+  protected widthMode: WidthMode = 'wcwidth';
   /** Selection start (inclusive) as a string index; `selStart === selEnd` means no selection. */
   protected selStart = 0;
   /** Selection end (exclusive) as a string index. Invariant: `selStart ≤ selEnd`. */
@@ -97,15 +100,13 @@ export class Input extends View {
   protected wasFocused = false;
 
   /**
-   * The current selection range as JS string indices (`start ≤ end`; empty when `start === end`).
-   *
+   * Current selection range as UTF-16 indices at cluster boundaries (`start ≤ end`).
    * @returns The `{ start, end }` selection bounds.
    */
   get selection(): { start: number; end: number } {
     return { start: this.selStart, end: this.selEnd };
   }
-
-  /** The caret index into the value. @returns The current caret position. */
+  /** The caret index into the value (a UTF-16 grapheme-cluster boundary). */
   get caretPos(): number {
     return this.curPos;
   }
@@ -116,12 +117,10 @@ export class Input extends View {
   getValueSignal(): Signal<string> {
     return this.value;
   }
-
   /** The field's maximum length (`Infinity` when unbounded), so a companion control can clamp a value to it. */
   getMaxLength(): number {
     return this.maxLength;
   }
-
   /**
    * @param opts `value` (two-way signal) + optional `maxLength` / `validator` (see {@link InputOptions}).
    */
@@ -137,13 +136,12 @@ export class Input extends View {
       this.bind(
         () => this.value(),
         (v) => {
-          // A shorter external value must clamp the WHOLE selection tuple, not just the caret —
-          // otherwise selStart/selEnd/anchor dangle past the end and mis-highlight or mis-delete.
-          const len = v.length;
-          if (this.curPos > len) this.curPos = len;
-          if (this.selStart > len) this.selStart = len;
-          if (this.selEnd > len) this.selEnd = len;
-          if (this.anchor > len) this.anchor = len;
+          // Clamp the whole selection tuple to length and cluster boundaries so external value
+          // edits never leave a caret or selection inside a grapheme cluster.
+          this.curPos = clampBoundary(v, this.curPos);
+          this.selStart = clampBoundary(v, this.selStart);
+          this.selEnd = clampBoundary(v, this.selEnd);
+          this.anchor = clampBoundary(v, this.anchor);
           this.refreshHasSelection(); // a shorter external value can collapse the selection
           this.adjustScroll();
         },
@@ -162,7 +160,6 @@ export class Input extends View {
       if (typeof this.placeholder === 'function') this.bind(this.placeholder, () => this.invalidate());
     });
   }
-
   /**
    * Run the blocking validator over the current value, update {@link invalid}, and return the
    * result. Call it to validate on demand. With no validator, always valid.
@@ -183,14 +180,19 @@ export class Input extends View {
    * @param ctx The clipped, view-local paint context.
    */
   override draw(ctx: DrawContext): void {
-    paintInput(ctx, {
+    const widthMode = ctx.caps.unicode.widthMode;
+    if (widthMode !== this.widthMode) {
+      this.widthMode = widthMode;
+      this.adjustScroll(); // realign the display-column scroll offset to the new cluster widths
+    }
+    inputRender.paintInput(ctx, {
       value: this.value(),
       focused: this.state.focused,
       selStart: this.selStart,
       selEnd: this.selEnd,
       curPos: this.curPos,
       firstPos: this.firstPos,
-      placeholder: resolvePlaceholder(this.placeholder),
+      placeholder: inputRender.resolvePlaceholder(this.placeholder),
     });
   }
 
@@ -202,18 +204,15 @@ export class Input extends View {
    */
   override desiredCaret(): Point | null {
     if (!this.state.focused) return null;
-    const caretCol = displayedPos(this.curPos) - this.firstPos + 1;
+    const caretCol = inputRender.displayedPos(this.value(), this.curPos, this.widthMode) - this.firstPos + 1;
     if (caretCol < 0 || caretCol >= this.bounds.width) return null;
     return { x: caretCol, y: 0 };
   }
 
-  /** Keep the caret on screen by clamping the horizontal-scroll offset. */
+  /** Keep the caret on screen by clamping the cluster-aligned display-column scroll offset. */
   protected adjustScroll(): void {
     const w = this.bounds.width;
-    if (this.firstPos > this.curPos) this.firstPos = this.curPos;
-    const i = this.curPos - w + 2;
-    if (this.firstPos < i) this.firstPos = i;
-    if (this.firstPos < 0) this.firstPos = 0;
+    this.firstPos = inputRender.clampScrollPos(this.value(), this.curPos, w, this.firstPos, this.widthMode);
   }
 
   /**
@@ -285,15 +284,16 @@ export class Input extends View {
   }
 
   /**
-   * Insert pasted text: replace any current selection, then insert each code point through the
-   * validator and the length cap (invalid or over-cap characters are dropped individually).
+   * Insert pasted text: replace any current selection, then insert each grapheme cluster through the
+   * validator and the length cap (invalid or over-cap clusters are dropped individually).
    *
    * @param text The pasted text (untrusted; its size is already bounded upstream).
    */
   protected pasteText(text: string): void {
     this.lastDownX = null; // a paste cancels any pending double-click
-    this.deleteSelect(); // replace the selection first
-    const r = applyPaste(text, this.value(), this.curPos, this.maxLength, this.validator);
+    const base = computeDelete(this.editState(), 'selection'); // tentative selection deletion
+    const r = applyPaste(text, base.value, base.curPos, this.maxLength, this.validator);
+    if (r.value === base.value) return; // nothing inserted: preserve value, caret, and selection
     this.setValue(r.value);
     this.curPos = r.curPos;
     this.collapseSelection();
@@ -330,11 +330,11 @@ export class Input extends View {
     if (motion !== null) {
       this.curPos = caretAfterMotion(motion, this.curPos, v);
     } else if (inner.key === 'backspace') {
-      // Ctrl/Alt+Backspace deletes the previous word; plain Backspace deletes one character.
-      this.applyDelete(inner.ctrl || inner.alt ? 'wordLeft' : 'backspace');
+      // Ctrl/Alt+Backspace deletes the previous word; plain Backspace deletes one cluster.
+      if (!this.applyDelete(inner.ctrl || inner.alt ? 'wordLeft' : 'backspace')) return true;
     } else if (inner.key === 'delete') {
-      // Ctrl+Delete deletes the next word; plain Delete deletes one character.
-      this.applyDelete(inner.ctrl ? 'wordRight' : 'forward');
+      // Ctrl+Delete deletes the next word; plain Delete deletes one cluster.
+      if (!this.applyDelete(inner.ctrl ? 'wordRight' : 'forward')) return true;
     } else {
       return this.insertPrintable(inner); // a printable character handles its own selection-delete
     }
@@ -347,7 +347,6 @@ export class Input extends View {
     this.invalidate();
     return true;
   }
-
   /** Snapshot the editable state (value + caret + selection) for the pure delete helpers. */
   protected editState(): EditState {
     return { value: this.value(), curPos: this.curPos, selStart: this.selStart, selEnd: this.selEnd };
@@ -368,11 +367,13 @@ export class Input extends View {
    * rather than left in an invalid state.
    *
    * @param kind The delete gesture (backspace / forward / word / selection).
+   * @returns Whether the deletion was accepted and written.
    */
-  protected applyDelete(kind: DeleteKind): void {
+  protected applyDelete(kind: DeleteKind): boolean {
     const after = computeDelete(this.editState(), kind);
-    if (this.validator && !this.validator.isValidInput(after.value)) return; // reject an invalid result
+    if (this.validator && !this.validator.isValidInput(after.value)) return false; // reject an invalid result
     this.writeEditState(after);
+    return true;
   }
 
   /**
@@ -386,14 +387,13 @@ export class Input extends View {
     if (inner.ctrl || inner.alt) return false;
     const ch = inner.key === 'space' ? ' ' : [...inner.key].length === 1 ? inner.key : null;
     if (ch === null) return false; // a named non-printable key passes through
-    this.deleteSelect(); // typing over a selection replaces it
-    const r = insertFilled(ch, this.value(), this.curPos, this.maxLength, this.validator);
-    if (r !== null) {
-      // A masked validator may auto-fill trailing punctuation, but the caret advances only past the
-      // character the user actually typed, not past that fill.
-      this.setValue(r.value);
-      this.curPos = r.curPos;
-    }
+    const base = computeDelete(this.editState(), 'selection'); // tentative selection deletion
+    const r = insertFilled(ch, base.value, base.curPos, this.maxLength, this.validator);
+    if (r === null) return true; // rejected: preserve value, caret, and selection
+    // A masked validator may auto-fill trailing punctuation, but the caret advances only past the
+    // character the user actually typed, not past that fill.
+    this.setValue(r.value);
+    this.curPos = r.curPos;
     this.collapseSelection();
     this.adjustScroll();
     this.invalidate();
@@ -458,10 +458,10 @@ export class Input extends View {
     const v = this.value();
     if (inner.kind === 'down') {
       if (local.x === 0 && this.firstPos > 0) {
-        this.firstPos -= 1; // clicked the left arrow: scroll left
+        this.firstPos = inputRender.prevScrollPos(v, this.firstPos, this.widthMode); // left arrow: one cluster
         this.lastDownX = null;
-      } else if (local.x === w - 1 && canScrollRight(v, w, this.firstPos)) {
-        this.firstPos += 1; // clicked the right arrow: scroll right
+      } else if (local.x === w - 1 && inputRender.canScrollRight(v, w, this.firstPos, this.widthMode)) {
+        this.firstPos = inputRender.nextScrollPos(v, this.firstPos, this.widthMode); // right arrow: one cluster
         this.lastDownX = null;
       } else if (this.lastDownX === local.x) {
         this.selectAll(true); // a second press on the same cell is a double-click
@@ -492,8 +492,8 @@ export class Input extends View {
     }
   }
 
-  /** Map a view-local mouse column to a value index. */
+  /** Map a view-local mouse column to the displayed cluster's start boundary. */
   protected posFromMouse(localX: number): number {
-    return mousePos(localX, this.firstPos, this.value().length);
+    return mousePos(localX, this.firstPos, this.value(), this.widthMode);
   }
 }

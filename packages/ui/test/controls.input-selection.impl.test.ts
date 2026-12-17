@@ -57,11 +57,16 @@ test('prevWord/nextWord are space-delimited (PA-12) with clamped ends', () => {
   expect(prevWord(s, 2)).toBe(0); // none left → 0
 });
 
-test('mousePos clamps col 0 to the gutter and the result to the value bounds', () => {
-  expect(mousePos(0, 0, 10)).toBe(0); // col 0 → max(0,1)+0-1 = 0
-  expect(mousePos(3, 0, 10)).toBe(2); // col 3 → offset 2
-  expect(mousePos(3, 4, 10)).toBe(6); // + firstPos 4
-  expect(mousePos(99, 0, 5)).toBe(5); // clamped to length
+test('mousePos maps display columns to cluster-boundary value indices', () => {
+  expect(mousePos(0, 0, 'abcdefghij')).toBe(0); // col 0 → gutter offset 0
+  expect(mousePos(3, 0, 'abcdefghij')).toBe(2); // col 3 → display offset 2
+  expect(mousePos(3, 4, 'abcdefghij')).toBe(6); // + firstPos 4 display columns
+  expect(mousePos(99, 0, 'abcde')).toBe(5); // clamped to length
+
+  const family = '👨‍👩‍👧a';
+  expect(mousePos(2, 0, family)).toBe(0); // continuation cell maps to the cluster start
+  expect(mousePos(3, 0, family)).toBe(8); // next cell maps to the following cluster
+  expect(mousePos(99, 0, family)).toBe(9);
 });
 
 // --- Edges ------------------------------------------------------------------------------------------
@@ -90,12 +95,14 @@ test('typing over a full selection respects maxLength measured AFTER the delete'
   expect(input.caretPos).toBe(1);
 });
 
-test('a live filter still rejects an invalid char typed over a selection (selection deleted first)', () => {
+test('a live filter rejecting an invalid char typed over a selection preserves the selection', () => {
   const value = signal('12');
-  const { loop } = mountInput({ value, validator: filter('0-9') });
+  const { loop, input } = mountInput({ value, validator: filter('0-9') });
   loop.dispatch(key('a', { ctrl: true })); // select "12"
-  loop.dispatch(key('x')); // not a digit → deleteSelect makes "", insert rejected → stays ""
-  expect(value()).toBe('');
+  loop.dispatch(key('x')); // not a digit → rejected edit leaves value/caret/selection unchanged
+  expect(value()).toBe('12');
+  expect(input.selection).toEqual({ start: 0, end: 2 });
+  expect(input.caretPos).toBe(2);
 });
 
 test('Delete with an empty selection removes the code point under the caret', () => {
@@ -124,11 +131,11 @@ test('mouse press collapses any prior selection before starting a new drag', () 
   expect(input.caretPos).toBe(2);
 });
 
-test('a wide glyph counts as one code-unit caret step (v1 code-unit; width-awareness is DEF-21)', () => {
-  const value = signal('世界'); // 世界 — each display-width 2, but code-unit indexed
+test('a wide cluster is one caret step while public offsets remain UTF-16 boundaries', () => {
+  const value = signal('世界'); // each is a 2-column cluster and one UTF-16 unit
   const { loop, input } = mountInput({ value });
-  loop.dispatch(key('right')); // one code-unit step
+  loop.dispatch(key('right'));
   expect(input.caretPos).toBe(1);
   loop.dispatch(key('right'));
-  expect(input.caretPos).toBe(2); // at end after two steps (not 4 display columns)
+  expect(input.caretPos).toBe(2); // at end after two cluster steps (not 4 display columns)
 });

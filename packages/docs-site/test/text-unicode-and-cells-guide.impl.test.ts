@@ -154,7 +154,7 @@ describe('cell-width fixture edges', () => {
   test.each([
     ['n', 'Next sample'],
     ['w', 'Cycle width'],
-    ['g', 'Show grapheme limit'],
+    ['g', 'Show grapheme sample'],
   ] as const)('should report keyboard and mouse sources for the %s action', (hotkey, label) => {
     createRoot((dispose) => {
       const { app, dialog } = buildLabExample('guides/cell-width', cellWidthExample);
@@ -216,7 +216,7 @@ describe('glyph-fallback fixture edges', () => {
     expect(output).toContain('X');
   });
 
-  test('should expose the decomposed-cell limit when UTF-8 serialization is disabled', () => {
+  test('should fall back a whole decomposed cluster when UTF-8 serialization is disabled', () => {
     const buffer = new ScreenBuffer(4, 1, STYLE);
     buffer.text(0, 0, 'e\u0301', STYLE);
     const caps = resolveCapabilities({
@@ -226,8 +226,9 @@ describe('glyph-fallback fixture edges', () => {
     }).profile;
     const output = serialize(buffer, null, { caps });
 
-    expect(output).toContain('\u0301');
-    expect(COURSE_SOURCE).toMatch(/leading code point[\s\S]*decomposed[\s\S]*combining suffix/iu);
+    expect(output).toContain('?');
+    expect(output).not.toContain('\u0301');
+    expect(COURSE_SOURCE).toMatch(/whole stored cell cluster[\s\S]*non-ASCII[\s\S]*\?/iu);
     expect(COURSE_SOURCE).toMatch(/pure ASCII[\s\S]*(?:transliterat|ASCII wording)/iu);
   });
 

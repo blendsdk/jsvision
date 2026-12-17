@@ -155,9 +155,9 @@ describe('Text, Unicode & terminal cells course contract', () => {
     expect(source).toContain(`<PlayExample id="${fallbackLabId}"`);
   });
 
-  test('should teach the exact code-point width and ScreenBuffer storage model', () => {
+  test('should teach grapheme-aware width and the ScreenBuffer storage model', () => {
     expect(source).toMatch(/code point[\s\S]{0,300}grapheme[\s\S]{0,300}(?:terminal )?cell/iu);
-    expect(source).toMatch(/width scan[\s\S]{0,350}code[- ]point/iu);
+    expect(source).toMatch(/(?:width|grapheme)[\s\S]{0,350}(?:grapheme|code[- ]point)/iu);
     expect(source).toMatch(/combining mark[\s\S]{0,350}(?:zero|0)[ -]?(?:cell|width)/iu);
     expect(source).toMatch(/(?:CJK|emoji)[\s\S]{0,350}(?:two|2)[ -]cells/iu);
     expect(source).toMatch(/width[- ]2 lead[\s\S]{0,350}width[- ]0 continuation/iu);
@@ -165,14 +165,12 @@ describe('Text, Unicode & terminal cells course contract', () => {
     expect(source).toMatch(/last column[\s\S]{0,400}wide glyph[\s\S]{0,350}(?:space|never a half|not half)/iu);
   });
 
-  test('should explain wrapping and clipping without claiming full grapheme support', () => {
-    expect(source).toMatch(
-      /wrapText\([\s\S]{0,450}(?:surrogate pair)[\s\S]{0,250}(?:never|does not)[\s\S]{0,180}split/iu,
-    );
-    expect(source).toMatch(/(?:ZWJ|skin[- ]tone|flag)[\s\S]{0,500}(?:may|can)[\s\S]{0,250}split/iu);
-    expect(source).toMatch(/not (?:fully )?grapheme-aware|code[- ]point wrapping/iu);
-    expect(source).toMatch(/clipping[\s\S]{0,450}(?:wide glyph|cell boundary)[\s\S]{0,300}(?:omit|space|not split)/iu);
-    expect(source).toMatch(/plain `?Input`?[\s\S]{0,400}(?:not|isn't)[\s\S]{0,250}(?:wide|grapheme)[ -]aware/iu);
+  test('should explain grapheme-aware wrapping, clipping, and Input support', () => {
+    expect(source).toMatch(/wrapText\(\)[\s\S]{0,900}grapheme[\s\S]{0,500}(?:never|not)[\s\S]{0,200}split/iu);
+    expect(source).toMatch(/(?:ZWJ|skin[- ]tone|flag)[\s\S]{0,500}(?:never|not)[\s\S]{0,200}split/iu);
+    expect(source).toMatch(/grapheme[- ](?:aware|cluster)/iu);
+    expect(source).toMatch(/clipping[\s\S]{0,450}(?:wide|cell boundary)[\s\S]{0,300}(?:omit|space|not split)/iu);
+    expect(source).toMatch(/Input[\s\S]{0,400}grapheme-aware/iu);
     expect(source).not.toMatch(/import\s*\{[^}]*clipCellText[^}]*\}\s*from\s*['"]@jsvision\/ui['"]/u);
     expect(source).toContain('](/components/controls/input)');
   });
@@ -184,7 +182,7 @@ describe('Text, Unicode & terminal cells course contract', () => {
     expect(source).toMatch(/(?:arrow|ambiguous)[\s\S]{0,350}(?:\^|<|>)[\s\S]{0,300}(?:fallback|wide)/iu);
     expect(source).toMatch(/(?:block|shade)[\s\S]{0,350}#[\s\S]{0,250}(?:fallback|off)/iu);
     expect(source).toMatch(/degradeCapsFully\([\s\S]{0,500}(?:does not|keeps)[\s\S]{0,250}unicode\.utf8/iu);
-    expect(source).toMatch(/generic non-ASCII[\s\S]{0,400}\?[\s\S]{0,250}(?:only|when)[\s\S]{0,200}UTF-8/iu);
+    expect(source).toMatch(/non-ASCII[\s\S]{0,400}\?[\s\S]{0,300}UTF-8/iu);
     expect(source).toMatch(/isAsciiSafe\(/u);
   });
 
@@ -232,9 +230,9 @@ describe('Text, Unicode & terminal cells course contract', () => {
 });
 
 describe('public cell-width and capability behavior taught by the course', () => {
-  // Width is intentionally code-point based: this proves the useful guarantees and the honest
-  // grapheme boundary independently of any future prose or laboratory implementation.
-  test('should count ASCII, combining, CJK, emoji, and ZWJ sequences by code point', () => {
+  // Width is grapheme-aware: combining marks add no columns, emoji clusters count as 2 cells,
+  // and optional width modes widen East Asian Ambiguous code points.
+  test('should count grapheme clusters and width modes in core helpers', () => {
     expect(charWidth('A'.codePointAt(0)!, 'wcwidth')).toBe(1);
     expect(charWidth(0x0301, 'wcwidth')).toBe(0);
     expect(charWidth('界'.codePointAt(0)!, 'wcwidth')).toBe(2);
@@ -242,18 +240,21 @@ describe('public cell-width and capability behavior taught by the course', () =>
     expect(stringWidth('A')).toBe(1);
     expect(stringWidth('e\u0301')).toBe(1);
     expect(stringWidth('界😀')).toBe(4);
-    expect(stringWidth('👩‍💻')).toBe(4);
+    expect(stringWidth('👩‍💻')).toBe(2);
+    expect(stringWidth('👨‍👩‍👧')).toBe(2);
+    expect(stringWidth('👍🏽')).toBe(2);
+    expect(stringWidth('🇳🇱')).toBe(2);
+    expect(stringWidth('¡')).toBe(1);
+    expect(stringWidth('¡', 'ambiguous-wide')).toBe(2);
   });
 
-  test('should preserve surrogate pairs while documenting code-point rather than grapheme wrapping', () => {
+  test('should wrap only at grapheme-cluster boundaries and honor widthMode', () => {
     expect(wrapText('😀😀', 2)).toEqual(['😀', '😀']);
-    const zwj = wrapText('👩‍💻', 2);
-    expect(zwj.join('')).toBe('👩‍💻');
-    expect(zwj.length).toBeGreaterThan(1);
-    expect(zwj[0]).toBe('👩‍');
-    const skinTone = wrapText('👍🏽', 2);
-    expect(skinTone.join('')).toBe('👍🏽');
-    expect(skinTone).toEqual(['👍', '🏽']);
+    expect(wrapText('👩‍💻', 2)).toEqual(['👩‍💻']);
+    expect(wrapText('👍🏽', 2)).toEqual(['👍🏽']);
+    expect(wrapText('👨‍👩‍👧', 2)).toEqual(['👨‍👩‍👧']);
+    expect(wrapText('a👨‍👩‍👧b', 3)).toEqual(['a👨‍👩‍👧', 'b']);
+    expect(wrapText('¡¡', 2, 'ambiguous-wide')).toEqual(['¡', '¡']);
   });
 
   test('should store wide continuations, compose combining marks, and avoid last-column halves', () => {
@@ -290,6 +291,8 @@ describe('public cell-width and capability behavior taught by the course', () =>
     expect(isAsciiSafe(utf8)).toBe(false);
     expect(isAsciiSafe(asciiSafe)).toBe(true);
     expect(fallbackGlyph('é', noUtf8)).toBe('?');
+    expect(fallbackGlyph('e\u0301', noUtf8)).toBe('?');
+    expect(fallbackGlyph('1\ufe0f\u20e3', noUtf8)).toBe('?');
     expect(isAsciiSafe(noUtf8)).toBe(true);
   });
 
@@ -382,7 +385,8 @@ describe('Text and glyph laboratory contract', () => {
       expect(frameText(app)).toMatch(/Wrap width:\s*8 cells/iu);
       app.loop.dispatch(key('g', { alt: true }));
       expect(frameText(app)).toMatch(/Sample:\s*ZWJ sequence/iu);
-      expect(frameText(app)).toMatch(/Wrap boundary:\s*code points \(not graphemes\)/iu);
+      expect(frameText(app)).toMatch(/Wrap boundary:\s*grapheme clusters/iu);
+      expect(frameText(app)).toMatch(/ZWJ .*:\s*2 cells/iu);
       clickButton(app, dialog, 'Next sample');
       expect(frameText(app)).toMatch(/Action source:\s*mouse/iu);
       app.loop.dispose();

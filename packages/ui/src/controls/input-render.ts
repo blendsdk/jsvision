@@ -1,10 +1,14 @@
 /**
  * Display-math helpers for {@link Input}: pure functions over the value string and the
- * horizontal-scroll offset (`firstPos`). They decide when the scroll arrows appear and which glyph
- * belongs in each visible column. No instance state, so they are easy to test in isolation.
+ * horizontal-scroll offset (`firstPos`, measured in display columns). They decide when the scroll
+ * arrows appear and which clusters belong in each visible cell. No instance state, so they are easy
+ * to test in isolation.
  */
+import { graphemeSegments, graphemeWidth, sanitize, stringWidth } from '@jsvision/core';
+import type { Style, WidthMode } from '@jsvision/core';
 import type { DrawContext } from '../view/index.js';
-import type { Style } from '@jsvision/core';
+import { chromeOpsOf } from '../view/draw-context.js';
+import { clampBoundary } from './input-editing.js';
 
 /** The left / right scroll arrows shown when the value is scrolled horizontally. */
 export const LEFT_ARROW = '◄';
@@ -16,13 +20,16 @@ export interface InputPaintState {
   readonly value: string;
   /** Whether the field is focused (drives the colour role, selection band, and caret). */
   readonly focused: boolean;
-  /** Selection start index (inclusive); `selStart === selEnd` means no selection. */
+  /** Selection start index (inclusive, a cluster boundary); `selStart === selEnd` means no selection. */
   readonly selStart: number;
-  /** Selection end index (exclusive). */
+  /** Selection end index (exclusive, a cluster boundary). */
   readonly selEnd: number;
-  /** The caret index into the value. */
+  /** The caret index into the value (a cluster boundary). */
   readonly curPos: number;
-  /** First visible value index (the horizontal-scroll offset). */
+  /**
+   * Horizontal-scroll offset in **display columns**, aligned to a cluster boundary. The first
+   * visible text column is column 1.
+   */
   readonly firstPos: number;
   /** A muted hint painted only while the value is empty; never part of the value. */
   readonly placeholder?: string;
@@ -33,45 +40,146 @@ export interface InputPaintState {
  *
  * @param v        The value string.
  * @param w        The field width in cells.
- * @param firstPos The first visible value index (horizontal scroll offset).
+ * @param firstPos The first visible display column (horizontal scroll offset).
+ * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
  * @returns `true` when a `►` arrow should show / a right-scroll is possible.
  */
-export function canScrollRight(v: string, w: number, firstPos: number): boolean {
-  return v.length - firstPos + 2 > w;
+export function canScrollRight(v: string, w: number, firstPos: number, widthMode: WidthMode = 'wcwidth'): boolean {
+  return stringWidth(v, widthMode) - firstPos + 2 > w;
 }
 
 /**
- * The display column of a value index. Currently a straight identity (one string index = one
- * column); it exists as a seam so wide/grapheme-aware column stepping can be added later without
- * touching callers.
+ * The 0-based display column of a cluster-boundary value index.
  *
- * @param pos A string index into the value.
+ * @param value The value string.
+ * @param pos A UTF-16 index (snapped to a cluster boundary).
+ * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
  * @returns The display column offset from the start of the value.
  */
-export function displayedPos(pos: number): number {
-  return pos;
+export function displayedPos(value: string, pos: number, widthMode: WidthMode = 'wcwidth'): number {
+  const clamped = clampBoundary(value, pos);
+  return stringWidth(value.slice(0, clamped), widthMode);
 }
 
 /**
- * The glyph to draw at display column `col`: the ◄/► edge arrow when scrolled, else the value
- * character shown there (col 1 → `firstPos`), else a space.
+ * Distinct display-column boundaries between grapheme clusters, including 0 and the total width.
+ * Used to keep horizontal scroll offsets aligned to cluster starts.
+ *
+ * @param value The value string.
+ * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @returns Ascending display-column boundaries.
+ */
+export function displayScrollStops(value: string, widthMode: WidthMode = 'wcwidth'): number[] {
+  const stops = [0];
+  let display = 0;
+  for (const part of graphemeSegments(value)) {
+    const width = graphemeWidth(part.segment, widthMode);
+    if (width === 0) continue;
+    display += width;
+    if (display !== stops[stops.length - 1]) stops.push(display);
+  }
+  return stops;
+}
+
+/**
+ * The previous cluster-aligned display-column scroll offset before `firstPos`.
+ *
+ * @param value The value string.
+ * @param firstPos Current display-column scroll offset.
+ * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @returns The previous boundary, or 0 when none is earlier.
+ */
+export function prevScrollPos(value: string, firstPos: number, widthMode: WidthMode = 'wcwidth'): number {
+  const stops = displayScrollStops(value, widthMode);
+  let previous = 0;
+  for (const stop of stops) {
+    if (stop < firstPos) previous = stop;
+    else break;
+  }
+  return previous;
+}
+
+/**
+ * The next cluster-aligned display-column scroll offset after `firstPos`.
+ *
+ * @param value The value string.
+ * @param firstPos Current display-column scroll offset.
+ * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @returns The next boundary, or `firstPos` when already at the end.
+ */
+export function nextScrollPos(value: string, firstPos: number, widthMode: WidthMode = 'wcwidth'): number {
+  const stops = displayScrollStops(value, widthMode);
+  for (const stop of stops) if (stop > firstPos) return stop;
+  return firstPos;
+}
+
+/**
+ * The glyph/cluster shown at display column `col`: the ◄/► edge arrow when scrolled, else the
+ * cluster whose lead cell starts at that column (continuation cells return an empty string), else a
+ * space.
  *
  * @param col      The view-local display column.
  * @param v        The value string.
  * @param w        The field width in cells.
- * @param firstPos The first visible value index (horizontal scroll offset).
- * @returns The single glyph for that cell.
+ * @param firstPos The first visible display column (horizontal scroll offset).
+ * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @returns The cluster/glyph for that cell, an empty string for a wide continuation, or a space.
  */
-export function glyphAt(col: number, v: string, w: number, firstPos: number): string {
+export function glyphAt(col: number, v: string, w: number, firstPos: number, widthMode: WidthMode = 'wcwidth'): string {
   if (col === 0 && firstPos > 0) return LEFT_ARROW;
-  if (col === w - 1 && canScrollRight(v, w, firstPos)) return RIGHT_ARROW;
-  const idx = col - 1 + firstPos; // the value index shown at this column (col 1 → firstPos)
-  return idx >= 0 && idx < v.length ? (v[idx] ?? ' ') : ' ';
+  if (col === w - 1 && canScrollRight(v, w, firstPos, widthMode)) return RIGHT_ARROW;
+  const target = col - 1 + firstPos; // 0-based display column in the value
+  let display = 0;
+  for (const part of graphemeSegments(v)) {
+    const width = graphemeWidth(part.segment, widthMode);
+    if (width === 0) continue;
+    if (target >= display && target < display + width) {
+      return target === display ? part.segment : '';
+    }
+    display += width;
+  }
+  return ' ';
 }
 
 /**
- * Resolve a placeholder option to a display string: a plain string as-is, a getter/signal by calling
- * it, and `undefined` to the empty string (no placeholder).
+ * Align the horizontal scroll offset to a cluster boundary while keeping `curPos` visible in a
+ * field of `width` cells. Snaps a stale offset down to a cluster boundary, pulls back to the caret
+ * when scrolled past it, and advances to the next cluster boundary when the caret would sit beyond
+ * the last visible column.
+ *
+ * @param value The value string.
+ * @param curPos Current caret index (a cluster boundary).
+ * @param width Field width in cells.
+ * @param firstPos Current display-column scroll offset.
+ * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @returns The aligned display-column scroll offset.
+ */
+export function clampScrollPos(
+  value: string,
+  curPos: number,
+  width: number,
+  firstPos: number,
+  widthMode: WidthMode = 'wcwidth',
+): number {
+  const stops = displayScrollStops(value, widthMode);
+  const caretDisplay = displayedPos(value, curPos, widthMode);
+  let first = 0;
+  for (const stop of stops) {
+    if (stop <= firstPos) first = stop;
+    else break;
+  }
+  if (first > caretDisplay) first = caretDisplay;
+  const minimum = caretDisplay - width + 2;
+  if (first < minimum) {
+    const next = stops.find((stop) => stop >= minimum);
+    first = next !== undefined ? next : caretDisplay;
+  }
+  return first;
+}
+
+/**
+ * Resolve a placeholder option to a display string: a plain string as-is, a `() => string` getter or
+ * signal by calling it, and `undefined` to the empty string (no placeholder).
  *
  * @param p A placeholder string, a `() => string` getter (a signal is one), or `undefined`.
  * @returns The resolved placeholder text (`''` when unset).
@@ -83,50 +191,81 @@ export function resolvePlaceholder(p: string | (() => string) | undefined): stri
 /**
  * Paint a single-line input field: the scrolled value at column 1, the ◄/► edge arrows, the visible
  * part of any selection band, and a visible caret drawn by reversing the edit cell (so the caret
- * shows even on terminals that hide the hardware cursor, and in headless rendering).
+ * shows even on terminals that hide the hardware cursor, and in headless rendering). Rendering uses
+ * whole grapheme clusters and the active caps width mode; wide clusters never split across cells.
  *
  * @param ctx The clipped, view-local paint context.
  * @param s   The render-relevant field state (value, focus, selection, caret, scroll offset).
  */
 export function paintInput(ctx: DrawContext, s: InputPaintState): void {
   const { value: v, focused, selStart, selEnd, curPos, firstPos } = s;
+  const widthMode = ctx.caps.unicode.widthMode;
   const style = ctx.color(focused ? 'inputSelected' : 'inputNormal');
   const arrows = ctx.color('inputArrows');
+  const selectionStyle = focused && selStart < selEnd ? ctx.color('inputSelection') : style;
+  const chrome = chromeOpsOf(ctx) ?? ctx;
   const { width: w, height: h } = ctx.size;
   ctx.fillRect(0, 0, w, h, ' ', style);
-  if (w > 1) ctx.text(1, 0, v.slice(firstPos, firstPos + (w - 1)), style); // text starts at column 1
-  // Placeholder: a muted hint shown ONLY over an empty value. It is display-only — it takes no part in
-  // the selection/scroll/caret math and is never the bound value; a focused caret still overlays col 1.
-  if (v === '' && s.placeholder && w > 1) {
-    const muted: Style = { fg: ctx.color('inputPlaceholder').fg, bg: style.bg }; // dedicated muted role, on the field bg
-    ctx.text(1, 0, s.placeholder.slice(0, w - 1), muted); // clipped to width, starts at col 1
-  }
-  if (canScrollRight(v, w, firstPos)) ctx.text(w - 1, 0, RIGHT_ARROW, arrows);
-  if (firstPos > 0) ctx.text(0, 0, LEFT_ARROW, arrows);
-  // Highlight the visible part of the selection, only when focused with a non-empty selection.
-  if (focused && selStart < selEnd) {
-    const l = Math.max(0, displayedPos(selStart) - firstPos);
-    const r = Math.min(w - 2, displayedPos(selEnd) - firstPos);
-    if (l < r) {
-      const seg = v.slice(firstPos + l, firstPos + r); // the characters inside the band
-      ctx.text(l + 1, 0, seg, ctx.color('inputSelection'));
+  if (w <= 1) return;
+
+  const showRight = canScrollRight(v, w, firstPos, widthMode);
+  const areaWidth = Math.max(0, w - 1 - (showRight ? 1 : 0));
+  const placeholder = s.placeholder === undefined ? '' : sanitize(resolvePlaceholder(s.placeholder));
+
+  if (v === '') {
+    if (placeholder !== '') {
+      const muted: Style = { fg: ctx.color('inputPlaceholder').fg, bg: style.bg };
+      let offset = 0;
+      for (const part of graphemeSegments(placeholder)) {
+        const clusterWidth = graphemeWidth(part.segment, widthMode);
+        if (clusterWidth === 0) continue;
+        if (offset + clusterWidth > areaWidth) break;
+        ctx.text(1 + offset, 0, part.segment, muted);
+        offset += clusterWidth;
+      }
+    }
+  } else {
+    let displayStart = 0;
+    for (const part of graphemeSegments(v)) {
+      const clusterWidth = graphemeWidth(part.segment, widthMode);
+      const start = displayStart;
+      displayStart += clusterWidth;
+      if (clusterWidth === 0 || displayStart <= firstPos) continue;
+      const col = start - firstPos;
+      if (col < 0) continue;
+      if (col + clusterWidth > areaWidth) break;
+      const selected = focused && selStart < selEnd && part.index >= selStart && part.index < selEnd;
+      ctx.text(1 + col, 0, part.segment, selected ? selectionStyle : style);
     }
   }
-  // Draw the caret LAST by repainting the edit cell with the field colours reversed, reusing whatever
-  // glyph already sits there (a character or an edge arrow) so the caret overlays rather than erases it.
+
+  if (showRight) chrome.text(w - 1, 0, RIGHT_ARROW, arrows);
+  if (firstPos > 0) chrome.text(0, 0, LEFT_ARROW, arrows);
+
   if (focused) {
-    const caretCol = displayedPos(curPos) - firstPos + 1;
+    const caretCol = displayedPos(v, curPos, widthMode) - firstPos + 1;
     if (caretCol >= 0 && caretCol < w) {
-      const reversed: Style = { fg: style.bg, bg: style.fg }; // field fg/bg swapped
-      // Reuse whatever glyph the cell already shows so the caret overlays rather than ERASES it: the
-      // value glyph normally, or — over an empty field with a placeholder — the placeholder glyph at
-      // this column. Without this, glyphAt() returns a space for the empty value and the caret blanks
-      // the first placeholder character (the "Try" → "ry" bug).
-      const underCaret =
-        v === '' && s.placeholder
-          ? (s.placeholder.slice(0, w - 1)[caretCol - 1] ?? ' ')
-          : glyphAt(caretCol, v, w, firstPos);
-      ctx.text(caretCol, 0, underCaret, reversed);
+      const reversed: Style = { fg: style.bg, bg: style.fg };
+      let underCaret = ' ';
+      if (v === '') {
+        if (placeholder !== '') {
+          let offset = 0;
+          for (const part of graphemeSegments(placeholder)) {
+            const clusterWidth = graphemeWidth(part.segment, widthMode);
+            if (clusterWidth === 0) continue;
+            if (caretCol - 1 >= offset && caretCol - 1 < offset + clusterWidth) {
+              underCaret = part.segment;
+              break;
+            }
+            offset += clusterWidth;
+          }
+        }
+      } else {
+        const cell = glyphAt(caretCol, v, w, firstPos, widthMode);
+        if (cell !== '') underCaret = cell;
+      }
+      if (underCaret === LEFT_ARROW || underCaret === RIGHT_ARROW) chrome.text(caretCol, 0, underCaret, reversed);
+      else ctx.text(caretCol, 0, underCaret, reversed);
     }
   }
 }

@@ -1,10 +1,14 @@
 /**
  * Pure selection math for {@link Input}: classifying caret-motion keys, mapping a motion to a new
  * caret index, finding word boundaries, ordering a selection range, and turning a mouse column into
- * a value index. Plain functions over strings and indices — no view or reactive dependency.
+ * a value index on display-column boundaries. Plain functions over strings and indices — no view or
+ * reactive dependency.
  */
+import { graphemeSegments, graphemeWidth, nextGraphemeBoundary, prevGraphemeBoundary } from '@jsvision/core';
+import type { KeyEvent, WidthMode } from '@jsvision/core';
+import { nextWord, prevWord } from './input-editing.js';
 
-import type { KeyEvent } from '@jsvision/core';
+export { nextWord, prevWord };
 
 /** A half-open selection range `[start, end)` as string indices (`start ≤ end`). */
 export interface SelectionRange {
@@ -39,19 +43,19 @@ export function motionOf(inner: KeyEvent): Motion | null {
 
 /**
  * The caret index after applying a pad-key motion (no selection side effects — the caller derives
- * the block). Clamped to `[0, v.length]`.
+ * the block). Left/Right move by whole grapheme cluster; Home/End clamp to `[0, v.length]`.
  *
  * @param motion The motion kind.
  * @param curPos The current caret.
  * @param v      The value string.
- * @returns The moved caret index.
+ * @returns The moved caret index (a cluster boundary).
  */
 export function caretAfterMotion(motion: Motion, curPos: number, v: string): number {
   switch (motion) {
     case 'left':
-      return Math.max(0, curPos - 1);
+      return prevGraphemeBoundary(v, curPos);
     case 'right':
-      return Math.min(v.length, curPos + 1);
+      return nextGraphemeBoundary(v, curPos);
     case 'wordLeft':
       return prevWord(v, curPos);
     case 'wordRight':
@@ -61,36 +65,6 @@ export function caretAfterMotion(motion: Motion, curPos: number, v: string): num
     case 'end':
       return v.length;
   }
-}
-
-/**
- * The start of the word to the left of `pos`: the first non-space that immediately follows a space,
- * scanning left. Returns 0 when there is no earlier word boundary. Words are space-delimited.
- *
- * @param s   The value string.
- * @param pos The caret index to scan left from.
- * @returns The previous word-start index, or 0.
- */
-export function prevWord(s: string, pos: number): number {
-  for (let i = pos - 1; i >= 1; i -= 1) {
-    if (s[i] !== ' ' && s[i - 1] === ' ') return i;
-  }
-  return 0;
-}
-
-/**
- * The start of the word to the right of `pos`: the first non-space that follows a space, scanning
- * right. Returns `s.length` when there is no later word boundary. Words are space-delimited.
- *
- * @param s   The value string.
- * @param pos The caret index to scan right from.
- * @returns The next word-start index, or `s.length`.
- */
-export function nextWord(s: string, pos: number): number {
-  for (let i = pos; i < s.length - 1; i += 1) {
-    if (s[i] === ' ' && s[i + 1] !== ' ') return i + 1;
-  }
-  return s.length;
 }
 
 /**
@@ -106,15 +80,27 @@ export function selectionBlock(curPos: number, anchor: number): SelectionRange {
 }
 
 /**
- * Map a view-local mouse column to a value index. Column 0 is the left-arrow gutter, so the column
- * is clamped to ≥1 before the map, and the result is clamped to the value's bounds.
+ * Map a view-local mouse column to the UTF-16 start boundary of the grapheme cluster displayed at
+ * that cell. Column 0 is the left-arrow gutter, so the column clamps to ≥1 before mapping;
+ * `firstPos` is the horizontal scroll offset in display columns aligned to a cluster start. A wide
+ * cluster's lead and continuation cells both resolve to that cluster's start; cells past the last
+ * displayed cluster clamp to `value.length`.
  *
  * @param localX   The view-local mouse column.
- * @param firstPos The current horizontal scroll offset.
- * @param length   The value length (upper clamp).
- * @returns The value index under the mouse.
+ * @param firstPos The current display-column horizontal scroll offset.
+ * @param value    The field value string.
+ * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+ * @returns The cluster-boundary value index under the mouse.
  */
-export function mousePos(localX: number, firstPos: number, length: number): number {
-  const pos = Math.max(localX, 1) + firstPos - 1;
-  return Math.max(0, Math.min(length, pos));
+export function mousePos(localX: number, firstPos: number, value: string, widthMode: WidthMode = 'wcwidth'): number {
+  const offset = Math.max(localX, 1) - 1 + firstPos; // 0-based display column in the value
+  if (offset < 0) return 0;
+  let display = 0;
+  for (const part of graphemeSegments(value)) {
+    const width = graphemeWidth(part.segment, widthMode);
+    display += width;
+    if (width === 0) continue;
+    if (offset < display) return part.index;
+  }
+  return value.length;
 }

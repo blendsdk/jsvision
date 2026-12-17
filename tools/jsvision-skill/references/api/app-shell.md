@@ -470,7 +470,7 @@ findDuplicateAccelerators(chars: readonly string[]): DuplicateAccelerator[]
 Minimum full frame width that preserves a complete centered title.
 
 ```ts
-frameTitleMinimumWidth(title: string, numbered = false): number
+frameTitleMinimumWidth(title: string, numbered = false, widthMode: WidthMode = 'wcwidth'): number
 ```
 
 ## item

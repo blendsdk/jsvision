@@ -1,8 +1,9 @@
 /**
  * Clipboard helpers for {@link Input}: classifying cut/copy/paste key chords and command names, and
- * inserting pasted text one code point at a time through the field's length cap and validator. Pure
- * functions over strings and events — no view or reactive dependency.
+ * inserting pasted text one grapheme cluster at a time through the field's length cap and validator.
+ * Pure functions over strings and events — no view or reactive dependency.
  */
+import { graphemeSegments } from '@jsvision/core';
 import type { Validator } from './validators/index.js';
 import { Commands } from '../status/index.js';
 
@@ -30,18 +31,37 @@ export function clipboardCommand(command: string): ClipboardAction | null {
 }
 
 /**
- * Insert one code point at `pos`, apply the validator's optional auto-fill, validate, and clamp to
- * the length cap. The character is inserted; the validator's `fill` may append trailing formatting
- * (e.g. a `-` after a completed group in a picture mask); the filled candidate is then checked
- * against `isValidInput` and truncated to `maxLength` if needed. A validator without `fill` (filter,
- * range, lookup) leaves the candidate unchanged.
+ * Prefix-truncate a string to at most `maxLength` UTF-16 code units without splitting a grapheme
+ * cluster: the first cluster that would cross the cap is omitted whole (and later clusters are
+ * dropped too, preserving prefix-truncation semantics).
  *
- * @param ch        The single character (or space) to insert.
+ * @param value The candidate string.
+ * @param maxLength UTF-16 code-unit cap.
+ * @returns The longest cluster-aligned prefix whose UTF-16 length is ≤ `maxLength`.
+ */
+export function truncateToMaxLength(value: string, maxLength: number): string {
+  if (value.length <= maxLength) return value;
+  let out = '';
+  for (const { segment } of graphemeSegments(value)) {
+    if (out.length + segment.length > maxLength) break;
+    out += segment;
+  }
+  return out;
+}
+
+/**
+ * Insert one grapheme cluster (or space) at `pos`, apply the validator's optional auto-fill, validate,
+ * and clamp to the length cap. The cluster is inserted whole; the validator's `fill` may append
+ * trailing formatting (e.g. a `-` after a completed group in a picture mask); the filled candidate
+ * is then checked against `isValidInput` and prefix-truncated to `maxLength` at cluster boundaries
+ * if needed. A validator without `fill` (filter, range, lookup) leaves the candidate unchanged.
+ *
+ * @param ch        The grapheme cluster (or space) to insert.
  * @param value     The current value.
- * @param pos       The caret index to insert at.
- * @param maxLength The stored-length cap.
+ * @param pos       The caret index to insert at (a cluster boundary).
+ * @param maxLength The stored-length UTF-16 cap.
  * @param validator Optional live validator.
- * @returns The new `{ value, curPos }` (the caret sits past the typed character, not past any
+ * @returns The new `{ value, curPos }` (the caret sits past the typed cluster, not past any
  *   auto-filled trailing literals), or `null` when the keystroke is rejected.
  */
 export function insertFilled(
@@ -54,9 +74,9 @@ export function insertFilled(
   const candidate = value.slice(0, pos) + ch + value.slice(pos);
   let filled = validator?.fill?.(candidate) ?? candidate;
   if (validator && !validator.isValidInput(filled)) return null; // reject an invalid keystroke
-  // Over the cap: truncate and accept rather than reject the keystroke, but always stay bounded.
-  if (filled.length > maxLength) filled = filled.slice(0, maxLength);
-  // The caret advances past the typed character only. Auto-fill may append trailing literals, but we
+  // Over the cap: truncate and accept rather than reject the keystroke, but only on whole clusters.
+  if (filled.length > maxLength) filled = truncateToMaxLength(filled, maxLength);
+  // The caret advances past the typed cluster only. Auto-fill may append trailing literals, but we
   // only jump the caret to the new end when the insert happened at (or past) the end of the field —
   // a mid-string insert whose fill adds trailing punctuation must leave the caret where the user typed.
   let caret = pos + ch.length;
@@ -66,30 +86,37 @@ export function insertFilled(
 }
 
 /**
- * Sanitize a pasted code point before insertion: tab / CR / LF become a single space; other C0
- * control characters and DEL are dropped (a single-line field never stores a control character). Any
- * other code point passes through unchanged.
+ * Sanitize one pasted grapheme cluster before insertion: tab / CR / LF become single spaces; other
+ * C0 control characters and DEL inside the cluster are dropped (a single-line field never stores a
+ * control character). Other code points pass through unchanged.
  *
- * @param ch A single pasted code point.
- * @returns The mapped code point, or `null` to drop it.
+ * @param ch A single pasted grapheme cluster.
+ * @returns The mapped cluster text, or `null` to drop it when nothing printable remains.
  */
 export function mapPasteChar(ch: string): string | null {
-  if (ch === '\t' || ch === '\r' || ch === '\n') return ' ';
-  const code = ch.codePointAt(0) ?? 0;
-  if (code < 0x20 || code === 0x7f) return null; // drop other C0 / DEL
-  return ch;
+  let out = '';
+  for (const codePoint of ch) {
+    if (codePoint === '\t' || codePoint === '\r' || codePoint === '\n') {
+      out += ' ';
+      continue;
+    }
+    const code = codePoint.codePointAt(0) ?? 0;
+    if (code < 0x20 || code === 0x7f) continue; // drop other C0 / DEL
+    out += codePoint;
+  }
+  return out === '' ? null : out;
 }
 
 /**
- * Insert pasted text one code point at a time via {@link insertFilled}: each is sanitized, filled,
- * and checked against the validator and the `maxLength` cap; invalid or over-cap code points are
- * dropped individually rather than failing the whole paste. The caller deletes any selection first.
- * The result can never exceed `maxLength`.
+ * Insert pasted text one grapheme cluster at a time via {@link insertFilled}: each cluster is
+ * sanitized, filled, and checked against the validator and the `maxLength` cap; invalid or over-cap
+ * clusters are dropped individually rather than failing the whole paste. The caller deletes any
+ * selection first. The result can never exceed `maxLength` and never contains a partial cluster.
  *
  * @param text      The pasted text (untrusted).
  * @param value     The current value (after any selection has been deleted).
- * @param curPos    The caret index to insert at.
- * @param maxLength The stored-length cap.
+ * @param curPos    The caret index to insert at (a cluster boundary).
+ * @param maxLength The stored-length UTF-16 cap.
  * @param validator Optional live validator.
  * @returns The resulting `{ value, curPos }`.
  */
@@ -102,12 +129,12 @@ export function applyPaste(
 ): PasteResult {
   let out = value;
   let pos = curPos;
-  for (const ch of text) {
+  for (const part of graphemeSegments(text)) {
     if (out.length >= maxLength) break; // stay bounded
-    const mapped = mapPasteChar(ch); // tab/CR/LF -> space, drop other control chars before inserting
+    const mapped = mapPasteChar(part.segment); // tab/CR/LF -> space, drop other controls
     if (mapped === null) continue;
     const r = insertFilled(mapped, out, pos, maxLength, validator);
-    if (r === null) continue; // drop an invalid / over-cap code point
+    if (r === null) continue; // drop an invalid / over-cap cluster
     out = r.value;
     pos = r.curPos;
   }

@@ -53,3 +53,35 @@
   tests are 298/265 lines; no files remain at `assess` status.
 - Re-review (scoped to the fix + chrome hardening diff): RV-001..RV-006 resolved; chrome hardening
   has no issues found.
+
+## Phase 3 file-size verdicts
+
+| File | Verdict | Lines | Rationale |
+|---|---|---:|---|
+| `packages/docs-site/test/text-unicode-and-cells-guide.spec.test.ts` | keep-whole | 438 | Single immutable course contract oracle; shared fixtures span sections and splitting would duplicate them |
+| `packages/docs-site/test/text-unicode-and-cells-guide.impl.test.ts` | keep-whole | 347 | Single implementation-hardening suite; shared private helpers span all describes and would be duplicated or exported |
+| `packages/ui/test/input-unicode.spec.test.ts` | keep-whole | 306 | Single immutable oracle for one component (Input) Unicode/cluster behavior; shared fixtures and helpers span every section and splitting would duplicate setup or export test internals |
+
+## Phase 3 review findings
+
+| Finding | Phase | Severity | Area | Ruling |
+|---|---|---|---|---|
+| RV-001 | 3 | MAJOR | ui/input-validator | fixed |
+| RV-002 | 3 | MINOR | ui/input-scroll | fixed |
+| RV-003 | 3 | MINOR | ui/input-mouse | fixed |
+
+### Phase 3 review evidence
+
+- Reviewer: `phase-reviewer` on the phase diff against baseline tree `e8509074de7a557e825aee57d4dd4afb55504b68`;
+  3 findings (1 MAJOR, 2 MINOR), no CRITICAL.
+- RV-001 fix: `Input.pasteText` and `Input.insertPrintable` stage a tentative selection deletion and
+  commit only when the validator accepts an inserted cluster; rejection preserves value, caret, and
+  selection (updated one existing impl assertion plus spec coverage).
+- RV-002 fix: `Input.draw` detects a `caps.unicode.widthMode` change and calls `adjustScroll()` to
+  realign the display-column scroll offset to the new cluster boundaries; covered by an impl test.
+- RV-003 fix: `mousePos` skips zero-width leading clusters before resolving the displayed cell's
+  cluster start; covered by the hostile leading-mark impl assertion.
+- File-size check: after review fixes `input-unicode.spec.test.ts` measured 306 test lines (signal
+  300); recorded `keep-whole` because it is one immutable component oracle with shared fixtures.
+- Re-review (scoped to the RV-001..RV-003 fixes): all findings resolved; no findings remain.
+  Full UI unit suite passed 2120/2120.

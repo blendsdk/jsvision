@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 13:28
-> **Progress**: 10/15 tasks (67%)
+> **Last Updated**: 2026-12-17 13:48
+> **Progress**: 15/15 tasks (100%)
 > **Preflight**: Refined 2026-12-17 — see [00-preflight-report.md](00-preflight-report.md)
 > **CodeOps Artifact Schema**: 1
 
@@ -134,7 +134,7 @@ core/ui.
 
 ## Phase 3: Grapheme-aware Input, docs, and closure
 
-> **Phase baseline tree**: recorded by exec-plan at phase start
+> **Phase baseline tree**: e8509074de7a557e825aee57d4dd4afb55504b68
 > **Reasoning**: high — editing state, UTF-16 boundary invariants, mouse/render geometry
 > **Expected modification set**: `packages/ui/src/controls/input*.ts`, `input-unicode` specs/impl,
 > existing limitation impl tests (`wrap-text.impl.test.ts`, `controls.input-selection.impl.test.ts`),
@@ -147,21 +147,21 @@ core/ui.
 
 ### Step 3.1: Specification tests
 
-- [ ] 3.1.1 `[spec-author]` Add `packages/ui/test/input-unicode.spec.test.ts` covering ST-9–ST-12:
+- [x] 3.1.1 `[spec-author]` Add `packages/ui/test/input-unicode.spec.test.ts` covering ST-9–ST-12: ✅ (completed: 2026-12-17 13:29; input-unicode spec added)
   cluster navigation/delete/selection/copy-cut/paste/validators/maxLength (HR-58 fill truncation at
   cluster boundaries), rendering/caret/selection/display-column scroll/lead-continuation mouse
   mapping, and placeholder clipping.
-- [ ] 3.1.2 Run focused Input unicode specs and record expected red failures before production
+- [x] 3.1.2 Run focused Input unicode specs and record expected red failures before production ✅ (completed: 2026-12-17 13:29; red: 10 failed, 1 passed)
   changes.
 
 ### Step 3.2: Implementation and documentation
 
-- [ ] 3.2.1 Implement cluster-aware Input editing/selection/clipboard/render/mouse/scroll helpers
+- [x] 3.2.1 Implement cluster-aware Input editing/selection/clipboard/render/mouse/scroll helpers ✅ (completed: 2026-12-17 13:31; Input unicode helpers/state green; focused input tests 100/100)
   and `Input` state clamping/maxLength/paste behavior, updating `Input` protected scroll/caret/mouse
   call sites (`firstPos` display-column aligned to clusters, `handleMouse` arrow steps, `posFromMouse`,
   `adjustScroll`, `desiredCaret`, `caretCell`, external-value clamping) with complete JSDoc; keep
   public UTF-16 boundary index contracts.
-- [ ] 3.2.2 Update old limitation-pinning impl tests, docs-site `text-unicode-and-cells.md` and its
+- [x] 3.2.2 Update old limitation-pinning impl tests, docs-site `text-unicode-and-cells.md` and its ✅ (completed: 2026-12-17 13:36; Input/guide/component docs, limitation tests, CHANGELOG, API/skill surfaces updated)
   cell-width lab fixture/copy, `components/controls/text.md` and `input.md`, and the
   requirements-superseded docs-site guide spec/impl tests (justified deliberate oracle update);
   update Input/public JSDoc examples, CHANGELOG, and regenerate API/skill surfaces (`yarn docs:api`,
@@ -169,7 +169,7 @@ core/ui.
 
 ### Step 3.3: Green, implementation tests, and verification
 
-- [ ] 3.3.1 Turn Phase 3 specs green; add `packages/ui/test/input-unicode.impl.test.ts` for
+- [x] 3.3.1 Turn Phase 3 specs green; add `packages/ui/test/input-unicode.impl.test.ts` for ✅ (completed: 2026-12-17 13:48; UI 2120/2120, typecheck/check:docs/verify:local; review resolved)
   display-column scroll/mouse/validator/fill-partial-cluster/maxLength HR-58/ASCII compatibility/
   hostile cases; run focused core/ui/docs tests and checks, then `yarn verify:local`; review and
   complete quality review.

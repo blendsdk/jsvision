@@ -519,6 +519,17 @@ interface GlyphCaps {
 }
 ```
 
+## GraphemeSegment
+
+One grapheme cluster in a string and the UTF-16 index where it starts.
+
+```ts
+interface GraphemeSegment {
+  index: number;   // UTF-16 code-unit index of the cluster's first code unit.
+  segment: string;   // The full grapheme cluster text.
+}
+```
+
 ## Host
 
 A running terminal host, returned by createHost .
@@ -1226,14 +1237,15 @@ const SYNC_END: "\u001B[?2026l"
 A mutable 2-D grid of styled cells — the surface you draw a frame onto before handing it to serialize for painting.
 
 ```ts
-new ScreenBuffer(width: number, height: number, fill: Style & { char?: string })
+new ScreenBuffer(width: number, height: number, fill: Style & { char?: string }, widthMode: WidthMode = DEFAULT_WIDTH_MODE)
 // methods & signals:
 width: number
 height: number
-set(x: number, y: number, char: string, style: Style, widthMode: WidthMode = DEFAULT_WIDTH_MODE): void
+setWidthMode(widthMode: WidthMode): void
+set(x: number, y: number, char: string, style: Style, widthMode: WidthMode = this.activeWidthMode): void
 get(x: number, y: number): Cell | undefined
 fillRect(x: number, y: number, w: number, h: number, char: string, style: Style): void
-text(x: number, y: number, str: string, style: Style, widthMode: WidthMode = DEFAULT_WIDTH_MODE): number
+text(x: number, y: number, str: string, style: Style, widthMode: WidthMode = this.activeWidthMode): number
 box(x: number, y: number, w: number, h: number, style: Style, variant: 'single' | 'double' = 'single', title?: string): void
 shadow(x: number, y: number, w: number, h: number, style: Style): void
 rows(): readonly Cell[][]
@@ -1666,10 +1678,10 @@ boundPasteText(text: string, capBytes = PASTE_CAP_BYTES): BoundedPasteText
 
 ## charWidth
 
-Display width of a Unicode code point.
+Display width of a Unicode code point under strict Unicode 15.1 width tables.
 
 ```ts
-charWidth(codepoint: number, widthMode: WidthMode): 0 | 1 | 2
+charWidth(codepoint: number, widthMode: WidthMode = 'wcwidth'): 0 | 1 | 2
 ```
 
 ## classicTheme
@@ -1912,6 +1924,22 @@ Format a structural issue without including translated text or parameter values.
 formatCatalogIssue(issue: CatalogIssue): string
 ```
 
+## graphemeSegments
+
+Iterate the grapheme clusters of `text` in UTF-16 order with their start indices.
+
+```ts
+graphemeSegments(text: string): Iterable<GraphemeSegment>
+```
+
+## graphemeWidth
+
+Display width of one grapheme cluster under the given width mode.
+
+```ts
+graphemeWidth(cluster: string, widthMode: WidthMode = 'wcwidth'): 0 | 1 | 2
+```
+
 ## gruvboxDarkTheme
 
 The Gruvbox Dark palette — a warm retro dark theme with its `bg0` background and amber accent pinned.
@@ -2016,6 +2044,14 @@ Find the xterm-256 palette index (0–255) closest to an RGB color.
 nearest256(rgb: Rgb): number
 ```
 
+## nextGraphemeBoundary
+
+Find the next grapheme boundary after (or at) a UTF-16 index.
+
+```ts
+nextGraphemeBoundary(text: string, index: number): number
+```
+
 ## nordTheme
 
 The Nord palette — a cool arctic dark theme, with its canonical `nord0` background, `snow storm` foreground, and `frost` accent pinned.
@@ -2062,6 +2098,14 @@ Create the exact JSON representation of a cardinal plural message.
 
 ```ts
 plural(parameter: string, cases: MessageCases): PluralMessage
+```
+
+## prevGraphemeBoundary
+
+Find the previous grapheme boundary at or before a UTF-16 index.
+
+```ts
+prevGraphemeBoundary(text: string, index: number): number
 ```
 
 ## probeAmbiguousWidth
@@ -2206,6 +2250,14 @@ A Unix-workstation theme in the CDE / OpenWindows spirit — a sage field, warm 
 
 ```ts
 const solsticeTheme: Theme
+```
+
+## stringWidth
+
+Display width of a string, measured in whole grapheme clusters.
+
+```ts
+stringWidth(text: string, widthMode: WidthMode = 'wcwidth'): number
 ```
 
 ## styleKey

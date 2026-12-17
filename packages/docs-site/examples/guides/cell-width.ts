@@ -37,7 +37,7 @@ export default defineExample({
     const cycleWidth = new Button('Cycle ~w~idth', {
       onClick: () => panel.cycleWrapWidth('mouse'),
     });
-    const showZwj = new Button('Show ~g~rapheme limit', {
+    const showZwj = new Button('Show ~g~rapheme sample', {
       onClick: () => panel.showZwjSample('mouse'),
     });
 

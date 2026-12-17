@@ -53,8 +53,8 @@ lead cells + continuation cells ── serialize with capabilities ──> termi
   two cells.
 
 These units answer different questions. String storage and caret indices are not automatically
-display geometry. JSVision's general width scan is code-point based, while specialist text
-surfaces may add their own grapheme-aware navigation.
+display geometry. JSVision's width and wrapping helpers operate on grapheme clusters, `charWidth()`
+inspects one code point, and `Input` keeps caret and selection offsets on cluster boundaries.
 
 | Sample | JavaScript length | Code points | Typical graphemes | JSVision cells (`wcwidth`) |
 | ------ | ----------------: | ----------: | ----------------: | -------------------------: |
@@ -62,10 +62,10 @@ surfaces may add their own grapheme-aware navigation.
 | `é`    |                 2 |           2 |                 1 |                          1 |
 | `界`   |                 1 |           1 |                 1 |                          2 |
 | `😀`   |                 2 |           1 |                 1 |                          2 |
-| `👩‍💻`   |                 5 |           3 |                 1 |                          4 |
+| `👩‍💻`   |                 5 |           3 |                 1 |                          2 |
 
-The last row is the important warning: a zero-width joiner does not make the general width helper
-fully grapheme-aware. The component emoji are still measured as separate code points.
+The last row shows the key difference: a joined emoji sequence is one grapheme and one 2-column
+cell. `stringWidth('👩‍💻')` returns 2, not 4.
 
 ## Your first cell-width result
 
@@ -81,9 +81,10 @@ stringWidth('e\u0301'); // 1: base plus combining acute
 stringWidth('😀'); // 2
 ```
 
-This helper uses the same default `wcwidth` rules as normal JSVision buffer and view drawing.
-Typical narrow code points occupy one cell, the documented combining and zero-width subset occupies
-zero, and East Asian Wide, Fullwidth, and supported emoji ranges occupy two.
+This helper uses the documented default `wcwidth` rules shared by normal JSVision buffer and view
+drawing. The width tables are generated from Unicode 15.1 data: combining and zero-width marks
+occupy zero cells, East Asian Wide/Fullwidth and emoji-presentation clusters occupy two, and other
+clusters occupy one unless East Asian Ambiguous expands under `'ambiguous-wide'`.
 
 Use the lower-level `charWidth()` when you need to inspect one code point or compare width modes:
 
@@ -96,10 +97,10 @@ charWidth('界'.codePointAt(0)!, 'wcwidth'); // 2
 charWidth(0x00a1, 'ambiguous-wide'); // 2
 ```
 
-`'ambiguous-wide'` changes code points in JSVision's documented East Asian Ambiguous subset from
-one cell to two. Pass a terminal's resolved `unicode.widthMode` when writing low-level host-aware
-measurement. Higher-level `stringWidth()` and `wrapText()` currently use the fixed default
-`'wcwidth'` model.
+`'ambiguous-wide'` changes East Asian Ambiguous code points from one cell to two. Pass a terminal's
+resolved `unicode.widthMode` to `charWidth()`, `stringWidth()`, `wrapText()`, or a layout context;
+`RenderRoot` and `DrawContext` propagate `caps.unicode.widthMode`, while standalone helpers default
+to `'wcwidth'`.
 
 ## Code points, graphemes, and cells
 
@@ -107,21 +108,21 @@ A grapheme can contain several code points. Examples include combining accents, 
 tone, regional-indicator flags, and emoji joined with a zero-width joiner (ZWJ). A correct string
 operation therefore starts by naming the unit it needs:
 
-| Task                                     | Required unit                              | Suitable tool                                |
-| ---------------------------------------- | ------------------------------------------ | -------------------------------------------- |
-| Store or transmit exact text             | Code units/bytes with an encoding contract | JavaScript string or UTF-8 boundary          |
-| Visit whole Unicode scalar values        | Code points                                | `for...of`, spread, `codePointAt()`          |
-| Move an editor caret as a reader expects | Grapheme clusters                          | A grapheme-aware specialist surface          |
-| Align, wrap, or place terminal content   | Display cells                              | `stringWidth()`, `wrapText()`, `charWidth()` |
+| Task                                     | Required unit                              | Suitable tool                                  |
+| ---------------------------------------- | ------------------------------------------ | ---------------------------------------------- |
+| Store or transmit exact text             | Code units/bytes with an encoding contract | JavaScript string or UTF-8 boundary            |
+| Visit whole Unicode scalar values        | Code points                                | `for...of`, spread, `codePointAt()`            |
+| Move an editor caret as a reader expects | Grapheme clusters                          | `Input` (UTF-16 cluster boundaries), Segmenter |
+| Align, wrap, or place terminal content   | Display cells                              | `stringWidth()`, `wrapText()`, `charWidth()`   |
 
 Do not promote one unit into a universal definition of “character.” A terminal renderer needs cell
 width; an editor needs navigation boundaries; a protocol may need exact bytes.
 
-Plain Input is not wide- or grapheme-aware for arbitrary Unicode caret geometry; it currently uses
-JavaScript string indices as display positions. Use the
-[`Input` component](/components/controls/input) for bounded text whose character profile fits that
-contract. The
-[Code Editor specialist course](/components/code-editor/) owns grapheme-aware document editing,
+The [`Input` component](/components/controls/input) supports grapheme-aware editing, selection,
+clipboard operations, and display-column horizontal scrolling: caret and selection offsets remain
+UTF-16 indices, but every operation moves on cluster boundaries and wide clusters are rendered and
+hit-tested as whole cells using the active caps width mode. The
+[Code Editor specialist course](/components/code-editor/) owns multi-line document editing,
 selection, and navigation; this Guide does not duplicate those algorithms.
 
 ## Wide glyphs and combining marks
@@ -144,13 +145,14 @@ buffer.get(2, 0); // { char: 'é', width: 1, ... }
 
 During `text()`, a zero-cell combining mark composes onto the previous base cell and leaves its
 width unchanged. A leading combining mark is dropped because there is no prior base in that write.
-The built-in zero-width table is a documented practical subset, not a claim to cover every Unicode
-mark ever assigned.
+The zero-width table is generated from strict Unicode 15.1 combining/format properties and covers
+the same clusters measured by `graphemeWidth()` and `stringWidth()`.
 
 In the last column, a wide glyph cannot fit because its continuation would fall outside the
 buffer. `ScreenBuffer.set()` stores a width-1 space there—never a half glyph. Overwriting either
 half of an existing wide glyph also clears the orphaned partner so stale terminal state cannot
-remain.
+remain. `box()` and `fillRect()` use the buffer's active width mode for text, while single-cell
+border chrome stays one column per glyph so frames remain aligned under `'ambiguous-wide'`.
 
 <PlayExample id="guides/cell-width" title="Cell Width Laboratory" blurb="Compare ASCII, wide, combining, emoji, and ZWJ samples; change the wrap width and observe width-2 leads, width-0 continuations, and safe clipping." />
 
@@ -161,9 +163,10 @@ equally observable.
 
 ## Wrapping and clipping
 
-`wrapText()` is the same word-wrap used by the `Text` component. A UTF-16 surrogate pair is never
-split. The helper counts display cells, preserves explicit newlines and internal whitespace,
-prefers whole-word boundaries, and hard-breaks a word when needed.
+`wrapText()` is the same word-wrap used by the `Text` component. It counts display cells in whole
+grapheme clusters, preserves explicit newlines and internal whitespace, prefers whole-word
+boundaries, and hard-breaks a word only between clusters when needed. Its optional trailing
+`widthMode` defaults to `'wcwidth'`.
 
 ```ts
 import { wrapText } from '@jsvision/ui';
@@ -175,19 +178,19 @@ wrapText('日本語', 4);
 // ['日本', '語']
 ```
 
-The scan never splits a UTF-16 surrogate pair. It is still code-point wrapping, not fully
-grapheme-aware wrapping: a ZWJ sequence, skin-tone sequence, or flag may split between its code
-points. When such a grapheme must remain visually indivisible, give it enough width or use a
-specialist text layout that explicitly owns grapheme segmentation.
+Breaks always land on grapheme-cluster boundaries: combining sequences, flags, skin-tone
+sequences, and ZWJ emoji are never split between their code points. Leading zero-width marks stay
+verbatim in wrapped slices and consume no width.
 
-A width-2 glyph given a one-cell wrap width is emitted alone so the algorithm always makes
+A width-2 cluster given a one-cell wrap width is emitted alone so the algorithm always makes
 progress. That output line can therefore measure wider than the requested width. Treat a one-cell
-region as incompatible with wide content rather than expecting the glyph to be divided.
+region as incompatible with wide content rather than expecting the cluster to be divided.
 
-Wrapping chooses lines; clipping enforces rectangles. `Text` draws only the wrapped rows that fit
-its assigned height. `DrawContext.text()` clips at view and ancestor cell boundaries, and a wide
-glyph that would cross the final cell is omitted or represented by the buffer's safe space rather
-than split.
+Wrapping chooses lines; clipping enforces rectangles. `Text` wraps with the active caps width mode
+and draws only the rows that fit its assigned height. `DrawContext.text()` clips whole clusters at
+view and ancestor cell boundaries, and a wide cluster that would cross the final cell is omitted
+or represented by the buffer's safe space rather than split. Leading zero-width marks with no base
+are dropped by clipping/text writes; wrapping keeps source text verbatim.
 
 ```ts
 import { Text, at, wrapText } from '@jsvision/ui';
@@ -263,12 +266,11 @@ isAsciiSafe(asciiChrome); // true
 
 `degradeCapsFully()` turns off box drawing and half blocks and enables ambiguous-width fallback. It
 does not turn off or change `unicode.utf8`; generic text such as `é` therefore stays Unicode under
-that profile. A standalone generic non-ASCII glyph such as precomposed `é` becomes `?` only when
-UTF-8 output itself is false. Fallback examines the leading code point of each stored cell,
-however. A decomposed
-`e\u0301` is stored as one cell beginning with ASCII `e`, so its combining suffix may still be
-serialized. `isAsciiSafe()` means the host can skip the ambiguous-width chrome probe because UTF-8
-is off or the chrome families are already fully degraded; it does not promise pure ASCII for
+that profile. Fallback examines the whole stored cell cluster: when UTF-8 output itself is false,
+any cell containing a non-ASCII code point becomes `?` (and a wide cluster still pads to two
+columns). Both precomposed `é` and decomposed `e\u0301` therefore fall back to `?` on a
+non-UTF-8 terminal. `isAsciiSafe()` means the host can skip the ambiguous-width chrome probe because
+UTF-8 is off or the chrome families are already fully degraded; it does not promise pure ASCII for
 arbitrary application content. When pure ASCII is mandatory, supply application-owned ASCII
 wording or transliterate before drawing.
 
@@ -293,8 +295,8 @@ Text geometry crosses several JSVision boundaries:
 - **Internationalization** can change both string length and cell width. Measure the translated
   result rather than the source-language placeholder.
 - **Components** own their interaction details. The [`Text` component](/components/controls/text)
-  owns static wrapping; Input owns simple one-line editing; specialist editors own grapheme-aware
-  navigation.
+  owns static grapheme-aware wrapping; `Input` owns grapheme-aware one-line editing with UTF-16
+  cluster-boundary offsets; specialist editors own multi-line document navigation.
 
 For custom views, keep measurement and drawing on the same unit. If `measure()` reports
 `string.length` but `draw()` writes through the width-aware buffer, siblings will be placed using
@@ -305,9 +307,12 @@ one geometry while the glyphs occupy another.
 ### Ambiguous width and host adaptation
 
 East Asian Ambiguous code points are commonly one cell but can render as two under a CJK locale or
-font fallback. JSVision's startup width probe tests bounded chrome groups. When adaptation is
-enabled, a wide arrow group enables ambiguous-glyph substitution; a wide box/shade group disables
-box drawing and half blocks. The effective profile is downgrade-only.
+font fallback. JSVision's strict Unicode 15.1 width tables widen East Asian Ambiguous code points
+under `'ambiguous-wide'`; `RenderRoot` passes `caps.unicode.widthMode` into layout, measurement,
+drawing, and `ScreenBuffer`, and a width-mode change via `RenderRoot.setCaps()` marks a pending
+reflow for the next flush. JSVision's startup width probe tests bounded chrome groups. When
+adaptation is enabled, a wide arrow group enables ambiguous-glyph substitution; a wide box/shade
+group disables box drawing and half blocks. The effective profile is downgrade-only.
 
 The probe is best-effort and host-owned. A silent or non-TTY environment cannot provide a measured
 answer. `JSVISION_ASCII` forces fully degraded chrome and skips the probe. Treat the resulting
@@ -339,19 +344,19 @@ ASCII-safe or monochrome profile should reduce decoration without removing meani
 
 Use cell and capability evidence to distinguish similar symptoms.
 
-| Symptom                                       | Cause                                                                             | Correction or fix                                                           | Evidence                                                               |
-| --------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Columns drift after CJK or emoji appears      | Width was calculated with `string.length`                                         | Measure with `stringWidth()`                                                | Sum of solved column widths matches rendered display cells             |
-| Accent appears detached or missing            | A combining mark was written without its base or split at an application boundary | Keep base and mark in one text write; use grapheme segmentation for editing | Base cell contains the combining sequence and still has width 1        |
-| Border disappears beside a wide glyph         | A fixed rectangle ended at a width-2 glyph boundary                               | Reserve both cells or clip before the border                                | Final border cell remains intact; no half glyph is stored              |
-| One-cell wrap line exceeds its budget         | A width-2 glyph cannot fit but `wrapText()` must make progress                    | Require at least two cells or reject that content profile                   | The emitted line has one whole glyph and `stringWidth(line) === 2`     |
-| Joined emoji breaks across rows               | General wrapping follows code points, not extended graphemes                      | Allocate enough width or use a grapheme-aware specialist                    | ZWJ/skin-tone/flag sequence stays together in the selected surface     |
-| Input caret and text columns disagree         | Plain Input uses JavaScript string indices                                        | Constrain the input profile or choose the Code Editor                       | Wide/grapheme samples reproduce only on the simple Input path          |
-| Arrows shear chrome but text remains readable | Ambiguous chrome rendered double width                                            | Enable host adaptation or force ASCII-safe chrome                           | Resolved glyph profile swaps arrows while preserving box/text families |
-| Boxes become ASCII but `é` remains            | `degradeCapsFully()` changed chrome, not UTF-8                                    | Keep it when text is supported; turn UTF-8 off only from real host evidence | `unicode.utf8` remains true and `fallbackGlyph('é')` returns `é`       |
-| A standalone precomposed `é` becomes `?`      | UTF-8 output is unavailable                                                       | Provide ASCII wording or transliteration at the application boundary        | Profile reports UTF-8 off and generic fallback returns `?`             |
-| A decomposed accent still emits its suffix    | Cell fallback examined the leading ASCII base                                     | Transliterate the complete application string before drawing                | Serialized output still contains the combining code point              |
-| Status meaning disappears in mono/ASCII       | Meaning depended on color or a decorative glyph                                   | Add an ASCII text cue and keyboard-visible state                            | `Ready`, `Error`, or another label survives both profiles              |
+| Symptom                                       | Cause                                                                             | Correction or fix                                                           | Evidence                                                                |
+| --------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Columns drift after CJK or emoji appears      | Width was calculated with `string.length`                                         | Measure with `stringWidth()`                                                | Sum of solved column widths matches rendered display cells              |
+| Accent appears detached or missing            | A combining mark was written without its base or split at an application boundary | Keep base and mark in one text write; use grapheme segmentation for editing | Base cell contains the combining sequence and still has width 1         |
+| Border disappears beside a wide glyph         | A fixed rectangle ended at a width-2 glyph boundary                               | Reserve both cells or clip before the border                                | Final border cell remains intact; no half glyph is stored               |
+| One-cell wrap line exceeds its budget         | A width-2 glyph cannot fit but `wrapText()` must make progress                    | Require at least two cells or reject that content profile                   | The emitted line has one whole glyph and `stringWidth(line) === 2`      |
+| Joined emoji breaks across rows               | Wrapping or cells split code points instead of grapheme clusters                  | Use JSVision's grapheme-aware `stringWidth()`/`wrapText()`/`Text`/`Input`   | ZWJ/skin-tone/flag remains one cluster and one cell                     |
+| Input caret and text columns disagree         | Caret or scroll math assumed one UTF-16 unit per column                           | Keep caret offsets on cluster boundaries and scroll in display columns      | Caret stops on boundaries; wide cells scroll as whole clusters          |
+| Arrows shear chrome but text remains readable | Ambiguous chrome rendered double width                                            | Enable host adaptation or force ASCII-safe chrome                           | Resolved glyph profile swaps arrows while preserving box/text families  |
+| Boxes become ASCII but `é` remains            | `degradeCapsFully()` changed chrome, not UTF-8                                    | Keep it when text is supported; turn UTF-8 off only from real host evidence | `unicode.utf8` remains true and `fallbackGlyph('é')` returns `é`        |
+| A standalone precomposed `é` becomes `?`      | UTF-8 output is unavailable                                                       | Provide ASCII wording or transliteration at the application boundary        | Profile reports UTF-8 off and generic fallback returns `?`              |
+| A non-ASCII cell becomes `?` under UTF-8 off  | Whole-cell fallback found a non-ASCII code point in the cluster                   | Provide ASCII wording/transliteration or enable UTF-8 output                | `fallbackGlyph('e\u0301', noUtf8)` returns `?` and never leaks the mark |
+| Status meaning disappears in mono/ASCII       | Meaning depended on color or a decorative glyph                                   | Add an ASCII text cue and keyboard-visible state                            | `Ready`, `Error`, or another label survives both profiles               |
 
 Record the sample, its code points, measured cells, solved rectangle, capability fields, and
 generic outcome. Do not log sensitive user text merely to debug width.
@@ -366,8 +371,9 @@ generic outcome. Do not log sensitive user text merely to debug width.
   responsive layout will drift.
 - **Budget at least two cells for unrestricted Unicode.** A wide glyph cannot be safely divided
   into a one-cell rectangle.
-- **Treat general wrapping as code-point based.** If extended graphemes must remain indivisible,
-  choose a surface that explicitly guarantees that behavior.
+- **Wrap and measure in grapheme clusters.** Combining sequences, flags, skin-tone modifiers, and
+  ZWJ emoji must stay whole across measurement, wrapping, clipping, and editing; pass the active
+  width mode when terminal behavior depends on it.
 - **Let the capability profile drive chrome.** Terminal names and assumptions go stale; resolved
   evidence supports deterministic tests and honest degradation.
 - **Distinguish ASCII-safe chrome from UTF-8-off content.** They are separate states with different
@@ -382,12 +388,12 @@ generic outcome. Do not log sensitive user text merely to debug width.
 ## Practice and next steps
 
 1. Measure `A`, `e` plus a combining acute mark, `界`, `😀`, and `👩‍💻` with JavaScript length,
-   code-point count, and `stringWidth()`. Explain every difference.
+   code-point count, grapheme count, and `stringWidth()`. Explain every difference.
 2. Draw a wide glyph and a combining sequence into `ScreenBuffer`. Inspect the width-2 lead,
    width-0 continuation, and composed width-1 base. Then attempt a last-column wide write and verify
    that a safe space appears instead of a half glyph.
-3. Wrap a mixed English/CJK sentence at 12, 8, 4, and 1 cells. Resize the containing view and record
-   when wrapping is sufficient and when height clipping needs an explicit continuation cue.
+3. Wrap a mixed English/CJK/emoji sentence at 12, 8, 4, and 1 cells. Resize the containing view and
+   record when wrapping is sufficient and when height clipping needs an explicit continuation cue.
 4. Compare normal UTF-8, ambiguous-arrow adaptation, fully degraded chrome, and UTF-8-off profiles.
    Verify box, arrow, block, and generic text fallback separately.
 5. Repeat both laboratories using only keyboard actions. Switch to a monochrome theme and confirm
@@ -402,7 +408,9 @@ large text collections inside bounded viewports. Use
 ## API reference
 
 - [`ScreenBuffer`](/api/core/classes/ScreenBuffer) — width-correct cell storage and clipped writes.
-- [`charWidth`](/api/core/functions/charWidth) — one code point under an explicit width mode.
+- [`charWidth`](/api/core/functions/charWidth) — one code point under an explicit or default width mode.
+- [`graphemeSegments`](/api/core/functions/graphemeSegments) and
+  [`graphemeWidth`](/api/core/functions/graphemeWidth) — shared cluster segmentation and width.
 - [`fallbackGlyph`](/api/core/functions/fallbackGlyph) — capability-driven chrome substitution.
 - [`resolveCapabilities`](/api/core/functions/resolveCapabilities),
   [`degradeCapsFully`](/api/core/functions/degradeCapsFully), and

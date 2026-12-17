@@ -119,7 +119,7 @@ Options for Input.
 ```ts
 interface InputOptions {
   value: Signal<string>;   // The two-way bound text. Reading it renders the field; editing writes back. Required.
-  maxLength?: number;   // Maximum stored length. Default: unbounded.
+  maxLength?: number;   // UTF-16 cap on typed/pasted/filled text (whole-cluster truncation); default unbounded.
   validator?: Validator;   // A rule that filters keystrokes live and validates the completed value on focus-leave.
   placeholder?: string | Signal<string>;   // A muted hint shown while the bound value is empty; never part of the value. Static text or a signal.
 }
@@ -300,7 +300,7 @@ lookup(list: readonly string[]): Validator
 Measure an equal-width logical group of Buttons in terminal cells.
 
 ```ts
-measureButtonGroup(buttons: readonly Button[], options: ButtonGroupOptions = {}): ButtonGroupMetrics
+measureButtonGroup(buttons: readonly Button[], options: ButtonGroupOptions = {}, context?: LayoutMeasureContext): ButtonGroupMetrics
 ```
 
 ## picture
@@ -321,10 +321,10 @@ range(min: number, max: number): Validator
 
 ## stringWidth
 
-Display width of a string, summed over its glyphs.
+Display width of a string in whole grapheme clusters.
 
 ```ts
-stringWidth(s: string): number
+stringWidth(s: string, widthMode: WidthMode = WIDTH_MODE): number
 ```
 
 ## wrapText
@@ -332,5 +332,5 @@ stringWidth(s: string): number
 Word-wrap `content` to `width` display columns — the same wrapping a Text view applies when it draws.
 
 ```ts
-wrapText(content: string, width: number): string[]
+wrapText(content: string, width: number, widthMode: WidthMode = WIDTH_MODE): string[]
 ```

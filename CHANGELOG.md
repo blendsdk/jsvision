@@ -11,6 +11,23 @@ the deprecation policy.
 
 ### Added
 
+- **Unicode grapheme text, width-mode propagation, and grapheme-aware Input (`@jsvision/core` + `@jsvision/ui`).**
+  `@jsvision/core` adds `graphemeSegments`, `nextGraphemeBoundary`, `prevGraphemeBoundary`,
+  `graphemeWidth`, and `stringWidth`, backed by strict generated Unicode 15.1 width/property tables and
+  one reusable `Intl.Segmenter`. `charWidth(codepoint, widthMode = 'wcwidth')` now defaults to
+  `wcwidth`, and `ScreenBuffer` gains constructor/setter width-mode policy plus cluster-aware
+  `set`/`text`/`fillRect`/`box`/serialization behavior (width-0 `set` no-op, whole-cluster clipping,
+  single-cell chrome borders, whole-cell non-UTF-8 fallback). `@jsvision/ui` delegates measurement,
+  wrapping, and clipping to the shared engine, adds `LayoutMeasureContext` across layout/reflow/
+  `View.measure`, propagates `caps.unicode.widthMode` through `RenderRoot`, `DrawContext`, controls,
+  surfaces, calendars, frames, tables, tabs, and editor geometry (with a pending reflow when
+  `RenderRoot.setCaps` changes `unicode.widthMode`), and makes `Input` grapheme-aware for editing,
+  selection, clipboard, `maxLength`, caret/selection rendering, display-column horizontal scrolling,
+  and mouse mapping while keeping `caretPos`/`selection` as UTF-16 cluster-boundary offsets. Guides,
+  component pages, JSDoc, generated API/skill surfaces, and limitation tests are updated; emoji
+  clusters now measure as one 2-column cluster and strict East-Asian Ambiguous widths follow the
+  active mode.
+
 - **Render pipeline single-owner frame output and snapshot reuse (`@jsvision/core` + `@jsvision/ui`).**
   `RenderRoot` now owns UI diff bytes and the committed baseline, skips no-op flushes, and hands
   pre-serialized frames to `Application.run()` once per paint without per-frame `ScreenBuffer.clone()`.
