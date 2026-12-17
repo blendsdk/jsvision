@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 21:26
-> **Progress**: 12/18 tasks (67%)
+> **Last Updated**: 2026-12-17 21:28
+> **Progress**: 14/18 tasks (78%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -122,8 +122,8 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Objective**: Turn UI/showcase spec oracles green, add implementation coverage, and verify UI/examples checks.
 
 - [x] 2.3.1 Turn `packages/ui/test/osc8-hyperlinks.spec.test.ts` and `packages/examples/test/hyperlinks-story.spec.test.ts` green by fixing implementation only; never edit spec expectations to match behavior. (gh:214) ✅ (completed: 2026-12-17 21:26; UI 5 specs, examples 3 specs green)
-- [ ] 2.3.2 Add `packages/ui/test/osc8-hyperlinks.impl.test.ts` covering masked replay link write/clear/orphan edges, RenderRoot caps toggle/damage/frame-end closure, Surface resize/at/clear/version edges, and hostile DrawContext/Surface inputs (ST-8–ST-11 internals). (gh:214)
-- [ ] 2.3.3 Verify Phase 2: run focused UI tests (new spec/impl plus baseline DrawContext/RenderRoot/Surface suites), full UI suite, `yarn workspace @jsvision/ui typecheck`, `yarn workspace @jsvision/ui check:docs`, examples story/kitchen-sink tests, and `yarn workspace @jsvision/examples typecheck`; record results. (gh:214)
+- [x] 2.3.2 Add `packages/ui/test/osc8-hyperlinks.impl.test.ts` covering masked replay link write/clear/orphan edges, RenderRoot caps toggle/damage/frame-end closure, Surface resize/at/clear/version edges, and hostile DrawContext/Surface inputs (ST-8–ST-11 internals). (gh:214) ✅ (completed: 2026-12-17 21:26; 4 UI OSC 8 impl tests pass)
+- [x] 2.3.3 Verify Phase 2: run focused UI tests (new spec/impl plus baseline DrawContext/RenderRoot/Surface suites), full UI suite, `yarn workspace @jsvision/ui typecheck`, `yarn workspace @jsvision/ui check:docs`, examples story/kitchen-sink tests, and `yarn workspace @jsvision/examples typecheck`; record results. (gh:214) ✅ (completed: 2026-12-17 21:28; UI focused 51, full 366 files/2184 tests, examples 77 tests, typecheck/check:docs pass)
 
 **Deliverables**:
 - Link propagation through DrawContext/masked replay/RenderRoot/Surface; kitchen-sink story registered and passing
