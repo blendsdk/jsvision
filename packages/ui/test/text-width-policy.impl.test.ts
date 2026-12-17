@@ -251,6 +251,8 @@ describe('Input/editor/Surface policy edges', () => {
 
   test('editor policy change recomputes caret column from the cursor line, not the scroll anchor', () => {
     const editor = new Editor();
+    const indicator = { setValue: vi.fn() };
+    editor.attachGadgets(undefined, undefined, indicator);
     const rr = createRenderRoot({ width: 10, height: 2 }, { caps: caps('wide'), schedule: () => {} });
     rr.mount(editor);
     editor.setText('top line\n😀abc');
@@ -261,5 +263,6 @@ describe('Input/editor/Surface policy edges', () => {
     rr.flush();
     expect(editor.curX).toBe(1);
     expect(editor.curPos()).toEqual({ line: 2, col: 2 });
+    expect(indicator.setValue).toHaveBeenLastCalledWith({ line: 2, col: 2 }, false);
   });
 });

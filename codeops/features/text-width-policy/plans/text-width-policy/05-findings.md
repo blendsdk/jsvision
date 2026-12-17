@@ -24,6 +24,8 @@
 | PE-001 | 2 | MINOR | `table/data-grid.ts` | fixed — auto-width cache keyed by canonical resolved policy identity (no string key) |
 | PE-002 | 2 | MINOR | `date/calendar.ts` | fixed — metrics cache keyed by canonical resolved policy identity (no string key) |
 | PE-003 | 2 | INFO | UI draw call sites | accepted — canonical resolution is allocation-free; hoisting in remaining draw loops is non-blocking |
+| RV-R-001 | 2 (re-review) | MAJOR | `dialog/message-box.ts`, `editor/dialogs.ts`, `controls/button-group.ts` | fixed — buttonBandFor/buttonGroup accept and forward active policy context so dialog button band composition matches frameworkDialogGeometry |
+| RV-R-002 | 2 (re-review) | MINOR | `editor/editor-draw.ts` | fixed — policy-change branch refreshes indicator directly even when scroll offset is unchanged; test asserts indicator update |
 
 ## Review evidence
 

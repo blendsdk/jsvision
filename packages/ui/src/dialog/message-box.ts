@@ -96,15 +96,20 @@ export function buttonBand(...buttons: Button[]): View {
  * Kept separate from {@link buttonBand} so historical internal callers retain the variadic shape
  * while translated surfaces can choose a viewport-aware wrapping policy.
  */
-export function buttonBandFor(buttons: readonly Button[], maxColumns: number): View {
+export function buttonBandFor(
+  buttons: readonly Button[],
+  maxColumns: number,
+  policy?: WidthMode | TextWidthPolicy,
+): View {
   const options = {
     minimumButtonWidth: BUTTON_WIDTH,
     gap: BUTTON_GAP,
     rowGap: BUTTON_ROW_GAP,
     maxColumns: Math.max(1, maxColumns),
   };
-  const metrics = measureButtonGroup(buttons, options);
-  const group = fixed(buttonGroup(buttons, options), metrics.width);
+  const context = resolveTextWidthPolicy(policy);
+  const metrics = measureButtonGroup(buttons, options, context);
+  const group = fixed(buttonGroup(buttons, options, context), metrics.width);
   return fixed(row({ justify: 'center' }, group), metrics.height);
 }
 
@@ -240,7 +245,11 @@ export async function messageBox(host: ModalDialogHost, o: MessageBoxOptions): P
   // The column covers the dialog's interior, so the message takes the height the button band leaves.
   dlg.add(
     cover(
-      col({ padding: DIALOG_BODY_PADDING }, grow(new Text(o.text)), buttonBandFor(buttons, geometry.buttonColumns)),
+      col(
+        { padding: DIALOG_BODY_PADDING },
+        grow(new Text(o.text)),
+        buttonBandFor(buttons, geometry.buttonColumns, policy),
+      ),
     ),
   );
 
@@ -285,7 +294,13 @@ export async function confirm(host: ModalDialogHost, text: string): Promise<bool
     centered: true,
   });
   dlg.add(
-    cover(col({ padding: DIALOG_BODY_PADDING }, grow(new Text(text)), buttonBandFor(buttons, geometry.buttonColumns))),
+    cover(
+      col(
+        { padding: DIALOG_BODY_PADDING },
+        grow(new Text(text)),
+        buttonBandFor(buttons, geometry.buttonColumns, policy),
+      ),
+    ),
   );
 
   const result = await runDialog(host, dlg);
@@ -338,7 +353,7 @@ export async function inputBox(host: ModalDialogHost, o: InputBoxOptions): Promi
         fixed(new Label(o.label, input), 1),
         fixed(input, 1),
         spacer(),
-        buttonBandFor(buttons, geometry.buttonColumns),
+        buttonBandFor(buttons, geometry.buttonColumns, policy),
       ),
     ),
   );

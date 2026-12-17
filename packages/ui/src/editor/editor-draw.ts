@@ -30,6 +30,7 @@ export function drawEditor(ed: Editor, ctx: DrawContext, normalRole: ThemeRoleNa
     setEditorWidthMode(ed, policy);
     ed.curX = charPos(ed.buf, lineStart(ed.buf, ed.curPtr), ed.curPtr, policy);
     ed.curPos.set({ line: ed.curY + 1, col: ed.curX + 1 });
+    ed.indicator?.setValue({ line: ed.curY + 1, col: ed.curX + 1 }, ed.modified());
     ed.trackCursor(false);
   }
   const dy = ed.delta.y();

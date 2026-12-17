@@ -133,6 +133,7 @@ export function measureButtonGroup(
  *
  * @param buttons Buttons to compose in source, focus, and accelerator order.
  * @param options Minimum width, gaps, and optional maximum columns per row.
+ * @param context Optional measurement context carrying the active width mode and emoji policy.
  * @returns One row directly, or a vertical Group containing multiple equal-width Button rows.
  * @example
  * import { Button, buttonGroup } from '@jsvision/ui';
@@ -146,9 +147,13 @@ export function measureButtonGroup(
  * ];
  * const wrapped = buttonGroup(actions, { gap: 1, rowGap: 1, maxColumns: 3 });
  */
-export function buttonGroup(buttons: readonly Button[], options: ButtonGroupOptions = {}): Group {
+export function buttonGroup(
+  buttons: readonly Button[],
+  options: ButtonGroupOptions = {},
+  context?: LayoutMeasureContext,
+): Group {
   const resolved = resolveOptions(options);
-  const metrics = measureButtonGroup(buttons, options);
+  const metrics = measureButtonGroup(buttons, options, context);
   const seen = new Set<Button>();
   for (const button of buttons) {
     if (button.parent !== null || seen.has(button)) {

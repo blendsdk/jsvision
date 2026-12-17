@@ -109,7 +109,7 @@ export async function findDialog(host: EditorDialogHost, initial?: FindRec): Pro
         spacer({ fixed: 1 }),
         fixed(new CheckGroup({ labels, value: flags }), labels.length),
         spacer(),
-        buttonBandFor(buttons, geometry.buttonColumns),
+        buttonBandFor(buttons, geometry.buttonColumns, policy),
       ),
     ),
   );
@@ -196,7 +196,7 @@ export async function replaceDialog(host: EditorDialogHost, initial?: ReplaceRec
         spacer({ fixed: 1 }),
         fixed(new CheckGroup({ labels, value: flags }), labels.length),
         spacer(),
-        buttonBandFor(buttons, geometry.buttonColumns),
+        buttonBandFor(buttons, geometry.buttonColumns, policy),
       ),
     ),
   );
@@ -234,7 +234,11 @@ export async function confirmBox(host: EditorDialogHost, message: string): Promi
   const dlg = new Dialog({ width: geometry.width, height: geometry.height, centered: true });
   dlg.add(
     cover(
-      col({ padding: DIALOG_BODY_PADDING }, grow(new Text(message)), buttonBandFor(buttons, geometry.buttonColumns)),
+      col(
+        { padding: DIALOG_BODY_PADDING },
+        grow(new Text(message)),
+        buttonBandFor(buttons, geometry.buttonColumns, policy),
+      ),
     ),
   );
   const result = await runDialog(host, dlg);
@@ -298,7 +302,11 @@ export async function replacePrompt(host: EditorDialogHost, cursor: Point): Prom
   const dlg = new Dialog({ rect: { x, y, width: geometry.width, height: geometry.height } });
   dlg.add(
     cover(
-      col({ padding: DIALOG_BODY_PADDING }, grow(new Text(message)), buttonBandFor(buttons, geometry.buttonColumns)),
+      col(
+        { padding: DIALOG_BODY_PADDING },
+        grow(new Text(message)),
+        buttonBandFor(buttons, geometry.buttonColumns, policy),
+      ),
     ),
   );
   const result = await runDialog(host, dlg);
