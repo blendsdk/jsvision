@@ -1,5 +1,15 @@
 # Execution Evidence: Render Pipeline Performance
 
+## Final verification
+
+- Core: build, typecheck, 814 tests, check:docs passed.
+- UI: build, typecheck, 2077 tests, check:docs passed (phase-2 review fix pass).
+- Docs: targeted docs-site specs 31 passed; docs build; docs:check 21/21; skill:check passed.
+- Perf: `yarn perf:check` passed; before/after `yarn bench` recorded above.
+- `yarn verify:local` passed; `yarn lint:fix` run before branch pushes.
+- Reviews: Phase 1 RV/PE findings fixed or accepted in ledger; Phase 2 RV/PE findings fixed; scoped re-review clean; follow-up minor cleanups RV-008..RV-010 fixed.
+- Commits: plan `1ad0ddcb7`, spec/evidence `67c693c89`, core `5c53a1322`, review fix `0241b39a1`, UI specs `0aecfd238`, UI implementation `17a6a9b32`, docs/generated `c12ec3fbd`, evidence `db6395736`, phase-2 fixes `e0eaf50a5`, re-review cleanups `43db31351`, roadmap sync follow-up.
+
 ## Pre-change benchmark baseline
 
 `yarn bench` (core `frame-bench.mjs`; compose+diff, single-cell, serialize-only only):
