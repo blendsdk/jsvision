@@ -74,9 +74,11 @@ graph TB
 
 - **Purpose**: A width-correct `ScreenBuffer` apps draw into, and a pure
   `serialize` that emits the minimal ANSI to turn the previous frame into the
-  current one (damage diff). Bytes are proportional to damage.
+  current one (damage diff). Bytes are proportional to damage. The UI `RenderRoot`
+  owns the committed UI diff baseline and hands pre-serialized frame bytes to the host;
+  standalone `Host.render` keeps its own diff baseline for core-only callers.
 - **Inputs**: `ScreenBuffer` (current/previous) + `RenderOptions` (caps + optional encoder).
-- **Outputs**: `serialize`, `ScreenBuffer`, glyph fallback, cursor/OSC helpers.
+- **Outputs**: `serialize`, `ScreenBuffer` (`copyFrom`/reusable snapshots), glyph fallback, cursor/OSC helpers.
 - **Dependencies**: colour (default `StyleEncoder`), safety (`sanitize`).
 
 ### Color & styling (`color/`, RD-05)
@@ -102,12 +104,12 @@ graph TB
 
 ## Communication Patterns
 
-| From   | To         | Mechanism                            | Pattern        | Notes                              |
-| ------ | ---------- | ------------------------------------ | -------------- | ---------------------------------- |
-| App    | render     | `serialize(current, previous, opts)` | Sync, pure     | Host holds the previous frame      |
-| Host   | capability | `TerminalQuery` seam                 | Async, bounded | Layer-2 query, `timeoutMs`-bounded |
-| Render | color      | `StyleEncoder` injection             | Sync, pure     | Default = RD-05 `encodeStyle`      |
-| Host   | runtime    | `RuntimeAdapter` injection           | Side-effecting | The single I/O seam                |
+| From   | To         | Mechanism                            | Pattern        | Notes                                                                    |
+| ------ | ---------- | ------------------------------------ | -------------- | ------------------------------------------------------------------------ |
+| App    | render     | `serialize(current, previous, opts)` | Sync, pure     | RenderRoot owns UI diff bytes and committed baseline; host writes frames |
+| Host   | capability | `TerminalQuery` seam                 | Async, bounded | Layer-2 query, `timeoutMs`-bounded                                       |
+| Render | color      | `StyleEncoder` injection             | Sync, pure     | Default = RD-05 `encodeStyle`                                            |
+| Host   | runtime    | `RuntimeAdapter` injection           | Side-effecting | The single I/O seam                                                      |
 
 ## Cross-Cutting Concerns
 

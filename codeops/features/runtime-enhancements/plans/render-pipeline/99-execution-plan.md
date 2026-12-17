@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-17 11:12
-> **Progress**: 11/13 tasks (85%)
+> **Progress**: 12/13 tasks (92%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -131,7 +131,7 @@ host output seam.
   edge cases; update `packages/ui/test/controls.caret.impl.test.ts` synchronous run-wiring
   assertions to await startup settlement (implementation tests only); run UI
   typecheck/test/check:docs.
-- [ ] 2.3.2 Update documentation and compatibility: `packages/docs-site/guide/testing-headlessly.md`
+- [x] 2.3.2 Update documentation and compatibility: `packages/docs-site/guide/testing-headlessly.md` ✅ (completed: 2026-12-17 11:12; docs/JSDoc/CHANGELOG/API/skill generated; docs tests/build/check and skill:check pass)
   (no-op flush/serialize and baseline consumption), `packages/docs-site/reference/architecture/system-overview.md`
   (RenderRoot owns UI baseline; Host writes pre-serialized frames), existing `RenderRoot.flush/serialize`
   JSDoc and new method JSDoc/examples in actual files; add `CHANGELOG.md` notes for trusted

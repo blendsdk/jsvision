@@ -234,10 +234,42 @@ expect(workspace.bounds.width).toBeGreaterThan(30);
 `loop.resize()` updates the buffer, invalidates layout, reflows the complete tree, and paints one
 frame. Assert new bounds plus an anchor in the resized buffer. A width assertion alone cannot prove
 that children used the extra space; a child-bound assertion alone cannot prove the composed frame
-matches.
+matches. A resize invalidates the render-root baseline, so the first post-resize frame is a full
+paint even when the dimensions did not change.
 
 Test a constrained viewport too. Verify intentional wrapping or clipping and confirm that controls
 needed for recovery remain reachable.
+
+## How do I prove no-op flushes, caps sync, and full-frame resets?
+
+Standalone `RenderRoot` commits its baseline after each dirty flush, so its next changed frame stays
+a minimal diff. `flush()` with no pending work is a true no-op: no view draws, no serializer call,
+and `serialize()` returns `''`. `setCaps()` compares profiles structurally and invalidates the
+baseline when caps change; `resetFrame()` invalidates the baseline for a full repaint without
+reflowing or recomposing. Both are state marks until you call `flush()` or `serialize()`.
+`Application.run()` uses the same render root in a host-managed mode that commits only after the
+host accepts a non-empty frame, so multi-flush paints such as resize stay relative to the last
+screen.
+
+```ts
+import { resolveCapabilities } from '@jsvision/core';
+import { Group, createRenderRoot } from '@jsvision/ui';
+
+const caps = resolveCapabilities({ env: {}, platform: 'linux' }).profile;
+const render = createRenderRoot({ width: 30, height: 6 }, { caps });
+render.mount(new Group());
+render.serialize(); // first full frame; commits the standalone baseline
+
+render.flush();
+expect(render.serialize()).toBe(''); // no pending work → no draw/serialize
+
+render.resetFrame();
+render.flush();
+expect(render.serialize().length).toBeGreaterThan(0); // forced full frame
+```
+
+Use the same assertions for translated or capability-fallback layouts: recomposing with changed
+caps must emit full adapted output rather than an empty diff.
 
 ## How do I prove cleanup and suppress late work?
 

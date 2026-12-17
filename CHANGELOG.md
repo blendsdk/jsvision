@@ -11,6 +11,20 @@ the deprecation policy.
 
 ### Added
 
+- **Render pipeline single-owner frame output and snapshot reuse (`@jsvision/core` + `@jsvision/ui`).**
+  `RenderRoot` now owns UI diff bytes and the committed baseline, skips no-op flushes, and hands
+  pre-serialized frames to `Application.run()` once per paint without per-frame `ScreenBuffer.clone()`.
+  New APIs: `Host.renderSerialized(buffer, bytes, trailer?)` (trusted raw `bytes`+`trailer` written
+  verbatim without sanitization; `buffer` must represent the same frame for resume), `Host.effectiveCaps`
+  (deeply frozen adapted profile), `RenderRoot.setCaps(caps)` (structural profile equality; changed
+  caps recompose and invalidate the baseline), `RenderRoot.resetFrame()` (baseline invalidation for a
+  full frame without reflow/recompose/allocation), and `ScreenBuffer.copyFrom(other)` (same-size field
+  copy; mismatch throws `TuiError` before mutation). Serializer hot paths use non-copying row access,
+  a collision-free bounded per-call style cache, and a sanitize fast path while preserving exact
+  changed-frame bytes; `Host.render` reuses its snapshot; `rows()` keeps its existing behavior.
+  `Host` and `RenderRoot` are exported interfaces: the new required members are additive for API
+  consumers but source-breaking for external interface implementers/mocks.
+
 - **Theme accelerator aliases — dedicated hotkey colors for `@jsvision/core`.** `ThemeColors` gains
   two semantic aliases: `accelerator` (the highlighted hotkey letter of an in-dialog control — a
   focused button, a tab, a label/cluster shortcut; default `#f59e0b`) and `menuAccelerator` (the

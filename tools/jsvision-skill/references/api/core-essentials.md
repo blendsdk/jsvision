@@ -526,9 +526,11 @@ A running terminal host, returned by createHost .
 ```ts
 interface Host {
   isTTY: boolean;   // True when both the bound output and input are a real TTY.
+  effectiveCaps: CapabilityProfile;   // The effective capability profile actually used for serialization, including startup width-probe and `JSVISION_ASCII` adaptation. Deeply frozen; the same immutable profile can be shared with a render root.
   start(): Promise<void>;   // Take over the terminal: bind streams, enter raw mode + the configured screen modes, install handlers. Idempotent.
   stop(): Promise<void>;   // Give the terminal back: leave modes, restore cooked mode / main screen / cursor, remove handlers. Idempotent; does not exit.
   render(buffer: ScreenBuffer, trailer?: string): void;   // Paint a frame. Diffs `buffer` against the previously rendered frame and writes only the changed cells as one coalesced write. `trailer` (optional) is appended to that same write — typically the show-and-move-cursor sequence — so the terminal never repaints between the damage and the cursor move (a separate write would flash the cursor at the last damaged cell for one frame). A trailer is written even when the diff is empty.
+  renderSerialized(buffer: ScreenBuffer, bytes: string, trailer?: string): void;   // Write pre-serialized frame bytes (and an optional trailer) as one trusted output write, without re-diffing or cloning. When called while ready, records `buffer` as the resume frame and clears the internal diff baseline so a later render repaints a full frame. Both `bytes` and `trailer` are treated as trusted raw terminal output and are written verbatim without sanitization; callers passing untrusted values violate the contract. `buffer` must be the same frame `bytes` represents because suspend/resume repaints `lastBuffer` directly.
 }
 ```
 
@@ -1235,6 +1237,7 @@ text(x: number, y: number, str: string, style: Style, widthMode: WidthMode = DEF
 box(x: number, y: number, w: number, h: number, style: Style, variant: 'single' | 'double' = 'single', title?: string): void
 shadow(x: number, y: number, w: number, h: number, style: Style): void
 rows(): readonly Cell[][]
+copyFrom(other: ScreenBuffer): void
 clone(): ScreenBuffer
 ```
 
