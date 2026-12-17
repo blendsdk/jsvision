@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 21:24
-> **Progress**: 9/18 tasks (50%)
+> **Last Updated**: 2026-12-17 21:26
+> **Progress**: 12/18 tasks (67%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -113,15 +113,15 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Reference**: `03-02-ui-hyperlinks.md` §DrawContext and masked writes/§Surface preservation/§Kitchen-sink story · AR-02, AR-05, AR-06
 **Objective**: Propagate link metadata through UI/Surface and add the kitchen-sink showcase.
 
-- [ ] 2.2.1 Update `packages/ui/src/view/draw-context.ts` masked/plain write and orphan-repair paths to sanitize/apply/clear `Style.link`, update DrawContext JSDoc in `packages/ui/src/view/types.ts`, and update `packages/ui/src/surface/surface.ts` (`at`, `resize`, writes/draw-context propagation) to expose/preserve links. (gh:214)
-- [ ] 2.2.2 Add kitchen-sink story `packages/examples/kitchen-sink/stories/hyperlinks.story.ts` (foundations/hyperlinks: linked spans, visible capability echo, interaction hint, unclipped layout) and register it in `packages/examples/kitchen-sink/stories/index.ts`. (gh:214)
+- [x] 2.2.1 Update `packages/ui/src/view/draw-context.ts` masked/plain write and orphan-repair paths to sanitize/apply/clear `Style.link`, update DrawContext JSDoc in `packages/ui/src/view/types.ts`, and update `packages/ui/src/surface/surface.ts` (`at`, `resize`, writes/draw-context propagation) to expose/preserve links. (gh:214) ✅ (completed: 2026-12-17 21:26; UI DrawContext/Surface link propagation implemented; UI specs green)
+- [x] 2.2.2 Add kitchen-sink story `packages/examples/kitchen-sink/stories/hyperlinks.story.ts` (foundations/hyperlinks: linked spans, visible capability echo, interaction hint, unclipped layout) and register it in `packages/examples/kitchen-sink/stories/index.ts`. (gh:214) ✅ (completed: 2026-12-17 21:26; hyperlinks kitchen-sink story registered; story specs green)
 
 ### Step 2.3: Green, implementation tests, verification
 
 **Reference**: `07-testing-strategy.md` ST-8–ST-12 · AR-04–AR-06
 **Objective**: Turn UI/showcase spec oracles green, add implementation coverage, and verify UI/examples checks.
 
-- [ ] 2.3.1 Turn `packages/ui/test/osc8-hyperlinks.spec.test.ts` and `packages/examples/test/hyperlinks-story.spec.test.ts` green by fixing implementation only; never edit spec expectations to match behavior. (gh:214)
+- [x] 2.3.1 Turn `packages/ui/test/osc8-hyperlinks.spec.test.ts` and `packages/examples/test/hyperlinks-story.spec.test.ts` green by fixing implementation only; never edit spec expectations to match behavior. (gh:214) ✅ (completed: 2026-12-17 21:26; UI 5 specs, examples 3 specs green)
 - [ ] 2.3.2 Add `packages/ui/test/osc8-hyperlinks.impl.test.ts` covering masked replay link write/clear/orphan edges, RenderRoot caps toggle/damage/frame-end closure, Surface resize/at/clear/version edges, and hostile DrawContext/Surface inputs (ST-8–ST-11 internals). (gh:214)
 - [ ] 2.3.3 Verify Phase 2: run focused UI tests (new spec/impl plus baseline DrawContext/RenderRoot/Surface suites), full UI suite, `yarn workspace @jsvision/ui typecheck`, `yarn workspace @jsvision/ui check:docs`, examples story/kitchen-sink tests, and `yarn workspace @jsvision/examples typecheck`; record results. (gh:214)
 

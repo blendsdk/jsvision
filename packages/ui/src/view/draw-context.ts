@@ -14,6 +14,7 @@ import {
   graphemeWidth,
   resolveTextWidthPolicy,
   sanitize,
+  sanitizeHyperlinkUrl,
   stringWidth as coreStringWidth,
 } from '@jsvision/core';
 import type { Cell, Style, Theme, ScreenBuffer, CapabilityProfile, ResolvedTextWidthPolicy } from '@jsvision/core';
@@ -127,17 +128,19 @@ export function maskContains(mask: WriteMask | null, x: number, y: number): bool
 }
 
 /** Overwrite one live cell's fields, mirroring `ScreenBuffer.write`. */
-function writeMaskedCell(cell: Cell, char: string, style: Style, width: 0 | 1 | 2): void {
+function writeMaskedCell(cell: Cell, char: string, style: Style, width: 0 | 1 | 2, link: string | undefined): void {
   cell.char = char;
   cell.fg = style.fg;
   cell.bg = style.bg;
   cell.attrs = style.attrs ?? Attr.none;
   cell.width = width;
+  cell.link = link;
 }
 
 /**
  * Clear wide-glyph orphans around `(x, y)`, mutating only cells inside the mask. Reads the live
  * buffer cells so a write at the mask/clip boundary can still blank an adjacent masked cell.
+ * Blanked partners also lose their link so stale clickable cells cannot remain.
  */
 function clearOrphanMasked(buffer: ScreenBuffer, x: number, y: number, mask: WriteMask): void {
   const cell = buffer.get(x, y);
@@ -147,12 +150,14 @@ function clearOrphanMasked(buffer: ScreenBuffer, x: number, y: number, mask: Wri
     if (cont !== undefined && cont.width === 0 && maskContains(mask, x + 1, y)) {
       cont.char = ' ';
       cont.width = 1;
+      cont.link = undefined;
     }
   } else if (cell.width === 0) {
     const lead = buffer.get(x - 1, y);
     if (lead !== undefined && lead.width === 2 && maskContains(mask, x - 1, y)) {
       lead.char = ' ';
       lead.width = 1;
+      lead.link = undefined;
     }
   }
 }
@@ -170,7 +175,8 @@ function maskedWriteKnown(
   style: Style,
   width: 1 | 2,
   mask: WriteMask,
-  onBoundaryCross?: () => void,
+  onBoundaryCross: (() => void) | undefined,
+  link: string | undefined,
 ): void {
   if (mask.length === 0) return;
   const cell = buffer.get(x, y);
@@ -183,13 +189,13 @@ function maskedWriteKnown(
       const leadIn = maskContains(mask, x, y);
       const contIn = maskContains(mask, x + 1, y);
       if (leadIn !== contIn) onBoundaryCross?.();
-      if (leadIn) writeMaskedCell(cell, glyph, style, 2);
-      if (contIn) writeMaskedCell(cont, '', style, 0);
+      if (leadIn) writeMaskedCell(cell, glyph, style, 2, link);
+      if (contIn) writeMaskedCell(cont, '', style, 0, link);
     } else if (maskContains(mask, x, y)) {
-      writeMaskedCell(cell, ' ', style, 1);
+      writeMaskedCell(cell, ' ', style, 1, link);
     }
   } else if (maskContains(mask, x, y)) {
-    writeMaskedCell(cell, glyph, style, 1);
+    writeMaskedCell(cell, glyph, style, 1, link);
   }
 }
 
@@ -206,17 +212,18 @@ function maskedSet(
   style: Style,
   policy: ResolvedTextWidthPolicy,
   mask: WriteMask,
-  onBoundaryCross?: () => void,
+  onBoundaryCross: (() => void) | undefined,
+  link: string | undefined,
 ): void {
   if (mask.length === 0) return;
   const cp = char.codePointAt(0) ?? 0x20;
   if (cp < 0x20 || cp === 0x7f) {
-    maskedWriteKnown(buffer, x, y, ' ', style, 1, mask, onBoundaryCross);
+    maskedWriteKnown(buffer, x, y, ' ', style, 1, mask, onBoundaryCross, link);
     return;
   }
   const width = graphemeWidth(char, policy);
   if (width === 0) return;
-  maskedWriteKnown(buffer, x, y, char, style, width === 2 ? 2 : 1, mask, onBoundaryCross);
+  maskedWriteKnown(buffer, x, y, char, style, width === 2 ? 2 : 1, mask, onBoundaryCross, link);
 }
 
 /**
@@ -318,9 +325,16 @@ function buildDrawContext(
   }
 
   /** Write one glyph through either the direct buffer or the configured cell-write mask. */
-  function writeGlyph(absX: number, absY: number, glyph: string, style: Style, policy: ResolvedTextWidthPolicy): void {
+  function writeGlyph(
+    absX: number,
+    absY: number,
+    glyph: string,
+    style: Style,
+    policy: ResolvedTextWidthPolicy,
+    link: string | undefined = sanitizeHyperlinkUrl(style.link),
+  ): void {
     if (mask === null) buffer.set(absX, absY, glyph, style, policy);
-    else maskedSet(buffer, absX, absY, glyph, style, policy, mask, onBoundaryCross);
+    else maskedSet(buffer, absX, absY, glyph, style, policy, mask, onBoundaryCross, link);
   }
 
   /**
@@ -338,12 +352,19 @@ function buildDrawContext(
    * straddling the clip's right edge is dropped whole — never a half-glyph. Text writes use the
    * active policy so a narrow emoji cluster keeps its one-cell width when stored.
    */
-  function putGlyph(absX: number, absY: number, glyph: string, style: Style, w: 0 | 1 | 2): boolean {
+  function putGlyph(
+    absX: number,
+    absY: number,
+    glyph: string,
+    style: Style,
+    w: 0 | 1 | 2,
+    link: string | undefined = sanitizeHyperlinkUrl(style.link),
+  ): boolean {
     if (absY < clip.y || absY >= clipBottom) return false;
     if (absX < clip.x) return false;
     if (absX + Math.max(1, w) > clipRight) return false;
     if (!maskEmpty && maskCanReach(absX, absY, w)) {
-      writeGlyph(absX, absY, glyph, style, widthPolicy);
+      writeGlyph(absX, absY, glyph, style, widthPolicy, link);
     }
     return true;
   }
@@ -351,12 +372,13 @@ function buildDrawContext(
   function text(x: number, y: number, str: string, style: Style = DEFAULT_STYLE): void {
     if (maskEmpty) return;
     const absY = oy + y;
+    const link = sanitizeHyperlinkUrl(style.link);
     let absX = ox + x;
     let lastLeadX = -1;
     for (const { segment } of graphemeSegments(sanitize(str))) {
       const cp = segment.codePointAt(0) ?? 0x20;
       if (cp < 0x20 || cp === 0x7f) {
-        if (putGlyph(absX, absY, ' ', style, 1)) lastLeadX = absX;
+        if (putGlyph(absX, absY, ' ', style, 1, link)) lastLeadX = absX;
         absX += 1;
         continue;
       }
@@ -370,34 +392,41 @@ function buildDrawContext(
         }
         continue;
       }
-      if (putGlyph(absX, absY, segment, style, width)) lastLeadX = absX;
+      if (putGlyph(absX, absY, segment, style, width, link)) lastLeadX = absX;
       absX += width;
     }
   }
 
   /** Write a chrome glyph into exactly one clipped cell (always single-width). */
-  function putChromeGlyph(absX: number, absY: number, glyph: string, style: Style): void {
+  function putChromeGlyph(
+    absX: number,
+    absY: number,
+    glyph: string,
+    style: Style,
+    link: string | undefined = sanitizeHyperlinkUrl(style.link),
+  ): void {
     if (absY < clip.y || absY >= clipBottom) return;
     if (absX < clip.x || absX + 1 > clipRight) return;
     if (!maskEmpty && maskCanReach(absX, absY, 1)) {
-      writeGlyph(absX, absY, glyph, style, SINGLE_CELL_POLICY);
+      writeGlyph(absX, absY, glyph, style, SINGLE_CELL_POLICY, link);
     }
   }
 
   function chromeText(x: number, y: number, str: string, style: Style = DEFAULT_STYLE): void {
     if (maskEmpty) return;
     const absY = oy + y;
+    const link = sanitizeHyperlinkUrl(style.link);
     let absX = ox + x;
     for (const { segment } of graphemeSegments(sanitize(str))) {
       const cp = segment.codePointAt(0) ?? 0x20;
       if (cp < 0x20 || cp === 0x7f) {
-        putChromeGlyph(absX, absY, ' ', style);
+        putChromeGlyph(absX, absY, ' ', style, link);
         absX += 1;
         continue;
       }
       const width = graphemeWidth(segment, SINGLE_CELL_POLICY);
       if (width === 0) continue;
-      putChromeGlyph(absX, absY, segment, style);
+      putChromeGlyph(absX, absY, segment, style, link);
       absX += width;
     }
   }
@@ -407,7 +436,7 @@ function buildDrawContext(
    * writes or horizontal orphan neighbors can reach the mask bounds while preserving the region's
    * original tile phase.
    */
-  function fillMaskedRegion(region: Rect, glyph: string, style: Style, width: 1 | 2): void {
+  function fillMaskedRegion(region: Rect, glyph: string, style: Style, width: 1 | 2, link: string | undefined): void {
     const activeMask = mask;
     if (activeMask === null) return;
     const rowStart = Math.max(region.y, maskTop);
@@ -417,7 +446,7 @@ function buildDrawContext(
     const writeSpan = (row: number, left: number, right: number): void => {
       if (width === 1) {
         for (let col = left; col < right; col += 1) {
-          maskedWriteKnown(buffer, col, row, glyph, style, 1, activeMask, onBoundaryCross);
+          maskedWriteKnown(buffer, col, row, glyph, style, 1, activeMask, onBoundaryCross, link);
         }
         return;
       }
@@ -425,9 +454,9 @@ function buildDrawContext(
       let x = region.x + Math.max(0, firstIndex) * 2;
       for (; x < right && x < region.x + region.width; x += 2) {
         if (x - region.x + 1 >= region.width) {
-          maskedWriteKnown(buffer, x, row, ' ', style, 1, activeMask, onBoundaryCross);
+          maskedWriteKnown(buffer, x, row, ' ', style, 1, activeMask, onBoundaryCross, link);
         } else {
-          maskedWriteKnown(buffer, x, row, glyph, style, 2, activeMask, onBoundaryCross);
+          maskedWriteKnown(buffer, x, row, glyph, style, 2, activeMask, onBoundaryCross, link);
         }
       }
     };
@@ -467,17 +496,18 @@ function buildDrawContext(
     const cp = char.codePointAt(0) ?? 0x20;
     const width: 0 | 1 | 2 = cp < 0x20 || cp === 0x7f ? 1 : graphemeWidth(char, widthPolicy);
     if (width === 0) return;
+    const link = sanitizeHyperlinkUrl(style.link);
     if (mask !== null) {
-      fillMaskedRegion(region, cp < 0x20 || cp === 0x7f ? ' ' : char, style, width === 2 ? 2 : 1);
+      fillMaskedRegion(region, cp < 0x20 || cp === 0x7f ? ' ' : char, style, width === 2 ? 2 : 1, link);
       return;
     }
     for (let row = 0; row < region.height; row += 1) {
       for (let col = 0; col < region.width;) {
         if (width === 2 && col + 1 >= region.width) {
-          writeGlyph(region.x + col, region.y + row, ' ', style, widthPolicy);
+          writeGlyph(region.x + col, region.y + row, ' ', style, widthPolicy, link);
           col += 1;
         } else {
-          writeGlyph(region.x + col, region.y + row, char, style, widthPolicy);
+          writeGlyph(region.x + col, region.y + row, char, style, widthPolicy, link);
           col += width;
         }
       }
@@ -497,13 +527,14 @@ function buildDrawContext(
     if (region.width <= 0 || region.height <= 0) return;
     const cluster = [...graphemeSegments(sanitize(char))][0]?.segment ?? ' ';
     if (graphemeWidth(cluster, SINGLE_CELL_POLICY) === 0) return;
+    const link = sanitizeHyperlinkUrl(style.link);
     if (mask !== null) {
-      fillMaskedRegion(region, cluster, style, 1);
+      fillMaskedRegion(region, cluster, style, 1, link);
       return;
     }
     for (let row = 0; row < region.height; row += 1) {
       for (let col = 0; col < region.width; col += 1) {
-        writeGlyph(region.x + col, region.y + row, cluster, style, SINGLE_CELL_POLICY);
+        writeGlyph(region.x + col, region.y + row, cluster, style, SINGLE_CELL_POLICY, link);
       }
     }
   }
@@ -517,18 +548,19 @@ function buildDrawContext(
     const ax = ox + x;
     const ay = oy + y;
     const g = BOX_SINGLE;
+    const link = sanitizeHyperlinkUrl(style.link);
     fillRect(x, y, w, h, ' ', style); // opaque interior (clipped)
-    putChromeGlyph(ax, ay, g.tl, style);
-    putChromeGlyph(ax + w - 1, ay, g.tr, style);
-    putChromeGlyph(ax, ay + h - 1, g.bl, style);
-    putChromeGlyph(ax + w - 1, ay + h - 1, g.br, style);
+    putChromeGlyph(ax, ay, g.tl, style, link);
+    putChromeGlyph(ax + w - 1, ay, g.tr, style, link);
+    putChromeGlyph(ax, ay + h - 1, g.bl, style, link);
+    putChromeGlyph(ax + w - 1, ay + h - 1, g.br, style, link);
     for (let col = 1; col < w - 1; col += 1) {
-      putChromeGlyph(ax + col, ay, g.h, style);
-      putChromeGlyph(ax + col, ay + h - 1, g.h, style);
+      putChromeGlyph(ax + col, ay, g.h, style, link);
+      putChromeGlyph(ax + col, ay + h - 1, g.h, style, link);
     }
     for (let row = 1; row < h - 1; row += 1) {
-      putChromeGlyph(ax, ay + row, g.v, style);
-      putChromeGlyph(ax + w - 1, ay + row, g.v, style);
+      putChromeGlyph(ax, ay + row, g.v, style, link);
+      putChromeGlyph(ax + w - 1, ay + row, g.v, style, link);
     }
     if (title !== undefined && title.length > 0) {
       // Center by DISPLAY width (not code-point count) and clip to the interior, so a CJK/emoji title
@@ -547,7 +579,7 @@ function buildDrawContext(
       if (!inClip(absX, absY)) return;
       const cell = buffer.get(absX, absY);
       if (cell) {
-        // Keep the glyph (and its width) — only the colors change, like core's shadow.
+        // Keep the glyph (and its width/link) — only the colors change, like core's shadow.
         cell.fg = style.fg;
         cell.bg = style.bg;
         cell.attrs = attrs;

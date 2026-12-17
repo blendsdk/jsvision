@@ -12,8 +12,9 @@
  *   or the {@link Surface.getDrawContext} paint facade.
  *
  * Every write path sanitizes control bytes at write time, so a surface cell can never hold a raw
- * control byte. A private version counter bumps on every mutation, so a bound {@link SurfaceView}
- * repaints automatically when the surface changes.
+ * control byte. Style `link` URLs are validated/sanitized at writes and preserved through
+ * {@link Surface.at} and {@link Surface.resize}. A private version counter bumps on every
+ * mutation, so a bound {@link SurfaceView} repaints automatically when the surface changes.
  */
 import { ScreenBuffer, resolveCapabilities, defaultTheme, stringWidth as coreStringWidth } from '@jsvision/core';
 import type { Cell, Style, Theme, CapabilityProfile, TextWidthPolicy, WidthMode } from '@jsvision/core';
@@ -120,10 +121,11 @@ export class Surface {
   }
 
   /**
-   * Resize to `size`, **preserving the overlapping region** and blanking the newly-exposed area.
-   * Allocates a fresh buffer and copies the overlap cell-by-cell (wide glyphs are re-emitted so their
-   * continuation cell is recreated), then swaps in the new buffer and bumps the version. A non-positive
-   * dimension clamps to 1, so the buffer is never unusable.
+   * Resize to `size`, **preserving the overlapping region** (including sanitized link metadata) and
+   * blanking the newly-exposed area. Allocates a fresh buffer and copies the overlap cell-by-cell
+   * (wide glyphs are re-emitted so their continuation cell and link are recreated), then swaps in the
+   * new buffer and bumps the version. A non-positive dimension clamps to 1, so the buffer is never
+   * unusable.
    */
   resize(size: Point): void {
     const next = new ScreenBuffer(size.x, size.y, this.fill, this.caps.unicode);
@@ -134,7 +136,7 @@ export class Surface {
         const c = this.buf.get(x, y);
         // Skip a wide glyph's trailing continuation cell — re-emitting the lead recreates it.
         if (!c || c.width === 0) continue;
-        next.set(x, y, c.char, { fg: c.fg, bg: c.bg, attrs: c.attrs });
+        next.set(x, y, c.char, { fg: c.fg, bg: c.bg, attrs: c.attrs, link: c.link });
       }
     }
     this.buf = next;
@@ -154,14 +156,14 @@ export class Surface {
   }
 
   /**
-   * Read the cell at `(x, y)` as a **read-only** frozen copy, or `undefined` when out of bounds. The
-   * returned cell is a copy, not a live handle, so it cannot be mutated. Writes go through
-   * {@link Surface.set} or the paint facade.
+   * Read the cell at `(x, y)` as a **read-only** frozen copy (including optional `link` metadata),
+   * or `undefined` when out of bounds. The returned cell is a copy, not a live handle, so it cannot
+   * be mutated. Writes go through {@link Surface.set} or the paint facade.
    */
   at(x: number, y: number): Readonly<Cell> | undefined {
     const c = this.buf.get(x, y);
     if (!c) return undefined;
-    return Object.freeze({ char: c.char, fg: c.fg, bg: c.bg, attrs: c.attrs, width: c.width });
+    return Object.freeze({ char: c.char, fg: c.fg, bg: c.bg, attrs: c.attrs, width: c.width, link: c.link });
   }
 
   /**

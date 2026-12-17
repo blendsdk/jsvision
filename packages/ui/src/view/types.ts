@@ -36,7 +36,13 @@ export type ThemeRoleName = keyof Theme;
  * that falls outside — so a widget can draw freely without worrying about overflow.
  */
 export interface DrawContext {
+  /**
+   * Draw one line of clipped text at view-local `(x, y)`. The optional `style` may carry a
+   * `link` URL (for example `{ ...ctx.color('staticText'), link: 'https://example.com' }`); the
+   * URL is validated/sanitized and serialized as OSC 8 only when the terminal supports hyperlinks.
+   */
   text(x: number, y: number, str: string, style?: Style): void;
+  /** Draw linked or unlinked spans with `Style.link`; clipping/width rules match {@link text}. */
   fillRect(x: number, y: number, w: number, h: number, char: string, style?: Style): void;
   /** Fill the whole view rect. */
   fill(char: string, style?: Style): void;

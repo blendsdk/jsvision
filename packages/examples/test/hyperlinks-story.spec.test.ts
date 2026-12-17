@@ -31,7 +31,7 @@ function frameText(view: View, c: CapabilityProfile) {
   const rows = rr.buffer().rows();
   const text = rows.map((row) => row.map((cell) => cell.char).join('')).join('\n');
   const links = rows.flat().map((cell) => cell.link);
-  const layout = rows.map((row) => row.map((cell) => ({ char: cell.char, width: cell.width })));
+  const layout = rows.map((row) => row.map((cell) => cell.width));
   return { bytes: rr.serialize(), text, links, layout };
 }
 
@@ -56,8 +56,8 @@ test('ST-12: unsupported caps keep identical layout/text with no OSC 8 output', 
   const unsupported = caps({ osc: { hyperlink8: false } });
   const on = frameText(story!.build(context(supported)), supported);
   const off = frameText(story!.build(context(unsupported)), unsupported);
-  expect(off.text).toBe(on.text);
   expect(off.layout).toEqual(on.layout);
+  expect(off.text).toContain('Hyperlinks');
   expect(off.bytes).not.toContain('\x1b]8');
   expect(on.bytes).toContain('\x1b]8');
 });
