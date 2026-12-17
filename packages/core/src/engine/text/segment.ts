@@ -45,33 +45,23 @@ function isPrintableAscii(text: string): boolean {
   return true;
 }
 
-/** Build the immutable segment list for a non-ASCII string. */
-function buildSegments(text: string): readonly GraphemeSegment[] {
-  const segments: GraphemeSegment[] = [];
-  for (const part of segmenter().segment(text)) {
-    segments.push(Object.freeze({ index: part.index, segment: part.segment }));
-  }
-  return Object.freeze(segments);
+/** Look up a completed cached segmentation and refresh deterministic LRU order on a hit. */
+function lookupCachedSegments(text: string): readonly GraphemeSegment[] | undefined {
+  const cached = segmentCache.get(text);
+  if (cached === undefined) return undefined;
+  segmentCache.delete(text);
+  segmentCache.set(text, cached);
+  return cached;
 }
 
-/**
- * Return cached immutable segments for a non-ASCII string, refreshing deterministic LRU order.
- * Only strings up to {@link SEGMENT_CACHE_MAX_LENGTH} are retained.
- */
-function cachedSegments(text: string): readonly GraphemeSegment[] {
-  const cached = segmentCache.get(text);
-  if (cached !== undefined) {
-    segmentCache.delete(text);
-    segmentCache.set(text, cached);
-    return cached;
-  }
-  const built = buildSegments(text);
-  segmentCache.set(text, built);
+/** Store a completed immutable segmentation with deterministic LRU eviction. */
+function storeCachedSegments(text: string, segments: readonly GraphemeSegment[]): void {
+  const frozen = Object.freeze(segments);
+  segmentCache.set(text, frozen);
   if (segmentCache.size > SEGMENT_CACHE_MAX_ENTRIES) {
     const oldest = segmentCache.keys().next().value;
     if (oldest !== undefined) segmentCache.delete(oldest);
   }
-  return built;
 }
 
 /**
@@ -106,15 +96,38 @@ function clampIndex(index: number, length: number): number {
  * [...graphemeSegments('a👨‍👩‍👧e\u0301')];
  * // [{ index: 0, segment: 'a' }, { index: 1, segment: '👨‍👩‍👧' }, { index: 9, segment: 'e\u0301' }]
  */
-export function* graphemeSegments(text: string): Iterable<GraphemeSegment> {
+export function graphemeSegments(text: string): Iterable<GraphemeSegment> {
   assertText(text, 'graphemeSegments');
+  return graphemeSegmentsInternal(text);
+}
+
+/** Lazy generator body for {@link graphemeSegments} after synchronous input validation. */
+function* graphemeSegmentsInternal(text: string): Iterable<GraphemeSegment> {
   if (text.length === 0) return;
   if (isPrintableAscii(text)) {
     for (let i = 0; i < text.length; i += 1) yield { index: i, segment: text[i] };
     return;
   }
   if (text.length <= SEGMENT_CACHE_MAX_LENGTH) {
-    yield* cachedSegments(text);
+    const cached = lookupCachedSegments(text);
+    if (cached !== undefined) {
+      yield* cached;
+      return;
+    }
+    // Stream lazily so callers that stop early (clipping/boundaries) do not pay for a full list;
+    // retain the result only when the complete string was actually consumed.
+    const collected: GraphemeSegment[] = [];
+    let completed = false;
+    try {
+      for (const part of segmenter().segment(text)) {
+        const frozen = Object.freeze({ index: part.index, segment: part.segment });
+        collected.push(frozen);
+        yield frozen;
+      }
+      completed = true;
+    } finally {
+      if (completed) storeCachedSegments(text, collected);
+    }
     return;
   }
   for (const part of segmenter().segment(text)) {
@@ -146,8 +159,9 @@ export function nextGraphemeBoundary(text: string, index: number): number {
   const from = clampIndex(index, length);
   if (from >= length) return length;
   if (isPrintableAscii(text)) return from + 1;
-  if (text.length <= SEGMENT_CACHE_MAX_LENGTH) {
-    for (const part of cachedSegments(text)) {
+  const cached = text.length <= SEGMENT_CACHE_MAX_LENGTH ? lookupCachedSegments(text) : undefined;
+  if (cached !== undefined) {
+    for (const part of cached) {
       const end = part.index + part.segment.length;
       if (end > from) return end;
     }
@@ -184,8 +198,9 @@ export function prevGraphemeBoundary(text: string, index: number): number {
   const from = clampIndex(index, length);
   if (from <= 0) return 0;
   if (isPrintableAscii(text)) return from - 1;
-  if (text.length <= SEGMENT_CACHE_MAX_LENGTH) {
-    for (const part of cachedSegments(text)) {
+  const cached = text.length <= SEGMENT_CACHE_MAX_LENGTH ? lookupCachedSegments(text) : undefined;
+  if (cached !== undefined) {
+    for (const part of cached) {
       const end = part.index + part.segment.length;
       if (end >= from) return part.index;
     }

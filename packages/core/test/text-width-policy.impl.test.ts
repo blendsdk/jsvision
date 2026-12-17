@@ -111,6 +111,19 @@ describe('text width measurement cache', () => {
     expect(segmentSpy.mock.calls.length).toBe(before + 1);
   });
 
+  test('partial graphemeSegments iteration stays lazy and does not populate the cache', () => {
+    const text = `x${FAMILY}y`;
+    const partial = graphemeSegments(text)[Symbol.iterator]();
+    expect(partial.next().value?.segment).toBe('x');
+    partial.return?.();
+    const before = segmentSpy.mock.calls.length;
+    expect([...graphemeSegments(text)].map((part) => part.segment)).toEqual(['x', FAMILY, 'y']);
+    expect(segmentSpy.mock.calls.length).toBe(before + 1);
+    // A completed iteration populated the cache for the next call.
+    expect([...graphemeSegments(text)].map((part) => part.segment)).toEqual(['x', FAMILY, 'y']);
+    expect(segmentSpy.mock.calls.length).toBe(before + 1);
+  });
+
   test('reset seams clear caches; policy mutation and custom shapes stay safe', () => {
     const policy = { widthMode: 'wcwidth', emoji: 'narrow' } as TextWidthPolicy;
     expect(stringWidth(FAMILY, policy)).toBe(1);

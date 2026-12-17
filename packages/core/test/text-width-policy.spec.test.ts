@@ -107,11 +107,11 @@ test('ST-2: wide and unknown emoji preserve the legacy width-2 emoji behavior', 
 
 test('ST-3: charWidth honors narrow emoji presentation/modifiers while preserving other widths', () => {
   const narrow: TextWidthPolicy = { widthMode: 'wcwidth', emoji: 'narrow' };
-  expect(charWidth(0x1f600, narrow)).toBe(1); // 😀 Emoji_Presentation
-  expect(charWidth(0x1f3fb, narrow)).toBe(1); // emoji modifier
-  expect(charWidth(0x1f1f3, narrow)).toBe(1); // regional indicator N
-  expect(charWidth(0x1f600, { emoji: 'wide' })).toBe(2);
-  expect(charWidth(0x1f600, { emoji: 'unknown' })).toBe(2);
+  for (const cp of [0x1f600, 0x1f3fb, 0x1f1f3]) {
+    expect(charWidth(cp, narrow), `${cp.toString(16)} narrow`).toBe(1);
+    expect(charWidth(cp, { emoji: 'wide' }), `${cp.toString(16)} wide`).toBe(2);
+    expect(charWidth(cp, { emoji: 'unknown' }), `${cp.toString(16)} unknown`).toBe(2);
+  }
   expect(charWidth(0x4e00, narrow)).toBe(2); // 一 CJK
   expect(charWidth(0x00a1, narrow)).toBe(1);
   expect(charWidth(0x00a1, { widthMode: 'ambiguous-wide', emoji: 'narrow' })).toBe(2);

@@ -33,8 +33,8 @@ function assertText(value: unknown, name: string): asserts value is string {
   if (typeof value !== 'string') throw new TypeError(`${name} expects a primitive string`);
 }
 
-/** Non-ASCII text → normalized policy key → measured display width. */
-const measurementCache = new Map<string, Map<string, number>>();
+/** Non-ASCII text → canonical resolved policy identity → measured display width. */
+const measurementCache = new Map<string, Map<ResolvedTextWidthPolicy, number>>();
 
 /**
  * Clear the width-measurement cache. Package-internal test seam; not re-exported from the package
@@ -44,8 +44,15 @@ export function resetTextMeasurementCacheInternal(): void {
   measurementCache.clear();
 }
 
-/** Width of one cluster under an already-normalized policy (internal hot path). */
-function graphemeWidthResolved(cluster: string, policy: ResolvedTextWidthPolicy): 0 | 1 | 2 {
+/**
+ * Width of one cluster under an already-normalized canonical policy (package-internal hot path).
+ * Avoids re-normalizing policy values inside render-buffer and text loops.
+ *
+ * @param cluster The cluster text to measure.
+ * @param policy The canonical resolved width policy.
+ * @returns 0, 1, or 2 terminal columns.
+ */
+export function graphemeWidthResolved(cluster: string, policy: ResolvedTextWidthPolicy): 0 | 1 | 2 {
   if (cluster.length === 0) return 0;
   // Fast path: a single BMP code unit is one code point and cannot contain a ZWJ/VS16/keycap
   // sequence. Printable ASCII always measures one column.
@@ -111,6 +118,10 @@ export function graphemeWidth(
 ): 0 | 1 | 2 {
   assertText(cluster, 'graphemeWidth');
   if (cluster.length === 0) return 0;
+  if (cluster.length === 1) {
+    const cp = cluster.charCodeAt(0);
+    if (cp >= 0x20 && cp <= 0x7e) return 1;
+  }
   return graphemeWidthResolved(cluster, resolveTextWidthPolicy(policy));
 }
 
@@ -156,7 +167,6 @@ export function stringWidth(
   if (asciiOnly) return text.length;
 
   const resolved = resolveTextWidthPolicy(policy);
-  const policyKey = `${resolved.widthMode}:${resolved.emoji}`;
   const cacheable = text.length <= MEASURE_CACHE_MAX_LENGTH;
 
   if (cacheable) {
@@ -164,7 +174,7 @@ export function stringWidth(
     if (entry !== undefined) {
       measurementCache.delete(text);
       measurementCache.set(text, entry);
-      const cached = entry.get(policyKey);
+      const cached = entry.get(resolved);
       if (cached !== undefined) return cached;
     }
   }
@@ -175,14 +185,14 @@ export function stringWidth(
   if (cacheable) {
     let entry = measurementCache.get(text);
     if (entry === undefined) {
-      entry = new Map<string, number>();
+      entry = new Map<ResolvedTextWidthPolicy, number>();
       measurementCache.set(text, entry);
       if (measurementCache.size > MEASURE_CACHE_MAX_ENTRIES) {
         const oldest = measurementCache.keys().next().value;
         if (oldest !== undefined) measurementCache.delete(oldest);
       }
     }
-    entry.set(policyKey, total);
+    entry.set(resolved, total);
   }
 
   return total;

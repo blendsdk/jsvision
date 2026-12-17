@@ -5,7 +5,10 @@
  * color, an attribute mask, and a display `width`. The drawing helpers
  * (`set`/`text`/`fillRect`/`box`/`shadow`) keep wide glyphs (CJK/emoji) occupying
  * two columns — a lead cell (`width: 2`) plus a continuation cell (`width: 0`,
- * empty char) — so the terminal's column addressing stays in sync.
+ * empty char) — so the terminal's column addressing stays in sync. A narrow emoji
+ * policy (`emoji: 'narrow'`) measures and stores emoji-presentation clusters as one
+ * width-1 cell; the buffer's active {@link TextWidthPolicy} governs writes, fills,
+ * box titles, per-call overrides, and cloning.
  *
  * The buffer is pure data + geometry: it knows display width but not terminal
  * capabilities. Capability-driven behavior (color depth, glyph fallback,
@@ -20,7 +23,7 @@ import type { ResolvedTextWidthPolicy, TextWidthPolicy, WidthMode } from './widt
 import { sanitize } from '../safety/sanitize.js';
 import { TuiError } from '../safety/errors.js';
 import { graphemeSegments } from '../text/segment.js';
-import { graphemeWidth, stringWidth } from '../text/width.js';
+import { graphemeWidthResolved, stringWidth } from '../text/width.js';
 
 /**
  * Package-internal cell storage lookup used by the serializer to read rows without copying them.
@@ -70,7 +73,7 @@ function clipToWidth(str: string, maxWidth: number, policy: ResolvedTextWidthPol
   let out = '';
   let used = 0;
   for (const { segment } of graphemeSegments(str)) {
-    const width = graphemeWidth(segment, policy);
+    const width = graphemeWidthResolved(segment, policy);
     if (width === 0) {
       if (out.length > 0) out += segment;
       continue;
@@ -250,7 +253,7 @@ export class ScreenBuffer {
       this.write(this.cellAt(x, y), ' ', style, 1);
       return;
     }
-    const w = graphemeWidth(char, policy);
+    const w = graphemeWidthResolved(char, resolveTextWidthPolicy(policy));
     // A width-0 cluster has no cell of its own: leave the existing cell and any wide orphan
     // untouched before doing any repair or write.
     if (w === 0) return;
@@ -276,7 +279,7 @@ export class ScreenBuffer {
   }
 
   /**
-   * Fill a rectangle with a single glyph and style under this buffer's active width mode.
+   * Fill a rectangle with a single glyph and style under this buffer's active width policy.
    *
    * A width-1 glyph fills every cell. A width-2 cluster tiles across adjacent lead + continuation
    * pairs; if the rectangle leaves a single trailing column where the cluster cannot fit, that cell
@@ -286,7 +289,7 @@ export class ScreenBuffer {
   public fillRect(x: number, y: number, w: number, h: number, char: string, style: Style): void {
     if (w <= 0 || h <= 0) return;
     const cp = char.codePointAt(0) ?? 0x20;
-    const width = cp < 0x20 || cp === 0x7f ? 1 : graphemeWidth(char, this.activeTextWidthPolicy);
+    const width = cp < 0x20 || cp === 0x7f ? 1 : graphemeWidthResolved(char, this.activeTextWidthPolicy);
     if (width === 0) return;
     for (let row = 0; row < h; row += 1) {
       for (let col = 0; col < w;) {
@@ -348,7 +351,7 @@ export class ScreenBuffer {
         col += 1;
         continue;
       }
-      const width = graphemeWidth(segment, resolved);
+      const width = graphemeWidthResolved(segment, resolved);
       // A zero-width-only cluster composes onto the preceding cell's glyph (the cluster stays one
       // cell, width unchanged). With no preceding cell in this write it is dropped: there is
       // nothing to compose onto.
@@ -382,7 +385,7 @@ export class ScreenBuffer {
    * Draw a framed box with an opaque interior fill and an optional centered title. The real
    * Unicode box glyphs are stored; the serializer substitutes ASCII (`+`, `-`, `|`) when the
    * terminal lacks box-drawing support. The title is measured, centered, and clipped by whole
-   * grapheme clusters under this buffer's active width mode.
+   * grapheme clusters under this buffer's active width policy (including narrow emoji titles).
    *
    * @param variant `'double'` for ╔═╗ frames or `'single'` for ┌─┐.
    */
@@ -457,7 +460,8 @@ export class ScreenBuffer {
   /**
    * Copy every cell's contents from another buffer of the same dimensions into this buffer's
    * existing cell objects, preserving this buffer's cell identities and avoiding per-cell
-   * allocation. Only cells are copied: this buffer's active width-mode policy is left unchanged.
+   * allocation. Only cells are copied: this buffer's active width policy (width mode and emoji
+   * policy) is left unchanged.
    *
    * @param other Source buffer; must have identical `width` and `height`.
    * @throws TuiError when the source dimensions differ; this buffer is left unchanged.
@@ -490,7 +494,7 @@ export class ScreenBuffer {
 
   /**
    * Create a deep, independent copy of this buffer: same `width`/`height`, the same active
-   * width-mode policy, and an element-wise copy of every cell — `char`, `fg`/`bg`/`attrs`, and
+   * width policy (width mode and emoji policy), and an element-wise copy of every cell — `char`, `fg`/`bg`/`attrs`, and
    * `width` (0/1/2, so wide-lead and continuation cells are reproduced exactly). The copy shares no
    * cell objects with the original, so mutating either one never affects the other.
    *

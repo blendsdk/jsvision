@@ -40,7 +40,7 @@ export type EmojiWidthMode = 'narrow' | 'wide' | 'unknown';
  *
  * const policy: TextWidthPolicy = { widthMode: 'wcwidth', emoji: 'narrow' };
  * stringWidth('👨‍👩‍👧', policy); // 1 — narrow emoji policy
- * stringWidth('👨‍👩‍👧');              // 2 — default width-compatible behavior
+ * stringWidth('👨‍👩‍👧');              // 2 — default wide-compatible behavior
  */
 export interface TextWidthPolicy {
   /** Width-resolution mode for East-Asian Ambiguous code points; defaults to `'wcwidth'`. */
@@ -60,6 +60,37 @@ export interface ResolvedTextWidthPolicy {
 /** Emoji modifiers (skin tones) U+1F3FB..U+1F3FF, treated as emoji presentation for narrow width. */
 const EMOJI_MODIFIER_START = 0x1f3fb;
 const EMOJI_MODIFIER_END = 0x1f3ff;
+
+/**
+ * Six canonical frozen policy objects — one per widthMode × emoji combination. Interning avoids a
+ * policy allocation on every hot text/width call and gives the measurement cache a stable object
+ * identity to key on.
+ */
+const POLICY_WC_NARROW: ResolvedTextWidthPolicy = Object.freeze({ widthMode: 'wcwidth', emoji: 'narrow' });
+const POLICY_WC_WIDE: ResolvedTextWidthPolicy = Object.freeze({ widthMode: 'wcwidth', emoji: 'wide' });
+const POLICY_WC_UNKNOWN: ResolvedTextWidthPolicy = Object.freeze({ widthMode: 'wcwidth', emoji: 'unknown' });
+const POLICY_AW_NARROW: ResolvedTextWidthPolicy = Object.freeze({ widthMode: 'ambiguous-wide', emoji: 'narrow' });
+const POLICY_AW_WIDE: ResolvedTextWidthPolicy = Object.freeze({ widthMode: 'ambiguous-wide', emoji: 'wide' });
+const POLICY_AW_UNKNOWN: ResolvedTextWidthPolicy = Object.freeze({ widthMode: 'ambiguous-wide', emoji: 'unknown' });
+
+const CANONICAL_POLICIES: Readonly<Record<WidthMode, Readonly<Record<EmojiWidthMode, ResolvedTextWidthPolicy>>>> =
+  Object.freeze({
+    wcwidth: Object.freeze({ narrow: POLICY_WC_NARROW, wide: POLICY_WC_WIDE, unknown: POLICY_WC_UNKNOWN }),
+    'ambiguous-wide': Object.freeze({
+      narrow: POLICY_AW_NARROW,
+      wide: POLICY_AW_WIDE,
+      unknown: POLICY_AW_UNKNOWN,
+    }),
+  });
+
+const CANONICAL_POLICY_SET = new WeakSet<object>([
+  POLICY_WC_NARROW,
+  POLICY_WC_WIDE,
+  POLICY_WC_UNKNOWN,
+  POLICY_AW_NARROW,
+  POLICY_AW_WIDE,
+  POLICY_AW_UNKNOWN,
+]);
 
 /** True when a code point belongs to the emoji-presentation or emoji-modifier width family. */
 function isEmojiPresentationCodePoint(cp: number): boolean {
@@ -86,17 +117,21 @@ function isEmojiPresentationCodePoint(cp: number): boolean {
 export function resolveTextWidthPolicy(
   policy?: WidthMode | TextWidthPolicy | null,
 ): ResolvedTextWidthPolicy {
+  if (typeof policy === 'object' && policy !== null && CANONICAL_POLICY_SET.has(policy)) {
+    return policy as ResolvedTextWidthPolicy;
+  }
   if (typeof policy === 'string') {
-    return { widthMode: policy === 'ambiguous-wide' ? 'ambiguous-wide' : 'wcwidth', emoji: 'unknown' };
+    const widthMode: WidthMode = policy === 'ambiguous-wide' ? 'ambiguous-wide' : 'wcwidth';
+    return CANONICAL_POLICIES[widthMode].unknown;
   }
   if (typeof policy === 'object' && policy !== null) {
     const candidate = policy as { widthMode?: unknown; emoji?: unknown };
     const widthMode: WidthMode = candidate.widthMode === 'ambiguous-wide' ? 'ambiguous-wide' : 'wcwidth';
     const emoji: EmojiWidthMode =
       candidate.emoji === 'narrow' || candidate.emoji === 'wide' ? candidate.emoji : 'unknown';
-    return { widthMode, emoji };
+    return CANONICAL_POLICIES[widthMode][emoji];
   }
-  return { widthMode: 'wcwidth', emoji: 'unknown' };
+  return CANONICAL_POLICIES.wcwidth.unknown;
 }
 
 /**
@@ -132,7 +167,7 @@ export function charWidthResolved(codepoint: number, policy: ResolvedTextWidthPo
   // C0 (incl. NUL) and C1 controls have no advance.
   if (codepoint < 0x20 || (codepoint >= 0x7f && codepoint < 0xa0)) return 0;
   if (inRanges(codepoint, ZERO_WIDTH_RANGES)) return 0;
-  if (policy.emoji === 'narrow' && isEmojiPresentationCodePoint(codepoint)) return 1;
+  if (isEmojiPresentationCodePoint(codepoint)) return policy.emoji === 'narrow' ? 1 : 2;
   if (inRanges(codepoint, WIDE_RANGES)) return 2;
   if (policy.widthMode === 'ambiguous-wide' && inRanges(codepoint, AMBIGUOUS_RANGES)) return 2;
   return 1;
@@ -143,10 +178,10 @@ export function charWidthResolved(codepoint: number, policy: ResolvedTextWidthPo
  * text width policy.
  *
  * C0/C1 controls measure 0. Zero-width combining marks, enclosing marks, format characters,
- * variation selectors, and the ZWJ measure 0. East-Asian Wide/Fullwidth code points measure 2;
- * East-Asian Ambiguous code points measure 2 only under `'ambiguous-wide'`; all other code points
- * measure 1. Under `emoji: 'narrow'`, emoji-presentation code points and emoji modifiers measure 1
- * instead of 2; `'wide'`/`'unknown'` keep the wide-compatible 2-column result. Multi-code-point
+ * variation selectors, and the ZWJ measure 0. Emoji-presentation code points (including regional
+ * indicators and emoji modifiers) measure 2 under `'wide'`/`'unknown'` and 1 under
+ * `emoji: 'narrow'`. East-Asian Wide/Fullwidth code points measure 2; East-Asian Ambiguous code
+ * points measure 2 only under `'ambiguous-wide'`; all other code points measure 1. Multi-code-point
  * emoji clusters are measured by {@link graphemeWidth}.
  *
  * @param codepoint The code point (e.g. from `String.prototype.codePointAt`).
