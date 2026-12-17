@@ -30,36 +30,17 @@ fragments. Language switching calls `document.replaceDocument()` directly, chang
 
 ### Proposed Changes
 
-- Retain `let previousLanguageResult: LocalLanguageResult | undefined` in scenario scope (or
-  adjacent to `scheduler`/`analyzeCurrentDocument`).
-- For each analysis, pass the previous result only when it matches both the selected adapter id and
-  the current document lineage:
-
-```ts
-const previous =
-  previousLanguageResult !== undefined &&
-  previousLanguageResult.adapterId === adapter.id &&
-  previousLanguageResult.identity.lineage === document.identity.lineage
-    ? previousLanguageResult
-    : undefined;
-return scheduler.analyze(adapter, document.text, document.identity, previous).then((result) => {
-  if (disposed) return;
-  controller.setLanguageResult(result);
-  if (
-    result.state === 'ready' &&
-    controller.languageResult?.identity.lineage === result.identity.lineage &&
-    Number(controller.languageResult?.identity.revision) === Number(result.identity.revision)
-  ) {
-    previousLanguageResult = result;
-  }
-  editor.invalidate();
-});
-```
-
-- When adapter is missing/plain, `controller.setLanguageResult(undefined)` already clears language
-  state; clear `previousLanguageResult` as well when the adapter changes or document is replaced so
-  later analyses cannot reuse an outdated retained object even if an adapter id recurs on a new
-  lineage.
+- Extract the showcase's retained-result and scheduling state into
+  `packages/examples/code-editor-demo/language-analysis-session.ts`
+  (`createCodeEditorDemoLanguageAnalysis`), keeping `scenarios.ts` under its file-size threshold
+  while owning one small concern.
+- The session retains the last accepted ready exact result and passes it as the fourth
+  `scheduler.analyze()` argument only when its adapter id and document lineage match the active
+  document; stale, foreign-lineage, degraded, plain-adapter, and replaced-document paths clear or
+  ignore it. `reset()` is called before language-gallery `replaceDocument()` and on plain adapters.
+- Install exact results through `controller.setLanguageResult(result)` and retain the scheduler's
+  original exact result object only after the controller accepts it for the current identity; call
+  `invalidate()` after each settlement.
 - Never pass provisional presentation spans to the scheduler; `presentationSyntax` is render-only.
 
 ## Showcase Test
