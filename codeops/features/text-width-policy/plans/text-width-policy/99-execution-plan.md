@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 17:50
-> **Progress**: 6/19 tasks (32%)
+> **Last Updated**: 2026-12-17 17:52
+> **Progress**: 8/19 tasks (42%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -80,8 +80,8 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Objective**: Turn spec oracles green, prove cache reuse/bounds via implementation tests, and verify core checks.
 
 - [x] 1.3.1 Turn `packages/core/test/text-width-policy.spec.test.ts` green by fixing implementation only; never edit spec expectations to match behavior. (gh:212) ✅ (completed: 2026-12-17 17:50; core implementation and spec green (45 focused tests))
-- [ ] 1.3.2 Add `packages/core/test/text-width-policy.impl.test.ts` covering segmenter call reuse/spy, policy-key isolation, LRU bounds/eviction, ASCII/overlong bypass, policy mutation safety, reset helpers, cache/uncached parity, and hostile/lone-surrogate/control inputs (ST-6–ST-7). (gh:212)
-- [ ] 1.3.3 Verify Phase 1: run the focused core tests (including new spec/impl files), full core suite, `yarn workspace @jsvision/core typecheck`, and `yarn workspace @jsvision/core check:docs`; record results. (gh:212)
+- [x] 1.3.2 Add `packages/core/test/text-width-policy.impl.test.ts` covering segmenter call reuse/spy, policy-key isolation, LRU bounds/eviction, ASCII/overlong bypass, policy mutation safety, reset helpers, cache/uncached parity, and hostile/lone-surrogate/control inputs (ST-6–ST-7). (gh:212) ✅ (completed: 2026-12-17 17:51; impl tests added; 16 focused tests pass)
+- [x] 1.3.3 Verify Phase 1: run the focused core tests (including new spec/impl files), full core suite, `yarn workspace @jsvision/core typecheck`, and `yarn workspace @jsvision/core check:docs`; record results. (gh:212) ✅ (completed: 2026-12-17 17:52; full core 133 files/907 tests, typecheck, check:docs pass)
 
 **Deliverables**:
 - Policy types/resolver, emoji width rules, bounded caches, and policy-aware `ScreenBuffer`
