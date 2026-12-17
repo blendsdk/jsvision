@@ -5,6 +5,7 @@
  * column; if it throws, the cell degrades to a single warning glyph while the rest of the frame renders
  * normally. Control bytes are still stripped downstream at the engine's buffer-write boundary.
  */
+import type { WidthMode } from '@jsvision/core';
 import type { DrawContext, Style } from '@jsvision/ui';
 import { stringWidth } from '@jsvision/ui';
 
@@ -50,13 +51,13 @@ export type CellDrawContext = Pick<DrawContext, 'text' | 'fillRect' | 'color' | 
  */
 export type CellRenderer<T, V> = (ctx: CellDrawContext, cell: RenderCell<T, V>) => void;
 
-/** Longest prefix of `str` that fits `avail` columns without splitting a wide glyph (no padding). */
-function clipToWidth(str: string, avail: number): string {
+/** Longest prefix of `str` that fits `avail` columns under `widthMode` without splitting a cluster. */
+function clipToWidth(str: string, avail: number, widthMode: WidthMode): string {
   if (avail <= 0) return '';
   let out = '';
   let w = 0;
   for (const ch of str) {
-    const cw = stringWidth(ch);
+    const cw = stringWidth(ch, widthMode);
     if (w + cw > avail) break; // a wide glyph that would straddle the edge is dropped whole
     out += ch;
     w += cw;
@@ -77,10 +78,11 @@ function clipToWidth(str: string, avail: number): string {
  * @returns A {@link CellDrawContext} scoped to the cell.
  */
 export function cellContext(ctx: DrawContext, x: number, y: number, width: number): CellDrawContext {
+  const widthMode = ctx.caps.unicode.widthMode;
   return {
     text: (cx, cy, str, style) => {
       if (cy !== 0 || cx < 0 || cx >= width) return; // outside the single-row cell
-      ctx.text(x + cx, y, clipToWidth(str, width - cx), style);
+      ctx.text(x + cx, y, clipToWidth(str, width - cx, widthMode), style);
     },
     fillRect: (fx, fy, fw, fh, char, style) => {
       if (fy > 0 || fy + fh <= 0) return; // outside the cell's single row

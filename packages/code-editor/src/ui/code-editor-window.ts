@@ -55,7 +55,7 @@ export class CodeEditorWindow extends Window {
       void this.editor.interactionRevision;
       const status = this.status;
       const width = Math.max(0, (this.layout.rect?.width ?? 2_002) - 2);
-      return formatCodeEditorStatus(status, i18n, width);
+      return formatCodeEditorStatus(status, i18n, width, this.editor.controller.document.widthMode);
     });
     this.add(this.editor);
     this.add(this.horizontalScrollBar);

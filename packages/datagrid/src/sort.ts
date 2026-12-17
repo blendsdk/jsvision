@@ -124,3 +124,46 @@ export function sortRowsMulti<T>(
     return 0;
   });
 }
+
+/**
+ * Cycle the sole sorted key: `asc` → `desc`; `desc` → cleared (source order).
+ *
+ * @param k The single active sort key.
+ * @returns The next key list for a header click.
+ * @example
+ * cycleSole({ columnId: 'name', dir: 'asc' }); // [{ columnId: 'name', dir: 'desc' }]
+ */
+export function cycleSole(k: SortKey): SortKey[] {
+  return k.dir === 'asc' ? [{ ...k, dir: 'desc' }] : [];
+}
+
+/**
+ * Cycle the key at `idx` within a multi-key list: `asc` → `desc` (keep the rest); `desc` → remove it.
+ *
+ * @param keys The ordered active sort keys.
+ * @param idx The clicked key's index.
+ * @returns The next key list.
+ * @example
+ * cycleAt([{ columnId: 'a', dir: 'asc' }, { columnId: 'b', dir: 'asc' }], 0);
+ */
+export function cycleAt(keys: SortKey[], idx: number): SortKey[] {
+  const k = keys[idx];
+  if (k.dir === 'asc') return keys.map((x, i) => (i === idx ? { ...x, dir: 'desc' as const } : x));
+  return keys.filter((_, i) => i !== idx);
+}
+
+/**
+ * Set a column's direction if it is already sorted, else append it as a new key.
+ *
+ * @param keys The ordered active sort keys.
+ * @param columnId The column to set.
+ * @param dir The requested direction.
+ * @returns The next key list.
+ * @example
+ * withKeyDir([{ columnId: 'a', dir: 'asc' }], 'b', 'desc');
+ */
+export function withKeyDir(keys: SortKey[], columnId: string, dir: SortDir): SortKey[] {
+  const idx = keys.findIndex((k) => k.columnId === columnId);
+  if (idx < 0) return [...keys, { columnId, dir }];
+  return keys.map((k, i) => (i === idx ? { columnId, dir } : k));
+}

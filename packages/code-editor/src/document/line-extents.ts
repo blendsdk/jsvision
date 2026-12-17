@@ -1,5 +1,6 @@
 import type { ChangeSet, Text } from '@codemirror/state';
 import { charWidth } from '@jsvision/core';
+import type { WidthMode } from '@jsvision/core';
 
 import type { DocumentStorage } from './storage.js';
 import { graphemeDisplayWidth, visualGraphemeSegments } from './visual-geometry.js';
@@ -45,6 +46,7 @@ interface SingleLineEdit {
  */
 export class DocumentLineExtents {
   readonly #tabSize: number;
+  readonly #widthMode: WidthMode;
   readonly #extents: LineExtent[];
   readonly #counts = new Map<number, number>();
   #maximum = 0;
@@ -54,11 +56,13 @@ export class DocumentLineExtents {
    *
    * @param storage Initial immutable document storage.
    * @param tabSize Configured terminal tab width.
+   * @param widthMode Active Unicode width-resolution mode; defaults to `'wcwidth'`.
    */
-  public constructor(storage: DocumentStorage, tabSize: number) {
+  public constructor(storage: DocumentStorage, tabSize: number, widthMode: WidthMode = 'wcwidth') {
     this.#tabSize = tabSize;
+    this.#widthMode = widthMode;
     this.#extents = Array.from({ length: storage.lineCount }, (_, line) =>
-      measureLine(storage.line(line).text, tabSize),
+      measureLine(storage.line(line).text, tabSize, widthMode),
     );
     for (const extent of this.#extents) this.#addWidth(extent.width);
   }
@@ -75,7 +79,7 @@ export class DocumentLineExtents {
     const target = clamp(relativeOffset, 0, text.length);
     if (extent.mode === 'printable-ascii') return target;
     const checkpoint = checkpointAtOffset(extent.checkpoints, target);
-    return scanColumn(text, checkpoint.offset, target, checkpoint.column, this.#tabSize, extent.mode);
+    return scanColumn(text, checkpoint.offset, target, checkpoint.column, this.#tabSize, extent.mode, this.#widthMode);
   }
 
   /** Maps a terminal column to the start of its tab or grapheme cluster on one logical line. */
@@ -85,7 +89,7 @@ export class DocumentLineExtents {
     const target = Math.max(0, column);
     if (extent.mode === 'printable-ascii') return Math.min(target, text.length);
     const checkpoint = checkpointAtColumn(extent.checkpoints, target);
-    return scanOffset(text, checkpoint.offset, target, checkpoint.column, this.#tabSize, extent.mode);
+    return scanOffset(text, checkpoint.offset, target, checkpoint.column, this.#tabSize, extent.mode, this.#widthMode);
   }
 
   /**
@@ -111,8 +115,15 @@ export class DocumentLineExtents {
         const afterLine = after.line(line).text;
         replacements.push(
           removeCount === replacementCount && prior !== undefined && edit !== undefined
-            ? updateSingleLineExtent(prior, before.line(priorLine).text, afterLine, edit, this.#tabSize)
-            : measureLine(afterLine, this.#tabSize),
+            ? updateSingleLineExtent(
+                prior,
+                before.line(priorLine).text,
+                afterLine,
+                edit,
+                this.#tabSize,
+                this.#widthMode,
+              )
+            : measureLine(afterLine, this.#tabSize, this.#widthMode),
         );
       }
       const removed =
@@ -158,11 +169,11 @@ export class DocumentLineExtents {
 }
 
 /** Measures one complete line and builds checkpoints using its cheapest exact geometry mode. */
-function measureLine(text: string, tabSize: number): LineExtent {
+function measureLine(text: string, tabSize: number, widthMode: WidthMode): LineExtent {
   const ascii = measureAscii(text, tabSize);
   if (ascii !== undefined) return ascii;
-  if (!dependentUnicodePattern.test(text)) return measureIndependentUnicode(text);
-  return measureComplex(text, tabSize);
+  if (!dependentUnicodePattern.test(text)) return measureIndependentUnicode(text, widthMode);
+  return measureComplex(text, tabSize, widthMode);
 }
 
 /** Scans printable ASCII and tabs without invoking the Unicode segmenter. */
@@ -185,7 +196,7 @@ function measureAscii(text: string, tabSize: number): LineExtent | undefined {
 }
 
 /** Measures Unicode whose grapheme clusters are independent single code points. */
-function measureIndependentUnicode(text: string): LineExtent {
+function measureIndependentUnicode(text: string, widthMode: WidthMode): LineExtent {
   let column = 0;
   let nextCheckpoint = CHECKPOINT_INTERVAL;
   const checkpoints: VisualCheckpoint[] = [{ offset: 0, column: 0 }];
@@ -195,7 +206,7 @@ function measureIndependentUnicode(text: string): LineExtent {
       checkpoints.push({ offset, column });
       nextCheckpoint = offset + CHECKPOINT_INTERVAL;
     }
-    column += charWidth(codePoint, 'wcwidth');
+    column += charWidth(codePoint, widthMode);
     offset += codePoint > 0xffff ? 2 : 1;
   }
   return {
@@ -206,7 +217,7 @@ function measureIndependentUnicode(text: string): LineExtent {
 }
 
 /** Measures text containing dependent grapheme code points with the shared Unicode segmenter. */
-function measureComplex(text: string, tabSize: number): LineExtent {
+function measureComplex(text: string, tabSize: number, widthMode: WidthMode): LineExtent {
   let column = 0;
   let nextCheckpoint = CHECKPOINT_INTERVAL;
   let lastGraphemeFrom = 0;
@@ -217,7 +228,7 @@ function measureComplex(text: string, tabSize: number): LineExtent {
       checkpoints.push({ offset: part.index, column });
       nextCheckpoint = part.index + CHECKPOINT_INTERVAL;
     }
-    column += part.segment === '\t' ? tabSize - (column % tabSize) : graphemeDisplayWidth(part.segment);
+    column += part.segment === '\t' ? tabSize - (column % tabSize) : graphemeDisplayWidth(part.segment, widthMode);
   }
   return {
     width: column,
@@ -234,6 +245,7 @@ function updateSingleLineExtent(
   after: string,
   edit: SingleLineEdit,
   tabSize: number,
+  widthMode: WidthMode,
 ): LineExtent {
   if (prior.mode === 'printable-ascii' && /^[\x20-\x7e]*$/u.test(edit.inserted)) {
     return {
@@ -243,10 +255,10 @@ function updateSingleLineExtent(
     };
   }
   if (prior.mode === 'ascii-tabs' && /^[\t\x20-\x7e]*$/u.test(edit.inserted)) {
-    return updateAsciiTabs(prior, before, after, edit, tabSize);
+    return updateAsciiTabs(prior, before, after, edit, tabSize, widthMode);
   }
   if (prior.mode === 'independent-unicode' && !dependentUnicodePattern.test(edit.inserted)) {
-    return updateIndependentUnicode(prior, before, edit);
+    return updateIndependentUnicode(prior, before, edit, widthMode);
   }
   if (
     prior.mode === 'complex' &&
@@ -254,9 +266,9 @@ function updateSingleLineExtent(
     edit.to === before.length &&
     hasIndependentAppendBoundary(prior, before, edit.inserted)
   ) {
-    return appendComplexUnicode(prior, before.length, edit.inserted, tabSize);
+    return appendComplexUnicode(prior, before.length, edit.inserted, tabSize, widthMode);
   }
-  return measureLine(after, tabSize);
+  return measureLine(after, tabSize, widthMode);
 }
 
 /**
@@ -271,13 +283,14 @@ function updateAsciiTabs(
   after: string,
   edit: SingleLineEdit,
   tabSize: number,
+  widthMode: WidthMode,
 ): LineExtent {
   const offsetDelta = edit.inserted.length - (edit.to - edit.from);
-  const columnAtFrom = scanColumnFromExtent(prior, before, edit.from, tabSize);
+  const columnAtFrom = scanColumnFromExtent(prior, before, edit.from, tabSize, widthMode);
   const nextUnchangedTab = before.indexOf('\t', edit.to);
   const syncOld = nextUnchangedTab < 0 ? edit.to : nextUnchangedTab + 1;
   const syncNew = syncOld + offsetDelta;
-  const oldColumnAtSync = scanColumnFromExtent(prior, before, syncOld, tabSize);
+  const oldColumnAtSync = scanColumnFromExtent(prior, before, syncOld, tabSize, widthMode);
   const newColumnAtSync = scanAsciiColumns(after, edit.from, syncNew, columnAtFrom, tabSize);
   const columnDelta = newColumnAtSync - oldColumnAtSync;
   const checkpoints: VisualCheckpoint[] = [];
@@ -308,13 +321,18 @@ function updateAsciiTabs(
 }
 
 /** Shifts an independent-Unicode checkpoint suffix and rebuilds only the inserted local region. */
-function updateIndependentUnicode(prior: LineExtent, before: string, edit: SingleLineEdit): LineExtent {
+function updateIndependentUnicode(
+  prior: LineExtent,
+  before: string,
+  edit: SingleLineEdit,
+  widthMode: WidthMode,
+): LineExtent {
   const removed = before.slice(edit.from, edit.to);
-  const removedWidth = independentWidth(removed);
-  const insertedWidth = independentWidth(edit.inserted);
+  const removedWidth = independentWidth(removed, widthMode);
+  const insertedWidth = independentWidth(edit.inserted, widthMode);
   const offsetDelta = edit.inserted.length - (edit.to - edit.from);
   const columnDelta = insertedWidth - removedWidth;
-  const columnAtFrom = columnAtIndependentOffset(prior, before, edit.from);
+  const columnAtFrom = columnAtIndependentOffset(prior, before, edit.from, widthMode);
   const checkpoints: VisualCheckpoint[] = [];
   for (const checkpoint of prior.checkpoints) {
     if (checkpoint.offset < edit.from) checkpoints.push(checkpoint);
@@ -335,7 +353,7 @@ function updateIndependentUnicode(prior: LineExtent, before: string, edit: Singl
       checkpoints.push({ offset: absoluteOffset, column: insertedColumn });
       nextCheckpoint = absoluteOffset + CHECKPOINT_INTERVAL;
     }
-    insertedColumn += charWidth(codePoint, 'wcwidth');
+    insertedColumn += charWidth(codePoint, widthMode);
     offset += codePoint > 0xffff ? 2 : 1;
   }
   return {
@@ -352,7 +370,13 @@ function updateIndependentUnicode(prior: LineExtent, before: string, edit: Singl
  * with a mark, joiner, variation selector, modifier, or regional/Jamo component use the exact
  * full-line fallback instead.
  */
-function appendComplexUnicode(prior: LineExtent, sourceLength: number, inserted: string, tabSize: number): LineExtent {
+function appendComplexUnicode(
+  prior: LineExtent,
+  sourceLength: number,
+  inserted: string,
+  tabSize: number,
+  widthMode: WidthMode,
+): LineExtent {
   const checkpoints: VisualCheckpoint[] = [...prior.checkpoints, { offset: sourceLength, column: prior.width }];
   let column = prior.width;
   let nextCheckpoint = sourceLength + CHECKPOINT_INTERVAL;
@@ -364,7 +388,7 @@ function appendComplexUnicode(prior: LineExtent, sourceLength: number, inserted:
       checkpoints.push({ offset, column });
       nextCheckpoint = offset + CHECKPOINT_INTERVAL;
     }
-    column += part.segment === '\t' ? tabSize - (column % tabSize) : graphemeDisplayWidth(part.segment);
+    column += part.segment === '\t' ? tabSize - (column % tabSize) : graphemeDisplayWidth(part.segment, widthMode);
   }
   return {
     width: column,
@@ -390,9 +414,15 @@ function hasIndependentAppendBoundary(prior: LineExtent, before: string, inserte
 }
 
 /** Resolves a relative offset from an extent's nearest persistent checkpoint. */
-function scanColumnFromExtent(extent: LineExtent, text: string, offset: number, tabSize: number): number {
+function scanColumnFromExtent(
+  extent: LineExtent,
+  text: string,
+  offset: number,
+  tabSize: number,
+  widthMode: WidthMode,
+): number {
   const checkpoint = checkpointAtOffset(extent.checkpoints, offset);
-  return scanColumn(text, checkpoint.offset, offset, checkpoint.column, tabSize, extent.mode);
+  return scanColumn(text, checkpoint.offset, offset, checkpoint.column, tabSize, extent.mode, widthMode);
 }
 
 /** Measures an ASCII-plus-tab fragment from an existing visual column. */
@@ -405,18 +435,18 @@ function scanAsciiColumns(text: string, from: number, to: number, startingColumn
 }
 
 /** Returns the width of an already-classified independent-Unicode fragment. */
-function independentWidth(text: string): number {
+function independentWidth(text: string, widthMode: WidthMode): number {
   let width = 0;
-  for (const character of text) width += charWidth(character.codePointAt(0) ?? 0, 'wcwidth');
+  for (const character of text) width += charWidth(character.codePointAt(0) ?? 0, widthMode);
   return width;
 }
 
 /** Resolves a relative offset using the prior independent-Unicode checkpoint set. */
-function columnAtIndependentOffset(extent: LineExtent, text: string, offset: number): number {
+function columnAtIndependentOffset(extent: LineExtent, text: string, offset: number, widthMode: WidthMode): number {
   const checkpoint = checkpointAtOffset(extent.checkpoints, offset);
   let column = checkpoint.column;
   const fragment = text.slice(checkpoint.offset, offset);
-  for (const character of fragment) column += charWidth(character.codePointAt(0) ?? 0, 'wcwidth');
+  for (const character of fragment) column += charWidth(character.codePointAt(0) ?? 0, widthMode);
   return column;
 }
 
@@ -441,6 +471,7 @@ function scanColumn(
   startingColumn: number,
   tabSize: number,
   mode: LineGeometryMode,
+  widthMode: WidthMode,
 ): number {
   let column = startingColumn;
   if (mode === 'ascii-tabs') {
@@ -451,7 +482,7 @@ function scanColumn(
   }
   if (mode === 'independent-unicode') {
     for (const character of text.slice(from, to)) {
-      column += charWidth(character.codePointAt(0) ?? 0, 'wcwidth');
+      column += charWidth(character.codePointAt(0) ?? 0, widthMode);
     }
     return column;
   }
@@ -460,7 +491,7 @@ function scanColumn(
     if (part.index + part.segment.length === fragment.length && endsWithUnpairedHighSurrogate(part.segment)) {
       continue;
     }
-    column += part.segment === '\t' ? tabSize - (column % tabSize) : graphemeDisplayWidth(part.segment);
+    column += part.segment === '\t' ? tabSize - (column % tabSize) : graphemeDisplayWidth(part.segment, widthMode);
   }
   return column;
 }
@@ -473,6 +504,7 @@ function scanOffset(
   startingColumn: number,
   tabSize: number,
   mode: LineGeometryMode,
+  widthMode: WidthMode,
 ): number {
   let column = startingColumn;
   if (mode === 'ascii-tabs') {
@@ -486,7 +518,7 @@ function scanOffset(
   if (mode === 'independent-unicode') {
     for (let offset = from; offset < text.length;) {
       const codePoint = text.codePointAt(offset) ?? 0;
-      const width = charWidth(codePoint, 'wcwidth');
+      const width = charWidth(codePoint, widthMode);
       if (target < column + Math.max(1, width)) return offset;
       column += width;
       offset += codePoint > 0xffff ? 2 : 1;
@@ -495,7 +527,7 @@ function scanOffset(
   }
   const fragment = text.slice(from);
   for (const part of visualGraphemeSegments(fragment)) {
-    const width = part.segment === '\t' ? tabSize - (column % tabSize) : graphemeDisplayWidth(part.segment);
+    const width = part.segment === '\t' ? tabSize - (column % tabSize) : graphemeDisplayWidth(part.segment, widthMode);
     if (target < column + Math.max(1, width)) return from + part.index;
     column += width;
   }

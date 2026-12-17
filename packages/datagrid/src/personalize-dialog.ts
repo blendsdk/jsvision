@@ -20,6 +20,7 @@
  * the leaves ignore.
  */
 import { sanitize } from '@jsvision/core';
+import type { WidthMode } from '@jsvision/core';
 import type { I18n } from '@jsvision/i18n';
 import type { DispatchEvent, DrawContext, ModalDialogHost, Signal } from '@jsvision/ui';
 import {
@@ -111,23 +112,23 @@ interface PersonalizationCells {
 }
 
 /** Resolve fixed column cells from every framework string that can occupy them. */
-function personalizationCells(i18n: I18n): PersonalizationCells {
+function personalizationCells(i18n: I18n, widthMode: WidthMode): PersonalizationCells {
   const text = (key: keyof typeof DATAGRID_ENGLISH_CATALOG.messages): string =>
     i18n.t(key, { defaultMessage: DATAGRID_ENGLISH_CATALOG.messages[key] });
   return {
     marker: CELL.marker,
-    toggle: Math.max(CELL.toggle, stringWidth(text('datagrid.personalize.header.show'))),
+    toggle: Math.max(CELL.toggle, stringWidth(text('datagrid.personalize.header.show'), widthMode)),
     freeze: Math.max(
       CELL.freeze,
-      stringWidth(text('datagrid.personalize.header.freeze')),
-      stringWidth(text('datagrid.personalize.freeze.none')),
-      stringWidth(text('datagrid.personalize.freeze.left')),
-      stringWidth(text('datagrid.personalize.freeze.right')),
+      stringWidth(text('datagrid.personalize.header.freeze'), widthMode),
+      stringWidth(text('datagrid.personalize.freeze.none'), widthMode),
+      stringWidth(text('datagrid.personalize.freeze.left'), widthMode),
+      stringWidth(text('datagrid.personalize.freeze.right'), widthMode),
     ),
     width: Math.max(
       CELL.width,
-      stringWidth(text('datagrid.personalize.header.width')),
-      stringWidth(text('datagrid.personalize.width.auto')),
+      stringWidth(text('datagrid.personalize.header.width'), widthMode),
+      stringWidth(text('datagrid.personalize.width.auto'), widthMode),
     ),
   };
 }
@@ -345,12 +346,13 @@ export class PersonalizeDialog<T> extends Dialog {
 
   constructor(grid: EditableDataGrid<T>, store: VariantStore, host: ModalDialogHost, title: string) {
     const bounds = host.desktop.bounds;
-    const cells = personalizationCells(host.i18n);
+    const widthMode = grid.widthMode;
+    const cells = personalizationCells(host.i18n, widthMode);
     const columnHeader = host.i18n.t('datagrid.personalize.header.column', {
       defaultMessage: DATAGRID_ENGLISH_CATALOG.messages['datagrid.personalize.header.column'],
     });
     const headerContentWidth =
-      cells.marker + cells.toggle + cells.freeze + cells.width + 4 * ROW_GAP + stringWidth(columnHeader);
+      cells.marker + cells.toggle + cells.freeze + cells.width + 4 * ROW_GAP + stringWidth(columnHeader, widthMode);
     const w = Math.min(
       Math.max(48, Math.min(bounds.width - 8, 64), headerContentWidth + 6, frameTitleMinimumWidth(title)),
       bounds.width,

@@ -99,8 +99,9 @@ charWidth(0x00a1, 'ambiguous-wide'); // 2
 
 `'ambiguous-wide'` changes East Asian Ambiguous code points from one cell to two. Pass a terminal's
 resolved `unicode.widthMode` to `charWidth()`, `stringWidth()`, `wrapText()`, or a layout context;
-`RenderRoot` and `DrawContext` propagate `caps.unicode.widthMode`, while standalone helpers default
-to `'wcwidth'`.
+`RenderRoot` and `DrawContext` propagate `caps.unicode.widthMode` through the UI, and
+`@jsvision/datagrid` and `@jsvision/code-editor` synchronize their measurement and projection
+geometry from the active capabilities, while standalone helpers default to `'wcwidth'`.
 
 ## Code points, graphemes, and cells
 
@@ -310,7 +311,10 @@ East Asian Ambiguous code points are commonly one cell but can render as two und
 font fallback. JSVision's strict Unicode 15.1 width tables widen East Asian Ambiguous code points
 under `'ambiguous-wide'`; `RenderRoot` passes `caps.unicode.widthMode` into layout, measurement,
 drawing, and `ScreenBuffer`, and a width-mode change via `RenderRoot.setCaps()` marks a pending
-reflow for the next flush. JSVision's startup width probe tests bounded chrome groups. When
+reflow for the next flush. `EditableDataGrid` synchronizes its column/auto-width measurements and
+popups from the active mode, and `CodeEditor`/`projectCodeEditor` synchronize document line
+extents, projection, caret/mouse mapping, search/status, and assistance sizing from
+`caps.unicode.widthMode`. JSVision's startup width probe tests bounded chrome groups. When
 adaptation is enabled, a wide arrow group enables ambiguous-glyph substitution; a wide box/shade
 group disables box drawing and half blocks. The effective profile is downgrade-only.
 

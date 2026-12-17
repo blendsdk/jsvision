@@ -407,6 +407,8 @@ uri: string | undefined
 languageId: CodeEditorLanguageId
 lineEnding: DocumentLineEnding
 tabSize: number
+widthMode: WidthMode
+setWidthMode(widthMode: WidthMode): void
 maximumVisualColumn: number
 visualColumnAt(offset: number): number
 offsetAtVisualColumn(lineNumber: number, column: number): number
@@ -1183,6 +1185,7 @@ interface CreateDocumentModelOptions {
   languageId?: CodeEditorLanguageId;
   readOnly?: boolean;
   tabSize?: number;
+  widthMode?: WidthMode;   // Active Unicode width-resolution mode for visual geometry; defaults to `'wcwidth'`.
   limits?: DocumentLimits;
   confirmLargeDocument?: (details: LargeDocumentDetails) => boolean;
 }
@@ -1684,7 +1687,7 @@ classifyDocumentSize(size: {
 Clips text to terminal display cells without splitting a wide code point.
 
 ```ts
-clipCodeEditorDisplayText(text: string, maximumWidth: number, ellipsis = true): string
+clipCodeEditorDisplayText(text: string, maximumWidth: number, ellipsis = true, widthMode: WidthMode = 'wcwidth'): string
 ```
 
 ## createCodeEditorController
@@ -1804,7 +1807,7 @@ formatCodeEditorDegradationNotice(notice: CodeEditorDegradationNotice, i18n?: I1
 Formats a structured diagnostic overlay at the final locale-bound view boundary.
 
 ```ts
-formatCodeEditorDiagnosticOverlay(overlay: CodeEditorOverlayPresentation, i18n: I18n = createEnglishCodeEditorI18n(), maximumWidth = 240): readonly string[]
+formatCodeEditorDiagnosticOverlay(overlay: CodeEditorOverlayPresentation, i18n: I18n = createEnglishCodeEditorI18n(), maximumWidth = 240, widthMode: WidthMode = 'wcwidth'): readonly string[]
 ```
 
 ## formatCodeEditorStatus
@@ -1812,7 +1815,7 @@ formatCodeEditorDiagnosticOverlay(overlay: CodeEditorOverlayPresentation, i18n: 
 Formats status values with line and column before lower-priority language text.
 
 ```ts
-formatCodeEditorStatus(status: { readonly language: string; readonly line: number; readonly column: number }, i18n: I18n = createEnglishCodeEditorI18n(), maximumWidth = 2_000): string
+formatCodeEditorStatus(status: { readonly language: string; readonly line: number; readonly column: number }, i18n: I18n = createEnglishCodeEditorI18n(), maximumWidth = 2_000, widthMode: WidthMode = 'wcwidth'): string
 ```
 
 ## formatInvisibleCharacterWarning
@@ -1860,7 +1863,7 @@ offsetToPosition(snapshot: DocumentSnapshot, offset: number): DocumentPosition
 Calculates the terminal cell column at a UTF-16 document offset.
 
 ```ts
-offsetToVisualColumn(snapshot: DocumentSnapshot, offset: number, tabSize = DEFAULT_TAB_SIZE): VisualColumn
+offsetToVisualColumn(snapshot: DocumentSnapshot, offset: number, tabSize = DEFAULT_TAB_SIZE, widthMode: WidthMode = 'wcwidth'): VisualColumn
 ```
 
 ## plainLanguageId

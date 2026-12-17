@@ -1,4 +1,4 @@
-import type { CapabilityProfile } from '@jsvision/core';
+import type { CapabilityProfile, WidthMode } from '@jsvision/core';
 import { offsetToPosition } from '../document/positions.js';
 import { graphemeDisplayWidth, visualGraphemeSegments } from '../document/visual-geometry.js';
 import type { SyntaxCategory, SyntaxSpan } from '../languages/contracts.js';
@@ -87,6 +87,8 @@ export function projectCodeEditor(options: ProjectCodeEditorOptions): CodeEditor
   const width = dimension(options.width, MAX_WIDTH);
   const height = dimension(options.height, MAX_HEIGHT);
   if (width * height > MAX_CELLS) throw new RangeError('Editor viewport exceeds the frame cell limit.');
+  const widthMode = options.caps.unicode.widthMode;
+  options.controller.document.setWidthMode(widthMode);
   const snapshot = options.controller.document.snapshot;
   const visibleRows = codeEditorVisibleRows(options.controller);
   const caretOffset = clamp(options.caret ?? Number(options.controller.document.selection.head), 0, snapshot.length);
@@ -131,6 +133,7 @@ export function projectCodeEditor(options: ProjectCodeEditorOptions): CodeEditor
       initialVisual,
       options,
       spans,
+      widthMode,
     );
     const projected =
       gutterWidth === 0
@@ -279,6 +282,7 @@ function projectLine(
     syntax: readonly NormalizedSpan[];
     bracket: NormalizedSpan | undefined;
   },
+  widthMode: WidthMode,
 ): CodeEditorProjectedCell[] {
   const row = Array.from({ length: width }, () => emptyCell(options.theme));
   let visual = initialVisual;
@@ -297,7 +301,7 @@ function projectLine(
         place(row, visual++ - scrollX, decorateCell(tabCell === 0 ? '→' : ' ', offset, lineNumber, options, spans));
       }
     } else {
-      const count = graphemeDisplayWidth(part.segment);
+      const count = graphemeDisplayWidth(part.segment, widthMode);
       if (count === 0) continue;
       place(
         row,

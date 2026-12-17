@@ -65,6 +65,9 @@ renderers should stay pure and bounded because they run for every visible cell.
 
 ## Limits and practices
 
+- `EditableDataGrid` automatically measures auto-width columns, headers, rows, footers, custom cell
+  clipping, and popups with the active `caps.unicode.widthMode`; standalone `stringWidth`/
+  `alignCell` callers default to `'wcwidth'` and should pass the active mode explicitly.
 - Reserve width for headers, indicators, and scroll affordances before allocating data cells.
 - Do not encode domain state only with color; keep a text or glyph cue.
 - Keep custom renderers free of I/O and persistent mutation.

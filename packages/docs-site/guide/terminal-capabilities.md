@@ -354,7 +354,8 @@ without disabling interaction. `mouse.sgr` controls pointer reporting, but keybo
 always remain as the fallback for required actions.
 
 `unicode.utf8` controls encoding support. `unicode.widthMode` is consumed by JSVision's grapheme
-measurement, layout, cells, and rendering controls: `'wcwidth'` treats East-Asian Ambiguous
+measurement, layout, cells, rendering controls, `EditableDataGrid` column/popup geometry, and
+`CodeEditor` document/projection/presentation geometry: `'wcwidth'` treats East-Asian Ambiguous
 characters as one cell, while `'ambiguous-wide'` treats them as two. `unicode.emoji` is advisory
 metadata (`'narrow'`, `'wide'`, or `'unknown'`) that the renderer does not consume; width behavior
 comes from `unicode.widthMode` and grapheme segmentation evidence. “Unknown” emoji width is

@@ -106,6 +106,8 @@ export class FooterBand<T> extends View {
 
   draw(ctx: DrawContext): void {
     const width = ctx.size.width;
+    const widthMode = ctx.caps.unicode.widthMode;
+    const measure = (text: string): number => stringWidth(text, widthMode);
     const style = ctx.color('tableHeader'); // the summary strip reads like a banded header
     ctx.fill(' ', style);
     if (this.columns.length === 0) return;
@@ -117,7 +119,7 @@ export class FooterBand<T> extends View {
       const col = this.columns[c];
       const w = geom.widths[c];
       const x = geom.starts[c] - indent;
-      const text = alignCell(this.cache[c] ?? '', w, col.align ?? 'left', stringWidth);
+      const text = alignCell(this.cache[c] ?? '', w, col.align ?? 'left', measure);
       ctx.text(x, 0, text, style); // ctx clips off-screen cells (horizontal scroll)
       if (this.dividers) ctx.text(x + w, 0, DIVIDER, dividerStyle);
     }

@@ -1,3 +1,4 @@
+import type { WidthMode } from '@jsvision/core';
 import type { I18n } from '@jsvision/i18n';
 import { stringWidth } from '@jsvision/ui';
 
@@ -29,6 +30,7 @@ export function projectCodeEditorSearchPresentation(
   state: CodeEditorSearchState,
   i18n: I18n = createEnglishCodeEditorI18n(),
   width = 2_000,
+  widthMode: WidthMode = 'wcwidth',
 ): CodeEditorSearchPresentation {
   const safeState = normalizeSearchState(state);
   if (!safeState.open) return Object.freeze({ rowCount: 0, rows: Object.freeze([]) });
@@ -51,7 +53,7 @@ export function projectCodeEditorSearchPresentation(
     `[Shift+Enter] ${i18n.t('code-editor.search.action.previous', { defaultMessage: 'previous' })}`,
     `[Esc] ${i18n.t('code-editor.search.action.close', { defaultMessage: 'close' })}`,
   ];
-  const queryRow = prioritizedRow(query, [matches, `${caseLabel}: ${caseState}`, ...actions], width);
+  const queryRow = prioritizedRow(query, [matches, `${caseLabel}: ${caseState}`, ...actions], width, widthMode);
   if (!safeState.replace) {
     return Object.freeze({ rowCount: 1, rows: Object.freeze([queryRow]) });
   }
@@ -66,7 +68,7 @@ export function projectCodeEditorSearchPresentation(
   ];
   return Object.freeze({
     rowCount: 2,
-    rows: Object.freeze([queryRow, prioritizedRow(replacement, replacementActions, width)]),
+    rows: Object.freeze([queryRow, prioritizedRow(replacement, replacementActions, width, widthMode)]),
   });
 }
 
@@ -76,13 +78,15 @@ function requiredField(label: string, value: string, active: boolean): string {
 }
 
 /** Retains the required field first, then appends optional segments only when each fits completely. */
-function prioritizedRow(required: string, optional: readonly string[], width: number): string {
+function prioritizedRow(required: string, optional: readonly string[], width: number, widthMode: WidthMode): string {
   const maximumWidth = Number.isFinite(width) ? Math.max(0, Math.min(2_000, Math.trunc(width))) : 0;
-  if (stringWidth(required) > maximumWidth) return clipCodeEditorDisplayText(required, maximumWidth);
+  if (stringWidth(required, widthMode) > maximumWidth) {
+    return clipCodeEditorDisplayText(required, maximumWidth, true, widthMode);
+  }
   let result = required;
   for (const segment of optional) {
     const candidate = `${result}  ${segment}`;
-    if (stringWidth(candidate) > maximumWidth) break;
+    if (stringWidth(candidate, widthMode) > maximumWidth) break;
     result = candidate;
   }
   return result;

@@ -1,4 +1,4 @@
-import type { CapabilityProfile } from '@jsvision/core';
+import type { CapabilityProfile, WidthMode } from '@jsvision/core';
 import type { I18n } from '@jsvision/i18n';
 import { Group, signal, type DispatchEvent, type DrawContext, type Point, type Signal } from '@jsvision/ui';
 import type { CodeEditorController, CodeEditorControllerEvent } from '../controller.js';
@@ -105,6 +105,8 @@ export class CodeEditor extends Group {
   readonly #locallyHandledRevisions = new Set<number>();
   #lastSelectionHead: number;
   #disposed = false;
+  #widthMode: WidthMode = 'wcwidth';
+  #assistanceWidthMode: WidthMode = 'wcwidth';
 
   public constructor(options: CodeEditorOptions) {
     super();
@@ -158,6 +160,20 @@ export class CodeEditor extends Group {
         },
       ),
     );
+  }
+
+  /** Syncs measurement geometry from the render host before the first draw. */
+  public override mount(host: Parameters<Group['mount']>[0], parentScope: Parameters<Group['mount']>[1]): void {
+    const active = host?.widthMode?.();
+    if (active !== undefined) this.#syncWidthMode(active);
+    super.mount(host, parentScope);
+  }
+
+  /** Applies a width mode to the document geometry and editor-owned presentation state. */
+  #syncWidthMode(mode: WidthMode): void {
+    const normalized: WidthMode = mode === 'ambiguous-wide' ? 'ambiguous-wide' : 'wcwidth';
+    this.#widthMode = normalized;
+    this.controller.document.setWidthMode(normalized);
   }
 
   /** Gives the editor logical focus for standalone and test-driven operation. */
@@ -279,7 +295,7 @@ export class CodeEditor extends Group {
     }
     const documentHeight = Math.max(
       0,
-      height - projectCodeEditorSearchPresentation(this.#search.state, this.i18n, width).rowCount,
+      height - projectCodeEditorSearchPresentation(this.#search.state, this.i18n, width, this.#widthMode).rowCount,
     );
     const gutterWidth = codeEditorGutterWidth(width, this.controller.document.snapshot.lineCount, this.lineNumbers);
     if (this.#viewport.resize(width, documentHeight, gutterWidth)) this.#touchInteraction();
@@ -417,6 +433,7 @@ export class CodeEditor extends Group {
     readonly caps: CapabilityProfile;
   }): CodeEditorFrame {
     const startedAt = Date.now();
+    this.#syncWidthMode(options.caps.unicode.widthMode);
     this.resizeViewport(options.width, options.height);
     const caret = Number(this.controller.document.selection.head);
     const bracketPair = this.controller.languageResult?.brackets.find(
@@ -513,7 +530,12 @@ export class CodeEditor extends Group {
           );
       }
     }
-    const search = projectCodeEditorSearchPresentation(this.#search.state, this.i18n, context.size.width);
+    const search = projectCodeEditorSearchPresentation(
+      this.#search.state,
+      this.i18n,
+      context.size.width,
+      context.caps.unicode.widthMode,
+    );
     const searchStyle = context.color('statusBar');
     for (let index = 0; index < search.rows.length; index += 1) {
       const y = context.size.height - search.rowCount + index;
@@ -656,9 +678,13 @@ export class CodeEditor extends Group {
   #syncAssistance(): void {
     const completion = this.controller.presentation.assistance.completion;
     if (completion !== undefined) {
-      if (this.#assistanceSource !== completion.items) {
+      if (this.#assistanceSource !== completion.items || this.#assistanceWidthMode !== this.#widthMode) {
         this.#assistanceSource = completion.items;
-        this.assistanceView.show(completion.items.map((item) => item.label));
+        this.#assistanceWidthMode = this.#widthMode;
+        this.assistanceView.show(
+          completion.items.map((item) => item.label),
+          this.#widthMode,
+        );
       }
       this.assistanceView.selected = completion.selected;
       this.#positionAssistance();
@@ -672,12 +698,14 @@ export class CodeEditor extends Group {
       }
       return;
     }
-    if (this.#assistanceSource !== overlay.items) {
+    if (this.#assistanceSource !== overlay.items || this.#assistanceWidthMode !== this.#widthMode) {
       this.#assistanceSource = overlay.items;
+      this.#assistanceWidthMode = this.#widthMode;
       this.assistanceView.show(
         overlay.diagnostic === undefined
           ? overlay.items
-          : formatCodeEditorDiagnosticOverlay(overlay, this.i18n, this.controller.limits.popupWidth),
+          : formatCodeEditorDiagnosticOverlay(overlay, this.i18n, this.controller.limits.popupWidth, this.#widthMode),
+        this.#widthMode,
       );
     }
     this.assistanceView.selected = overlay.selected;

@@ -13,8 +13,9 @@
  * overlay on top hosts the cell editor while an edit is open.
  */
 import type { I18n } from '@jsvision/i18n';
-import { Group, ScrollBar, View, measureAutoWidths, stringWidth, signal, cover } from '@jsvision/ui';
+import { Group, ScrollBar, View, measureAutoWidths, signal, cover } from '@jsvision/ui';
 import type { Column, DispatchEvent, Signal } from '@jsvision/ui';
+import { WidthModeGroup } from './width-mode-view.js';
 import type { GridColumn } from './column.js';
 import { toEngineColumn } from './column.js';
 import { visibleOrder, partition, overPinnedIds, clampWidth, DEFAULT_AUTOFIT_MAX } from './column-model.js';
@@ -25,7 +26,7 @@ import { serializeView } from './export-view.js';
 import type { ExportColumn, ExportFormat } from './export-view.js';
 import { buildVariant, resolveVariant, buildColumnInfos, defaultLayout } from './variant.js';
 import type { GridVariant, LayoutSnapshot, GridColumnInfo } from './variant.js';
-import { sortRowsMulti } from './sort.js';
+import { sortRowsMulti, cycleSole, cycleAt, withKeyDir } from './sort.js';
 import type { SortKey, SortDir } from './sort.js';
 import { filterRows, resolveFilterType, computeDistinct } from './filter.js';
 import type { FilterModel, ColumnFilter, DistinctResult } from './filter.js';
@@ -337,26 +338,6 @@ function materialize<T>(source: GridDataSource<T>): T[] {
 }
 
 /** A fixed 1-cell corner filled in the scroll-bar page colour, so the bar columns read continuously. */
-// --- Tri-state click helpers (pure): a click cycles a key asc → desc → none (AR #4/#5). ---
-
-/** Cycle the sole sorted key: `asc` → `desc`; `desc` → cleared (source order). */
-function cycleSole(k: SortKey): SortKey[] {
-  return k.dir === 'asc' ? [{ ...k, dir: 'desc' }] : [];
-}
-
-/** Cycle the key at `idx` within a multi-key list: `asc` → set `desc` (keep the rest); `desc` → remove it. */
-function cycleAt(keys: SortKey[], idx: number): SortKey[] {
-  const k = keys[idx];
-  if (k.dir === 'asc') return keys.map((x, i) => (i === idx ? { ...x, dir: 'desc' as const } : x));
-  return keys.filter((_, i) => i !== idx);
-}
-
-/** Set the given column's direction if it is already a key, else append it as a new key (explicit-dir API). */
-function withKeyDir(keys: SortKey[], columnId: string, dir: SortDir): SortKey[] {
-  const idx = keys.findIndex((k) => k.columnId === columnId);
-  if (idx < 0) return [...keys, { columnId, dir }];
-  return keys.map((k, i) => (i === idx ? { columnId, dir } : k));
-}
 
 /**
  * An editable, self-drawing data grid over a typed column model and a {@link GridDataSource}. It is a
@@ -397,7 +378,7 @@ function withKeyDir(keys: SortKey[], columnId: string, dir: SortDir): SortKey[] 
  * loop.mount(root);
  * loop.focusView(grid.rows); // focus the body: arrow keys move, F2/Enter/type edits, Enter commits
  */
-export class EditableDataGrid<T> extends Group {
+export class EditableDataGrid<T> extends WidthModeGroup {
   /**
    * The focusable body renderer — focus this (a plain `Group` is not a focus target). In a frozen grid
    * this is the center (horizontally-scrolling) panel; every panel shares one row cursor, so focusing it
@@ -578,8 +559,8 @@ export class EditableDataGrid<T> extends Group {
     // (floored at `minWidth`) instead of being measured over the (partial) rows.
     const autoWidths = this.derived(() =>
       this.windowed
-        ? engineCols.map((c) => (c.width === 'auto' ? Math.max(stringWidth(c.title), c.minWidth ?? 0) : null))
-        : measureAutoWidths(engineCols, this.display(), stringWidth),
+        ? engineCols.map((c) => (c.width === 'auto' ? Math.max(this.measureText(c.title), c.minWidth ?? 0) : null))
+        : measureAutoWidths(engineCols, this.display(), (text) => this.measureText(text)),
     );
     this.autoWidths = autoWidths;
     // The selection controller reads the live display + cursor lazily (only when a gesture/API call
@@ -1496,8 +1477,8 @@ export class EditableDataGrid<T> extends Group {
     const idx = this.columnIndex.get(id);
     if (col === undefined || idx === undefined) return; // unknown → no-op
     const engine = this.engineCols[idx];
-    let w = stringWidth(engine.title);
-    for (const row of this.display()) w = Math.max(w, stringWidth(engine.accessor(row)));
+    let w = this.measureText(engine.title);
+    for (const row of this.display()) w = Math.max(w, this.measureText(engine.accessor(row)));
     const next = new Map(this.columnWidths());
     next.set(id, clampWidth(w, col.minWidth, col.maxWidth ?? DEFAULT_AUTOFIT_MAX));
     this.columnWidths.set(next);
@@ -1522,7 +1503,7 @@ export class EditableDataGrid<T> extends Group {
     if (typeof col.width === 'number') return col.width;
     const auto = this.autoWidths()[idx];
     if (auto !== null && auto !== undefined) return auto;
-    return stringWidth(col.title);
+    return this.measureText(col.title);
   }
 
   /** The grid's usable content width in cells (drives the over-pin guard). */
@@ -1634,6 +1615,7 @@ export class EditableDataGrid<T> extends Group {
         i18n: this.comparisonI18n,
         distinct: () => this.distinctFor(columnId), // embeds the value-list section
         availableWidth: this.bounds.width,
+        widthMode: () => this.widthMode,
         onApply: (id, next) => this.setFilter(id, next),
         onClear: (id) => this.clearFilter(id),
         onClose: () => this.closeFilterPopup(),
@@ -1664,6 +1646,7 @@ export class EditableDataGrid<T> extends Group {
               filterType,
               current: this.filters().get(columnId),
               distinct: () => this.distinctFor(columnId),
+              widthMode: () => this.widthMode,
               onApply: (id, next) => this.setFilter(id, next),
               onClear: (id) => this.clearFilter(id),
               onClose: () => this.closeFilterPopup(),

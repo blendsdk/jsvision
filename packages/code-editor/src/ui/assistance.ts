@@ -1,3 +1,4 @@
+import type { WidthMode } from '@jsvision/core';
 import { stringWidth, View, type DrawContext, type Point } from '@jsvision/ui';
 
 import { clipCodeEditorDisplayText } from '../i18n/presentation.js';
@@ -36,15 +37,17 @@ export class CodeEditorAssistanceView extends View {
     });
   }
 
-  /** Replaces popup rows with validated inert labels. */
-  public show(items: readonly string[]): void {
+  /** Replaces popup rows with validated inert labels, clipped/measured under `widthMode`. */
+  public show(items: readonly string[], widthMode: WidthMode = 'wcwidth'): void {
     this.items = Object.freeze(
-      items.slice(0, this.#maxItems).map((item) => clipCodeEditorDisplayText(item, this.#maxLabelCells)),
+      items
+        .slice(0, this.#maxItems)
+        .map((item) => clipCodeEditorDisplayText(item, this.#maxLabelCells, true, widthMode)),
     );
     this.selected = 0;
     this.state.visible = this.items.length > 0;
     if (this.items.length > 0) {
-      const longestLabel = this.items.reduce((longest, item) => Math.max(longest, stringWidth(item)), 0);
+      const longestLabel = this.items.reduce((longest, item) => Math.max(longest, stringWidth(item, widthMode)), 0);
       this.#contentWidth = Math.max(3, Math.min(this.#maxLabelCells + 2, Math.max(18, longestLabel) + 2));
       this.#contentHeight = Math.max(3, Math.min(this.#maxVisibleRows + 2, this.items.length + 2));
       this.#setRect({ x: 0, y: 1, width: this.#contentWidth, height: this.#contentHeight });

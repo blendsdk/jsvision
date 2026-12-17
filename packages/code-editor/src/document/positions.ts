@@ -1,3 +1,4 @@
+import type { WidthMode } from '@jsvision/core';
 import type {
   DocumentOffset,
   DocumentPosition,
@@ -70,6 +71,7 @@ export function offsetToVisualColumn(
   snapshot: DocumentSnapshot,
   offset: number,
   tabSize = DEFAULT_TAB_SIZE,
+  widthMode: WidthMode = 'wcwidth',
 ): VisualColumn {
   validateTabSize(tabSize);
   validateOffset(snapshot, offset);
@@ -77,7 +79,7 @@ export function offsetToVisualColumn(
   if (offset > line.to) {
     throw new RangeError('Offsets inside a line separator have no visual column.');
   }
-  return visualColumn(visualWidth(snapshot, line, offset, tabSize));
+  return visualColumn(visualWidth(snapshot, line, offset, tabSize, widthMode));
 }
 
 /**
@@ -91,7 +93,12 @@ export function offsetToVisualColumn(
  * @param startingColumn Existing visual column before `text`.
  * @returns The visual column immediately after the measured text.
  */
-export function textToVisualColumn(text: string, tabSize = DEFAULT_TAB_SIZE, startingColumn = 0): number {
+export function textToVisualColumn(
+  text: string,
+  tabSize = DEFAULT_TAB_SIZE,
+  startingColumn = 0,
+  widthMode: WidthMode = 'wcwidth',
+): number {
   validateTabSize(tabSize);
   if (!Number.isSafeInteger(startingColumn) || startingColumn < 0) {
     throw new RangeError('Starting visual column must be a non-negative safe integer.');
@@ -102,7 +109,7 @@ export function textToVisualColumn(text: string, tabSize = DEFAULT_TAB_SIZE, sta
     if (part.segment === '\t') {
       column += tabSize - (column % tabSize);
     } else {
-      column += graphemeDisplayWidth(part.segment);
+      column += graphemeDisplayWidth(part.segment, widthMode);
     }
   }
   return column;
@@ -125,6 +132,7 @@ export function visualColumnToOffset(
   lineNumber: number,
   column: number,
   tabSize = DEFAULT_TAB_SIZE,
+  widthMode: WidthMode = 'wcwidth',
 ): DocumentOffset {
   validateTabSize(tabSize);
   if (!isDocumentCoordinate(lineNumber) || lineNumber >= snapshot.lineCount) {
@@ -134,14 +142,14 @@ export function visualColumnToOffset(
     throw new RangeError('Visual column must be a non-negative safe integer.');
   }
   const line = snapshot.line(lineNumber);
-  const checkpoints = checkpointsFor(snapshot, line, tabSize);
+  const checkpoints = checkpointsFor(snapshot, line, tabSize, widthMode);
   const checkpointIndex = findColumnCheckpointIndex(checkpoints, column);
   const checkpoint = checkpoints[checkpointIndex] ?? { offset: 0, column: 0 };
   const nextOffset = checkpoints[checkpointIndex + 1]?.offset ?? line.text.length;
   let visual = checkpoint.column;
   const remaining = line.text.slice(checkpoint.offset, nextOffset);
   for (const part of visualGraphemeSegments(remaining)) {
-    const width = part.segment === '\t' ? tabSize - (visual % tabSize) : graphemeDisplayWidth(part.segment);
+    const width = part.segment === '\t' ? tabSize - (visual % tabSize) : graphemeDisplayWidth(part.segment, widthMode);
     if (column < visual + Math.max(1, width)) {
       return documentOffset(line.from + checkpoint.offset + part.index, snapshot.length);
     }
@@ -162,9 +170,15 @@ function validateTabSize(tabSize: number): void {
   }
 }
 
-function visualWidth(snapshot: DocumentSnapshot, line: LogicalLine, offset: number, tabSize: number): number {
+function visualWidth(
+  snapshot: DocumentSnapshot,
+  line: LogicalLine,
+  offset: number,
+  tabSize: number,
+  widthMode: WidthMode,
+): number {
   const prefixLength = offset - line.from;
-  const checkpoints = checkpointsFor(snapshot, line, tabSize);
+  const checkpoints = checkpointsFor(snapshot, line, tabSize, widthMode);
   const checkpoint = findCheckpoint(checkpoints, prefixLength);
   let column = checkpoint.column;
   const remaining = line.text.slice(checkpoint.offset, prefixLength);
@@ -174,7 +188,7 @@ function visualWidth(snapshot: DocumentSnapshot, line: LogicalLine, offset: numb
     if (segmentEnd > prefixLength) {
       const visiblePrefix = part.segment.slice(0, prefixLength - absoluteIndex);
       if (!endsWithUnpairedHighSurrogate(visiblePrefix)) {
-        column += graphemeDisplayWidth(visiblePrefix);
+        column += graphemeDisplayWidth(visiblePrefix, widthMode);
       }
       break;
     }
@@ -183,19 +197,24 @@ function visualWidth(snapshot: DocumentSnapshot, line: LogicalLine, offset: numb
       continue;
     }
     if (!endsWithUnpairedHighSurrogate(part.segment)) {
-      column += graphemeDisplayWidth(part.segment);
+      column += graphemeDisplayWidth(part.segment, widthMode);
     }
   }
   return column;
 }
 
-function checkpointsFor(snapshot: DocumentSnapshot, line: LogicalLine, tabSize: number): readonly VisualCheckpoint[] {
+function checkpointsFor(
+  snapshot: DocumentSnapshot,
+  line: LogicalLine,
+  tabSize: number,
+  widthMode: WidthMode,
+): readonly VisualCheckpoint[] {
   let snapshotEntries = visualCheckpoints.get(snapshot);
   if (snapshotEntries === undefined) {
     snapshotEntries = new Map();
     visualCheckpoints.set(snapshot, snapshotEntries);
   }
-  const key = `${line.number}:${tabSize}`;
+  const key = `${line.number}:${tabSize}:${widthMode}`;
   const existing = snapshotEntries.get(key);
   if (existing !== undefined) {
     return existing;
@@ -216,7 +235,7 @@ function checkpointsFor(snapshot: DocumentSnapshot, line: LogicalLine, tabSize: 
     if (part.segment === '\t') {
       column += tabSize - (column % tabSize);
     } else {
-      column += graphemeDisplayWidth(part.segment);
+      column += graphemeDisplayWidth(part.segment, widthMode);
     }
   }
   const frozen = Object.freeze(checkpoints);

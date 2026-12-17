@@ -11,6 +11,19 @@ the deprecation policy.
 
 ### Added
 
+- **Active Unicode width mode propagated through `@jsvision/datagrid` and `@jsvision/code-editor`.**
+  `EditableDataGrid` now tracks `caps.unicode.widthMode` from the render host and draw context for
+  auto-width/autoFit/declared column sizing, frozen-panel geometry, headers, rows, footers, custom
+  cell clipping, filter/value-list popups, and personalization sizing (with `widthMode` providers on
+  `FilterPopupConfig`, `FilterPopupContext`, and `ValueListConfig` and a public `widthMode` getter).
+  `CodeEditorDocumentModel` gains an optional initial `widthMode`, `widthMode` getter, and additive
+  `setWidthMode(widthMode)` that rebuilds line geometry without changing text, revision, selection,
+  or history; `CodeEditor`/`projectCodeEditor` sync it from caps, and document positions, line
+  extents, projection, caret/mouse mapping, search/status/assistance presentation, and
+  `CodeEditorWindow` status use the active mode. All existing `'wcwidth'` defaults and signatures
+  remain compatible; the internal `ViewHost` gains optional `widthMode()` for mount-time sync.
+
+
 - **Opt-in enhanced keyboard protocol and truthful capability detection (`@jsvision/core` + `@jsvision/ui`).**
   `KeyboardProtocolMode` (`'off'` default or `'auto'`) and `keyboardProtocol` activate Kitty keyboard
   protocol (`CSI > 1 u` / `CSI < u`) or xterm modifyOtherKeys (`CSI > 4 ; 2 m` / `CSI > 4 ; 0 m`)

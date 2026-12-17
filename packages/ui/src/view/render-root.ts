@@ -13,7 +13,7 @@
  * repaint unsafe.
  */
 import { ScreenBuffer, serialize, defaultTheme, createLogger, Attr } from '@jsvision/core';
-import type { Theme, CapabilityProfile, Logger } from '@jsvision/core';
+import type { Theme, CapabilityProfile, Logger, WidthMode } from '@jsvision/core';
 import { createRoot, getOwner } from '../reactive/index.js';
 import type { Rect, Size2D } from '../layout/index.js';
 import { View } from './view.js';
@@ -382,6 +382,11 @@ class RenderRootImpl implements RenderRoot, ViewHost {
     }
     this.dirty.add(view);
     this.scheduleFlush();
+  }
+
+  /** @internal ViewHost — active Unicode width mode from the resolved capabilities. */
+  widthMode(): WidthMode {
+    return this.caps.unicode.widthMode;
   }
 
   /** @see RenderRoot.setRevealAccelerators */
