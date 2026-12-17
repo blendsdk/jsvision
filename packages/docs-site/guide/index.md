@@ -131,12 +131,11 @@ not for making an unusable interactive process appear healthy.
 
 ## Choose your next course
 
-| Your goal                                  | Continue with                                     | Why                                                                    |
-| ------------------------------------------ | ------------------------------------------------- | ---------------------------------------------------------------------- |
-| Run the snippet locally or choose packages | [Install & packages](/guide/install-and-packages) | Establish Node 22+, ESM, TypeScript, and supported imports first       |
-| Arrange views into a responsive screen     | [Layout](/guide/layout)                           | Learn terminal-cell geometry and size negotiation                      |
-| Connect changing data to the interface     | [Reactive state](/guide/reactive-state)           | Learn signals, derived state, effects, and ownership                   |
-| Use JSVision through Codex                 | [Codex plugin](/guide/codex-plugin)               | Install the supported integration and understand its canonical sources |
+| Your goal                                  | Continue with                                     | Why                                                              |
+| ------------------------------------------ | ------------------------------------------------- | ---------------------------------------------------------------- |
+| Run the snippet locally or choose packages | [Install & packages](/guide/install-and-packages) | Establish Node 22+, ESM, TypeScript, and supported imports first |
+| Arrange views into a responsive screen     | [Layout](/guide/layout)                           | Learn terminal-cell geometry and size negotiation                |
+| Connect changing data to the interface     | [Reactive state](/guide/reactive-state)           | Learn signals, derived state, effects, and ownership             |
 
 After those foundations, [The application shell](/guide/application-shell) teaches menus,
 desktops, windows, status composition, and the complete lifecycle.
@@ -164,7 +163,6 @@ while incomplete pages stay out of the sidebar.
 | ------------------------------------------------- | -------- | ----------------------------------------------------------------------- |
 | [Introduction](/guide/)                           | Complete | Understand the product, run the live shell, and choose a learning path. |
 | [Install & packages](/guide/install-and-packages) | Complete | Choose packages and configure a Node 22+ ESM project.                   |
-| [Codex plugin](/guide/codex-plugin)               | Complete | Use the supported agent integration and canonical JSVision guidance.    |
 
 ### Core concepts
 

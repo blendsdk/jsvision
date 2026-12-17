@@ -20,18 +20,18 @@ describe('release preflight', () => {
     const command = packageJson.scripts?.verify;
 
     expect(command).toBe(
-      'yarn check:commit-attribution && yarn lint && yarn check:i18n-literals && yarn i18n:locales:check && turbo run typecheck build check:docs && turbo run test && yarn perf:check && yarn plugin:check',
+      'yarn check:commit-attribution && yarn lint && yarn check:i18n-literals && yarn i18n:locales:check && turbo run typecheck build check:docs && turbo run test && yarn perf:check && yarn skill:check',
     );
   });
 
-  test('defines one release preparation command with plugin regeneration before validation', () => {
+  test('defines one release preparation command with skill API regeneration before validation', () => {
     const packageJson = JSON.parse(readRepositoryFile('package.json')) as {
       scripts?: Record<string, unknown>;
     };
     const command = packageJson.scripts?.['release:prepare'];
 
     expect(command).toBe(
-      'yarn lockstep:version --no-git-commit && node scripts/sync-package-versions.mjs && yarn plugin:version && yarn plugin:update && yarn plugin:check',
+      'yarn lockstep:version --no-git-commit && node scripts/sync-package-versions.mjs && yarn skill:api && yarn skill:check',
     );
 
     const versionSync = readRepositoryFile('scripts/sync-package-versions.mjs');

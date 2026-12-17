@@ -265,12 +265,12 @@ describe('ST-41 Guide learning path and links', () => {
 });
 
 describe('ST-42 catalog, navigation, registry, and file coherence', () => {
-  test('should publish exactly 29 Guide routes and two specialists at Complete', () => {
-    expect(CATALOG.entries).toHaveLength(31);
+  test('should publish exactly 28 Guide routes and two specialists at Complete', () => {
+    expect(CATALOG.entries).toHaveLength(30);
     expect(CATALOG.entries.every((entry) => entry.stage === 'complete')).toBe(true);
     expect(CATALOG.entries.filter((entry) => entry.profile === 'specialist')).toHaveLength(2);
-    expect(CATALOG.entries.filter((entry) => entry.profile !== 'specialist')).toHaveLength(29);
-    expect(CATALOG.entries.filter((entry) => entry.page.startsWith('/guide/'))).toHaveLength(29);
+    expect(CATALOG.entries.filter((entry) => entry.profile !== 'specialist')).toHaveLength(28);
+    expect(CATALOG.entries.filter((entry) => entry.page.startsWith('/guide/'))).toHaveLength(28);
     expect(CATALOG.entries.filter((entry) => entry.page.startsWith('/components/'))).toHaveLength(2);
   });
 

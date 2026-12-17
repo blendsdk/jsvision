@@ -2,7 +2,7 @@
 
 > **Status**: Standing convention (project-authored, not a CodeOps skill artifact)
 > **Applies to**: every user-facing `@jsvision/ui` component or capability.
-> **Canonical law**: the `## Kitchen-sink showcase (NON-NEGOTIABLE)` section of the repo `CLAUDE.md`
+> **Canonical law**: the `## Kitchen-sink showcase (NON-NEGOTIABLE)` section of the repo `AGENTS.md`
 > points here; this doc holds the operational detail + the copy-paste plan checklist.
 
 ## The principle

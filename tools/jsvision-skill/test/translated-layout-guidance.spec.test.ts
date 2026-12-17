@@ -2,28 +2,18 @@
  * Immutable canonical-skill oracle for translated layout and the multilingual QA workflow.
  *
  * The canonical skill is a supported SDK surface. It must teach the same public Button-group and
- * reconstruction contracts as the consumer docs, and source-impact routing must keep every mapped
- * reference under review.
+ * reconstruction contracts as the consumer docs.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { checkTreesEqual } from '../../../scripts/check-plugin.mjs';
-import { readImpactRegistry } from '../../../scripts/plugin-impact.mjs';
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const REPOSITORY_ROOT = join(SKILL_ROOT, '..', '..');
-const DISTRIBUTED_ROOT = join(REPOSITORY_ROOT, 'plugins', 'jsvision-plugin', 'skills', 'jsvision');
 
 /** Read one canonical skill reference. */
 function reference(path: string): string {
   return readFileSync(join(SKILL_ROOT, 'references', path), 'utf8');
-}
-
-/** Whether one configured source directory includes the complete target directory. */
-function mapsSource(configuredPaths: readonly string[], target: string): boolean {
-  return configuredPaths.some((configured) => target === configured || target.startsWith(`${configured}/`));
 }
 
 describe('canonical translated layout guidance', () => {
@@ -79,52 +69,5 @@ describe('canonical multilingual harness guidance', () => {
     expect(guidance).toMatch(/long[\s\S]{0,80}(?:override|caption)/iu);
     expect(guidance).toMatch(/caller-owned[\s\S]{0,160}(?:not translated|excluded|remain|never translated)/iu);
     expect(guidance).not.toMatch(/(?:setLocale|changeLocale|mutateLocale)\s*\(/u);
-  });
-
-  // Source-impact routing covers every canonical reference affected by translated sizing and the
-  // dedicated demonstration, including generated API lookup pages.
-  test('maps translated implementation and demo seams to all affected references', () => {
-    const registry = readImpactRegistry() as {
-      readonly areas: readonly {
-        readonly name: string;
-        readonly paths: readonly string[];
-        readonly references: readonly string[];
-      }[];
-    };
-    const area = registry.areas.find((candidate) => candidate.name === 'internationalization');
-    expect(area).toBeDefined();
-    for (const target of [
-      'packages/ui/src/controls',
-      'packages/ui/src/dialog',
-      'packages/ui/src/editor',
-      'packages/ui/src/date',
-      'packages/forms/src',
-      'packages/files/src',
-      'packages/datagrid/src',
-      'packages/code-editor/src',
-      'packages/examples/i18n-demo',
-    ]) {
-      expect(mapsSource(area?.paths ?? [], target), `source-impact coverage for ${target}`).toBe(true);
-    }
-    expect(area?.references).toEqual(
-      expect.arrayContaining([
-        'references/layout.md',
-        'references/i18n.md',
-        'references/running-and-testing.md',
-        'references/recipes/forms-dialogs.md',
-        'references/recipes/theme-designer.md',
-        'references/api/controls.md',
-        'references/api/forms.md',
-        'references/api/files.md',
-        'references/api/datagrid.md',
-        'references/api/code-editor.md',
-      ]),
-    );
-  });
-
-  // The assembled plugin is generated from the canonical skill; byte parity makes the canonical
-  // assertions above apply to the distributed guidance without duplicating its content in tests.
-  test('keeps generated guidance byte-identical to the canonical skill', () => {
-    expect(checkTreesEqual(SKILL_ROOT, DISTRIBUTED_ROOT)).toEqual([]);
   });
 });

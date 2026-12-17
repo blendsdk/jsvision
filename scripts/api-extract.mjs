@@ -1,7 +1,7 @@
 // Public-API extractor for the shared JSVision skill's generated API reference.
 //
 // Walks a package barrel with the TypeScript checker (the same mechanism as barrel-exports.mjs and
-// check-plugin.mjs) and returns a compact, agent-optimized digest of every public export: its kind,
+// check-skill.mjs) and returns a compact, agent-optimized digest of every public export: its kind,
 // its lead JSDoc sentence, and its call surface — a class's constructor + own public members, an
 // interface's fields, a type alias's definition, or a function/const signature. Type text is read
 // from the source declaration (not the checker's resolved form) so annotations stay exactly as

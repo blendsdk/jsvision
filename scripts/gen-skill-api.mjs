@@ -4,7 +4,7 @@
 // consult instead of grepping SDK internals: every public export of the stable @jsvision packages
 // with its lead sentence and its call surface (constructor + own members, options
 // fields, type definition, or function/const signature). Output is deterministic (stable order, no
-// timestamps) so the plugin gate can diff a fresh generation against the committed files and flag
+// timestamps) so the skill check can diff a fresh generation against the committed files and flag
 // drift — the same discipline the recipe snippets use.
 //
 // Pure ESM. `generateApiDocs()` returns the file map (for the gate + tests); `writeApiDocs()` is the
@@ -202,7 +202,7 @@ export function renderExport(e) {
 }
 
 const BANNER =
-  '<!-- GENERATED FILE — do not edit by hand. Regenerate with `yarn plugin:update`. Source: @jsvision/* JSDoc. -->';
+  '<!-- GENERATED FILE — do not edit by hand. Regenerate with `yarn skill:api`. Source: @jsvision/* JSDoc. -->';
 
 /** Render a full category page from its (name-sorted) export digests. */
 export function renderCategory(category, exportsInCat) {
@@ -271,7 +271,7 @@ export function generateApiDocs(rootDir = ROOT) {
 }
 
 /**
- * Write the generated API reference to disk under the plugin's `references/api/` directory.
+ * Write the generated API reference to disk under the skill's `references/api/` directory.
  *
  * @param {string} [rootDir] Repo root (default: the script's repo).
  * @returns {string[]} The relative file paths written.
@@ -325,13 +325,11 @@ export function checkApiDrift(rootDir = ROOT) {
   for (const [rel, content] of Object.entries(files)) {
     const path = join(dir, rel);
     if (!existsSync(path)) {
-      errors.push(`api/${rel}: missing (run \`yarn plugin:update\`)`);
+      errors.push(`api/${rel}: missing (run \`yarn skill:api\`)`);
     } else {
       const committed = readFileSync(path, 'utf8');
       if (committed !== content) {
-        errors.push(
-          `api/${rel}: out of date — ${firstLineDifference(committed, content)} (run \`yarn plugin:update\`)`,
-        );
+        errors.push(`api/${rel}: out of date — ${firstLineDifference(committed, content)} (run \`yarn skill:api\`)`);
       }
     }
   }

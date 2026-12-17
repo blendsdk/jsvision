@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 
-import { extractPackageApi } from '../../../scripts/gen-plugin-api.mjs';
+import { extractPackageApi } from '../../../scripts/gen-skill-api.mjs';
 
 test('interface extraction preserves optional method markers', () => {
   const fixtureDir = mkdtempSync(join(tmpdir(), 'jsvision-api-extract-'));

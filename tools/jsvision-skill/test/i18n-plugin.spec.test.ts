@@ -1,19 +1,15 @@
 /**
- * The canonical skill is an SDK surface: source impact must route internationalization changes to
- * every relevant reference, the assembled plugin must be identical, and its localized-app recipe
- * must compile as a dependency-installation-free consumer.
+ * The canonical skill is an SDK surface: its localized-app recipe must compile as a
+ * dependency-installation-free consumer.
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { afterEach, describe, expect, test } from 'vitest';
-import { checkTreesEqual } from '../../../scripts/check-plugin.mjs';
-import { checkPluginImpact, readImpactRegistry } from '../../../scripts/plugin-impact.mjs';
+import { afterEach, expect, test } from 'vitest';
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = join(SKILL_ROOT, '..', '..');
-const DISTRIBUTED_ROOT = join(REPO_ROOT, 'plugins', 'jsvision-plugin', 'skills', 'jsvision');
 const RECIPE_PATH = join(SKILL_ROOT, 'references', 'recipes', 'i18n-app.md');
 const temporaryDirectories: string[] = [];
 
@@ -30,44 +26,6 @@ function localizedRecipe(): string {
   expect(recipe, 'localized app recipe needs an executable TypeScript block').toBeDefined();
   return recipe ?? '';
 }
-
-describe('internationalization plugin impact', () => {
-  test('maps implementation and application seams to every canonical reference with no unreviewed drift', () => {
-    const registry = readImpactRegistry() as {
-      readonly areas: readonly {
-        readonly name: string;
-        readonly paths: readonly string[];
-        readonly references: readonly string[];
-      }[];
-    };
-    const area = registry.areas.find((candidate) => candidate.paths.includes('packages/i18n/src'));
-    expect(area).toBeDefined();
-    expect(area?.paths).toEqual(
-      expect.arrayContaining([
-        'packages/i18n/src',
-        'packages/ui/src/app',
-        'packages/ui/src/i18n',
-        'packages/forms/src',
-        'packages/files/src',
-        'packages/datagrid/src',
-        'packages/code-editor/src',
-      ]),
-    );
-    expect(area?.references).toEqual(
-      expect.arrayContaining([
-        'references/i18n.md',
-        'references/recipes/i18n-app.md',
-        'references/api/i18n.md',
-        'references/app-lifecycle.md',
-      ]),
-    );
-    expect(checkPluginImpact().filter((finding) => finding.name === area?.name)).toEqual([]);
-  });
-
-  test('keeps the generated plugin copy byte-identical to the canonical skill', () => {
-    expect(checkTreesEqual(SKILL_ROOT, DISTRIBUTED_ROOT)).toEqual([]);
-  });
-});
 
 test('localized app recipe imports one requested locale explicitly and typechecks without installing', () => {
   const recipe = localizedRecipe();

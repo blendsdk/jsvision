@@ -1,9 +1,9 @@
-// Hand-written declaration for the JS plugin-API-reference generator (gen-plugin-api.mjs).
+// Hand-written declaration for the JSVision skill API-reference generator (gen-skill-api.mjs).
 // The script has no build step of its own, so this file exists only to let TS test files
 // import it without TS7016/TS7006. It declares the exports the API-reference tests consume,
 // not the full module surface (renderExport/renderCategory/writeApiDocs/PACKAGES stay untyped).
 
-/** One entry in the API reference's category index (`gen-plugin-api.mjs`'s `CATEGORIES`). */
+/** One entry in the API reference's category index (`gen-skill-api.mjs`'s `CATEGORIES`). */
 export interface ApiCategory {
   readonly slug: string;
   readonly title: string;

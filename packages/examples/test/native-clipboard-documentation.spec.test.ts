@@ -39,9 +39,6 @@ const consumerGuide = repositoryFile('packages/docs-site/guide/keyboard-and-clip
 const canonicalArchitecture = repositoryFile('tools/jsvision-skill/references/architecture.md');
 const canonicalGotchas = repositoryFile('tools/jsvision-skill/references/gotchas.md');
 const canonicalApi = repositoryFile('tools/jsvision-skill/references/api/app-shell.md');
-const generatedArchitecture = repositoryFile('plugins/jsvision-plugin/skills/jsvision/references/architecture.md');
-const generatedGotchas = repositoryFile('plugins/jsvision-plugin/skills/jsvision/references/gotchas.md');
-const generatedApi = repositoryFile('plugins/jsvision-plugin/skills/jsvision/references/api/app-shell.md');
 
 const configurationConcepts: readonly DocumentationConcept[] = [
   { label: 'automatic system clipboard default', pattern: /Application\.run\(\)[\s\S]{0,180}(?:default|automatic)/i },
@@ -160,44 +157,8 @@ test('canonical skill teaches the complete native clipboard operating model', ()
     ...safetyConcepts,
     ...platformConcepts,
   ]);
-  expectConcepts('canonical generated API reference', canonicalApi, [
+  expectConcepts('canonical API reference', canonicalApi, [
     { label: 'reader callback type and option', pattern: /ClipboardTextReader[\s\S]*readClipboardText/ },
     { label: 'writer callback type and option', pattern: /ClipboardTextWriter[\s\S]*writeClipboardText/ },
   ]);
 });
-
-test('generated plugin teaches the same complete native clipboard operating model', () => {
-  const generatedGuidance = `${generatedArchitecture}\n${generatedGotchas}`;
-  expectConcepts('generated plugin clipboard guidance', generatedGuidance, [
-    ...configurationConcepts,
-    ...shortcutConcepts,
-    ...safetyConcepts,
-    ...platformConcepts,
-  ]);
-  expectConcepts('generated plugin API reference', generatedApi, [
-    { label: 'reader callback type and option', pattern: /ClipboardTextReader[\s\S]*readClipboardText/ },
-    { label: 'writer callback type and option', pattern: /ClipboardTextWriter[\s\S]*writeClipboardText/ },
-  ]);
-});
-
-test('source-impact routing keeps automatic application clipboard changes connected to clipboard guidance', () => {
-  const impact: unknown = JSON.parse(repositoryFile('tools/jsvision-plugin-impact.json'));
-  if (!isRecord(impact) || !Array.isArray(impact.areas)) {
-    throw new Error('tools/jsvision-plugin-impact.json must contain an areas array');
-  }
-  const routed = impact.areas.some((area) => {
-    if (!isRecord(area) || !Array.isArray(area.paths) || !Array.isArray(area.references)) return false;
-    return (
-      area.paths.includes('packages/ui/src/app') &&
-      area.references.includes('references/architecture.md') &&
-      area.references.includes('references/gotchas.md')
-    );
-  });
-
-  expect(routed, 'application clipboard changes must report both canonical clipboard references').toBe(true);
-});
-
-/** Narrow parsed JSON before reading its named fields. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}

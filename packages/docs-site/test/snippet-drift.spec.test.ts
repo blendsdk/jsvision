@@ -15,19 +15,11 @@ import { test, expect } from 'vitest';
 const PKG_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = join(PKG_ROOT, '..', '..');
 /**
- * The agent-facing plugin skill tree. It is teaching material like these pages, but nothing compiles
- * it and no other test reads it, so a snippet there can teach a dead idiom indefinitely — which is
+ * The agent-facing skill tree. It is teaching material like these pages, but nothing compiles it
+ * and no other test reads it, so a snippet there can teach a dead idiom indefinitely — which is
  * exactly what happened to it once already.
  */
-const PLUGIN_SKILLS = join(REPO_ROOT, 'plugins', 'jsvision-plugin', 'skills');
-/**
- * The scaffolder's app templates. These are the highest-stakes teaching surface in the repo: their
- * rendered output is the first file a new user ever opens. A `.tmpl` is not TypeScript, so no
- * compiler reads it directly — the scaffolder's own oracle now type-checks the rendered `main.ts`,
- * but the other templates and the prose beside them are still unchecked, which is how a banned
- * idiom lived in all four starters undetected.
- */
-const PLUGIN_TEMPLATES = join(REPO_ROOT, 'plugins', 'jsvision-plugin', 'templates');
+const SKILL_ROOT = join(REPO_ROOT, 'tools', 'jsvision-skill');
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'cache', '.git']);
 
 /**
@@ -62,12 +54,8 @@ function fencedTsBlocks(text: string): string[] {
 
 const PAGES = markdownPages().map((p) => ({ path: p, text: readFileSync(p, 'utf8') }));
 
-/** The docs pages, the plugin skill tree, and the app templates — every surface that teaches this framework. */
-const TEACHING_PAGES = [
-  ...markdownPages(),
-  ...markdownPages(PLUGIN_SKILLS),
-  ...markdownPages(PLUGIN_TEMPLATES, ['.md', '.tmpl', '.txt']),
-].map((p) => ({
+/** The docs pages and the canonical skill tree — every surface that teaches this framework. */
+const TEACHING_PAGES = [...markdownPages(), ...markdownPages(SKILL_ROOT)].map((p) => ({
   path: p,
   text: readFileSync(p, 'utf8'),
 }));
@@ -89,13 +77,13 @@ test('example pages never hand-paste example module source in a fenced block', (
 // pages — a stale snippet would sit here teaching a dead idiom until a reader tried it.
 //
 // Whole pages, not just fenced blocks: half the offenders this caught were inline prose describing
-// the assignment as the way to place a window. And the plugin skill tree is included because its
-// audience is an AI agent writing this framework, which makes a dead idiom there costlier than
-// anywhere else — it gets reproduced rather than merely read.
+// the assignment as the way to place a window. And the skill tree is included because its audience is
+// an AI agent writing this framework, which makes a dead idiom there costlier than anywhere else —
+// it gets reproduced rather than merely read.
 const LAYOUT_ASSIGNMENT = /\.layout(\.\w+)*\s*=[^=]/;
 
 /**
- * Whether a page belongs to a generated API reference — the plugin's committed snapshot under
+ * Whether a page belongs to a generated API reference — the skill's committed snapshot under
  * `references/api/`, or the TypeDoc output under the docs package.
  *
  * Both reproduce the `layout` JSDoc verbatim, and that JSDoc necessarily *names* the closed spellings

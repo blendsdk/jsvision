@@ -36,23 +36,6 @@
       "examples": []
     },
     {
-      "id": "codex-plugin",
-      "title": "Codex plugin",
-      "group": "Getting started",
-      "page": "/guide/codex-plugin",
-      "profile": "integration",
-      "stage": "complete",
-      "sidebarOrder": 3,
-      "prerequisites": ["install-and-packages"],
-      "learningOutcomes": [
-        "Install and invoke the supported JSVision Codex plugin workflow.",
-        "Distinguish generated plugin guidance from canonical repository sources."
-      ],
-      "requiredLiveExamples": 0,
-      "liveExampleException": "Codex installation and host integration happen outside the browser documentation runtime.",
-      "examples": []
-    },
-    {
       "id": "layout",
       "title": "Layout",
       "group": "Core concepts",

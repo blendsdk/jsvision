@@ -2,7 +2,7 @@
 
 > **Status**: Standing convention (project-authored, not a CodeOps skill artifact)
 > **Applies to**: every `@jsvision/ui` component/widget/chrome that has a Turbo Vision counterpart.
-> **Canonical law**: the `## Turbo Vision fidelity (NON-NEGOTIABLE)` section of the repo `CLAUDE.md`
+> **Canonical law**: the `## Turbo Vision fidelity` section of the repo `AGENTS.md`
 > points here; this doc holds the operational detail + the copy-paste plan checklist.
 
 ## The principle

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { checkBarrelCoverage } from '../../../scripts/check-plugin.mjs';
+import { checkBarrelCoverage } from '../../../scripts/check-skill.mjs';
 
 test('should accept an explicitly documented class from another public package', () => {
   const catalog = '- **Button** — a button.\n- **I18nError** — a translation error.\n';

@@ -126,7 +126,7 @@ jobs:
         run: yarn install --frozen-lockfile
 
       # Verify the committed tree before release preparation mutates version sources. This keeps
-      # plugin:update limited to deterministic release-derived changes rather than hiding drift.
+      # skill:api limited to deterministic release-derived changes rather than hiding drift.
       - name: Verify the candidate merge
         run: yarn verify
 
