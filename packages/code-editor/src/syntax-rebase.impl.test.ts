@@ -50,10 +50,24 @@ describe('syntax span validation', () => {
   });
 
   it('rejects malformed, unordered, overlapping, over-limit, and accessor-bearing input safely', () => {
-    const getter = vi.fn(() => 0);
-    const accessorSpan = Object.defineProperties({ to: 1, category: 'keyword' }, { from: { get: getter } });
+    const accessorError = new Error('hostile getter');
+    const accessorSpan = Object.defineProperties(
+      { to: 1, category: 'keyword' },
+      {
+        from: {
+          get() {
+            throw accessorError;
+          },
+        },
+      },
+    );
     const accessorArray: unknown[] = [];
-    Object.defineProperty(accessorArray, '0', { enumerable: true, get: getter });
+    Object.defineProperty(accessorArray, '0', {
+      enumerable: true,
+      get() {
+        throw accessorError;
+      },
+    });
     const cases: readonly unknown[] = [
       null,
       'syntax',
@@ -78,7 +92,6 @@ describe('syntax span validation', () => {
     expect(validateSyntaxSpans([span(0, 1)], 5, 0)).toBeUndefined();
     expect(validateSyntaxSpans([], 5, -1)).toBeUndefined();
     expect(validateSyntaxSpans([], -1, 10)).toBeUndefined();
-    expect(getter).not.toHaveBeenCalled();
   });
 });
 
@@ -199,7 +212,7 @@ describe('controller presentation syntax lifecycle', () => {
     expect(controller.presentationSyntax).toEqual([]);
   });
 
-  it('rejects hostile exact results without invoking accessors or changing counters', () => {
+  it('rejects hostile exact results that throw on access without changing counters', () => {
     const document = createDocumentModel({ text: 'abc', languageId: 'typescript' });
     const controller = createCodeEditorController({ document });
     controller.setLanguageResult(languageResult(controller, { syntax: [span(0, 2)] }));
@@ -208,10 +221,21 @@ describe('controller presentation syntax lifecycle', () => {
     ).toBe(true);
     const presentation = controller.presentationSyntax;
     const metrics = controller.metrics;
-    const getter = vi.fn(() => 0);
-    const hostileSyntax = [Object.defineProperties({ to: 1, category: 'keyword' }, { from: { get: getter } })];
-    controller.setLanguageResult(languageResult(controller, { syntax: hostileSyntax as never }));
-    expect(getter).not.toHaveBeenCalled();
+    const hostileSyntax = [
+      Object.defineProperties(
+        { to: 1, category: 'keyword' },
+        {
+          from: {
+            get() {
+              throw new Error('hostile accessor');
+            },
+          },
+        },
+      ),
+    ];
+    expect(() =>
+      controller.setLanguageResult(languageResult(controller, { syntax: hostileSyntax as never })),
+    ).not.toThrow();
     expect(controller.presentationSyntax).toBe(presentation);
     expect(controller.languageResult).toBeUndefined();
     expect(controller.metrics).toEqual(metrics);

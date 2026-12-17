@@ -18,7 +18,14 @@ import {
 import { offsetToPosition, positionToOffset } from './document/positions.js';
 import type { LocalLanguageResult, SyntaxSpan } from './languages/contracts.js';
 import { createDegradationState, type CodeEditorDegradationState } from './degradation.js';
-import { rebaseSyntaxSpans, validateSyntaxSpans, type SyntaxRebaseEdit } from './syntax-rebase.js';
+import {
+  createMutableSyntaxSpans,
+  freezeSyntaxSpans,
+  rebaseMutableSyntaxSpans,
+  validateSyntaxSpans,
+  type MutableSyntaxSpan,
+  type SyntaxRebaseEdit,
+} from './syntax-rebase.js';
 import { utf8ByteLength } from './document/limits.js';
 import { resolveCodeEditorLimits, type CodeEditorLimits, type CodeEditorLimitsInput } from './limits.js';
 import {
@@ -62,10 +69,12 @@ const EMPTY_PRESENTATION_SYNTAX: readonly SyntaxSpan[] = Object.freeze([]);
 
 interface PresentationSyntaxSnapshot {
   readonly lineage: string;
-  readonly revision: number;
+  revision: number;
   readonly adapterId: string;
-  readonly spans: readonly SyntaxSpan[];
+  readonly spans: MutableSyntaxSpan[];
 }
+
+const presentationSyntaxReaders = new WeakMap<CodeEditorController, () => readonly SyntaxSpan[]>();
 
 /** Host-owned effects raised by keyboard commands that leave the editor boundary. */
 export type CodeEditorControllerHostEffect = (CodeEditorHostEffect | CodeEditorDocumentLifecycleHostEffect) & {
@@ -151,6 +160,7 @@ export class CodeEditorController {
   readonly #lifecycle: CodeEditorDocumentLifecycle;
   #languageResult: LocalLanguageResult | undefined;
   #presentationSyntax: PresentationSyntaxSnapshot | undefined;
+  #presentationSyntaxView: readonly SyntaxSpan[] | undefined;
   #foldableRegions: readonly FoldableRegion[] = Object.freeze([]);
   #foldableRegionLines: readonly { readonly from: number; readonly to: number }[] = Object.freeze([]);
   #foldableByKey: ReadonlyMap<string, FoldableRegion> = new Map();
@@ -191,6 +201,8 @@ export class CodeEditorController {
     }
     this.#languageResult = undefined;
     this.#presentationSyntax = undefined;
+    this.#presentationSyntaxView = undefined;
+    presentationSyntaxReaders.set(this, () => this.#readPresentationSyntaxForProjection());
     this.#lastProtocolSelectionHead = Number(this.document.selection.head);
     const inheritedDocumentBytes = this.document.maximumDocumentBytes;
     this.limits = resolveCodeEditorLimits(options.limits);
@@ -363,14 +375,10 @@ export class CodeEditorController {
    * ```
    */
   public get presentationSyntax(): readonly SyntaxSpan[] {
-    const snapshot = this.#presentationSyntax;
+    const snapshot = this.#presentationSnapshot();
     if (snapshot === undefined) return EMPTY_PRESENTATION_SYNTAX;
-    const identity = this.document.identity;
-    if (snapshot.lineage !== identity.lineage || snapshot.revision !== Number(identity.revision)) {
-      this.#presentationSyntax = undefined;
-      return EMPTY_PRESENTATION_SYNTAX;
-    }
-    return snapshot.spans;
+    this.#presentationSyntaxView ??= freezeSyntaxSpans(snapshot.spans);
+    return this.#presentationSyntaxView;
   }
 
   /** Current validated multi-line structural regions, expressed as inclusive logical lines. */
@@ -479,12 +487,13 @@ export class CodeEditorController {
       folds: Object.freeze(regions.map((region) => Object.freeze({ from: region.sourceFrom, to: region.sourceTo }))),
     });
     if (result.state === 'ready') {
-      this.#presentationSyntax = Object.freeze({
+      this.#presentationSyntax = {
         lineage: identity.lineage,
         revision: incomingRevision,
         adapterId: result.adapterId,
-        spans: syntax,
-      });
+        spans: createMutableSyntaxSpans(syntax),
+      };
+      this.#presentationSyntaxView = undefined;
     } else {
       const snapshot = this.#presentationSyntax;
       if (
@@ -493,7 +502,7 @@ export class CodeEditorController {
           snapshot.revision !== incomingRevision ||
           snapshot.adapterId !== result.adapterId)
       ) {
-        this.#presentationSyntax = undefined;
+        this.#clearPresentationSyntax();
       }
     }
     this.#reconciliationSourceRevision = undefined;
@@ -592,6 +601,7 @@ export class CodeEditorController {
     }
     if (!result.accepted) return result;
     this.#rebasePresentationSyntax(before, normalized.edits);
+    this.#languageResult = undefined;
     if (this.#reconciliationTargetRevision !== undefined) {
       this.#invalidatedFoldKeys = new Set(this.#collapsedFoldKeys);
     } else {
@@ -1087,9 +1097,29 @@ export class CodeEditorController {
     this.#queueEvent(Object.freeze({ kind: 'presentation', presentation: this.#presentation }));
   }
 
+  #presentationSnapshot(): PresentationSyntaxSnapshot | undefined {
+    const snapshot = this.#presentationSyntax;
+    if (snapshot === undefined) return undefined;
+    const identity = this.document.identity;
+    if (snapshot.lineage !== identity.lineage || snapshot.revision !== Number(identity.revision)) {
+      this.#clearPresentationSyntax();
+      return undefined;
+    }
+    return snapshot;
+  }
+
+  #readPresentationSyntaxForProjection(): readonly SyntaxSpan[] {
+    return this.#presentationSnapshot()?.spans ?? EMPTY_PRESENTATION_SYNTAX;
+  }
+
+  #clearPresentationSyntax(): void {
+    this.#presentationSyntax = undefined;
+    this.#presentationSyntaxView = undefined;
+  }
+
   #clearLanguageResultState(): void {
     this.#languageResult = undefined;
-    this.#presentationSyntax = undefined;
+    this.#clearPresentationSyntax();
     this.#foldableRegions = Object.freeze([]);
     this.#foldableRegionLines = Object.freeze([]);
     this.#foldableByKey = new Map();
@@ -1106,21 +1136,21 @@ export class CodeEditorController {
     const snapshot = this.#presentationSyntax;
     if (snapshot === undefined) return;
     if (snapshot.lineage !== before.lineage || snapshot.revision !== Number(before.revision)) {
-      this.#presentationSyntax = undefined;
+      this.#clearPresentationSyntax();
       return;
     }
-    const spans = rebaseSyntaxSpans(
+    const spans = rebaseMutableSyntaxSpans(
       snapshot.spans,
       orderedSyntaxEdits(edits),
       this.document.snapshot.length,
       this.limits.decorations,
     );
-    this.#presentationSyntax = Object.freeze({
-      lineage: snapshot.lineage,
-      revision: Number(this.document.identity.revision),
-      adapterId: snapshot.adapterId,
-      spans,
-    });
+    if (spans === undefined) {
+      this.#clearPresentationSyntax();
+      return;
+    }
+    snapshot.revision = Number(this.document.identity.revision);
+    this.#presentationSyntaxView = undefined;
   }
 
   #synchronizeOverlay(state: CodeEditorLspStateSnapshot | undefined): void {
@@ -1295,6 +1325,7 @@ export class CodeEditorController {
     this.#diagnosticIndex = -1;
     this.#presentation = projectCodeEditorControllerPresentation(undefined);
     this.#clearLanguageResultState();
+    presentationSyntaxReaders.delete(this);
     this.document.releaseRetainedResources();
     this.degradation.dispose();
     this.observations.dispose();
@@ -1384,6 +1415,21 @@ function orderedSyntaxEdits(edits: readonly DocumentEditInput[]): readonly Synta
     ordered.push({ from, to: edit.range.to, text: edit.text });
   }
   return sorted ? ordered : ordered.sort((left, right) => left.from - right.from);
+}
+
+/**
+ * Reads revision-current presentation spans for package-internal terminal projection.
+ *
+ * The returned array is controller-owned and must be treated as read-only; the public
+ * `presentationSyntax` getter returns a detached frozen view for host inspection.
+ *
+ * @example
+ * ```ts
+ * const syntax = readCodeEditorPresentationSyntax(controller);
+ * ```
+ */
+export function readCodeEditorPresentationSyntax(controller: CodeEditorController): readonly SyntaxSpan[] {
+  return presentationSyntaxReaders.get(controller)?.() ?? EMPTY_PRESENTATION_SYNTAX;
 }
 
 /**

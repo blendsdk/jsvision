@@ -1,7 +1,7 @@
 # Syntax Continuity Plan Ambiguity Register
 
-> **Status**: ✅ GATE PASSED — all 8 items resolved
-> **Last Updated**: 2026-12-17 23:12
+> **Status**: ✅ GATE PASSED — all 9 items resolved (includes 1 runtime resolution)
+> **Last Updated**: 2026-12-17 23:30
 > **Mode**: auto-design active — root invocation `syntax-continuity-20261217-2312`
 > **CodeOps Artifact Schema**: 1
 
@@ -17,6 +17,7 @@
 | AR-06 | Integration points | Incremental parser reuse in the showcase and host pattern | The code-editor showcase retains the last exact result only while it matches the current lineage and adapter, passes it as the fourth `LanguageScheduler.analyze()` argument, and keeps controller exact-result validation. The showcase implementation test keeps the exact `languageResult === undefined` assertion after typing and adds an immediate render assertion proving unaffected syntax roles remain before fresh analysis settles. | Issue #194 acceptance criteria; repository showcase architecture | ✅ Resolved |
 | AR-07 | Non-functional gaps | Performance, retention, and verification gates | Keep rebase linear in ordered spans plus edits, add a performance test near the 100,000-span and 5,000-edit hard ceilings plus repeated single-character typing, rely on a single replaced snapshot (no prior arrays/generations retained), and keep parser/LSP/assistance counters unchanged. Focused code-editor tests/typecheck/check:docs, showcase/docs tests, generated skill API refresh, and `yarn verify:local` are required; CI owns authoritative `yarn verify`. | AI — delegated by --auto-design | ✅ Resolved |
 | AR-08 | Scope / exclusion | Public compatibility, documentation, and adjacent work | No breaking changes to `languageResult` or existing APIs; additive getter JSDoc/example and skill API references refreshed; `CHANGELOG.md` and the syntax docs updated. Exclude scheduler progressive publication, duplicate lexical-scan consolidation, scheduler ownership migration, speculative category guessing, provisional folds/brackets, delayed repaint, history routing redesign, and new dependencies. | Issue #194 out-of-scope contract | ✅ Resolved |
+| AR-09 | Behavioral (runtime) | Near-ceiling presentation edit and validation latency found by phase 1 performance audit | Controller snapshots store mutable internal spans rebased in place on accepted edits; public `presentationSyntax` lazily materializes and caches a detached frozen view, while package-internal projection reads the controller-owned spans; stale exact `languageResult` is cleared on accepted mutations. Validation uses direct guarded reads with a category set and frozen detached output; perf coverage adds 100k-span validation and offset-0 start-edit budgets and registers the perf file in `scripts/check-performance.mjs`. | AI — delegated by --auto-design | ✅ Resolved |
 
 ## Resolution Notes
 
@@ -69,6 +70,23 @@ Hardening: inline strongest-option check against issue acceptance bullets; no co
 Policy version: 1
 Root invocation ID: syntax-continuity-20261217-2312
 Reopen triggers: history operations are routed through the controller, or degraded results are specified to clear all provisional presentation
+```
+
+### AR-09 — runtime performance optimization (runtime)
+
+```text
+Authority: AI — delegated by --auto-design
+Eligibility: implementation data-structure and lifecycle performance mechanism inside confirmed issue scope; no new dependency, framework, or public behavior change
+Objective: keep near-ceiling 100k-span edits and validation within bounded interaction costs while preserving public immutable presentation semantics
+Decision: store mutable presentation spans only inside the controller snapshot, rebase them in place on accepted edits, lazily materialize/cache a detached frozen public `presentationSyntax` view, and let package-internal projection read the controller-owned spans through a non-barrel reader; clear stale exact language results on accepted mutation; direct-read validation with a category set plus frozen detached output; add 100k validation and offset-0 start-edit perf budgets and include the perf file in the serial gate
+Evidence: phase 1 performance audit measured 100k-span offset-0 edits at p50 ~25ms/p95 ~69ms and 100k validation ~194ms; after optimization the same scenarios measured ~2ms p50 / ~4ms p95 for edits and ~14–21ms warm validation (~53ms including install); correctness review had no findings
+Rejected alternatives: relaxing the 16ms interaction budget (masks the defect); mutating publicly returned frozen spans (breaks immutability); weakening validation to skip order/category/bounds checks (unsafe)
+Strongest counterargument: lazy public freezing means a host reading the public getter after every edit pays an O(spans) copy; default CodeEditor projection uses the internal reader and hosts normally read inspection snapshots, not per-frame hot paths
+Confidence: High — verified by focused tests and measured locally
+Hardening: inline perf re-check; scoped independent performance re-review required for the fix diff
+Policy version: 1
+Root invocation ID: syntax-continuity-20261217-2312
+Reopen triggers: public API requires the getter to expose live mutable storage, projection stops using the internal reader, or validation security tests require accessor non-revocation rather than guarded exception handling
 ```
 
 ### AR-07 — performance and gates

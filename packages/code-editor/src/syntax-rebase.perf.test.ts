@@ -4,7 +4,7 @@ import { enforceCodeEditorPerformanceBudgets, reportCodeEditorPerformance } from
 import { createCodeEditorController } from './controller.js';
 import { createDocumentModel } from './document/model.js';
 import type { SyntaxSpan } from './languages/contracts.js';
-import { rebaseSyntaxSpans, type SyntaxRebaseEdit } from './syntax-rebase.js';
+import { rebaseSyntaxSpans, validateSyntaxSpans, type SyntaxRebaseEdit } from './syntax-rebase.js';
 
 function p95(samples: number[]): number {
   return samples.sort((left, right) => left - right)[Math.floor(samples.length * 0.95)] ?? Number.POSITIVE_INFINITY;
@@ -27,6 +27,21 @@ function buildEdits(count: number): readonly SyntaxRebaseEdit[] {
 }
 
 describe('syntax rebase performance', () => {
+  it('validates a near-ceiling exact syntax collection within a bounded install cost', () => {
+    const spans = buildSpans(100_000);
+    for (let index = 0; index < 3; index += 1) validateSyntaxSpans(spans, 200_000, 100_000);
+    const samples = Array.from({ length: 8 }, () => {
+      const startedAt = performance.now();
+      const result = validateSyntaxSpans(spans, 200_000, 100_000);
+      const elapsed = performance.now() - startedAt;
+      expect(result).toHaveLength(100_000);
+      return elapsed;
+    });
+    const measuredP95 = p95(samples);
+    if (enforceCodeEditorPerformanceBudgets()) expect(measuredP95).toBeLessThanOrEqual(120);
+    else reportCodeEditorPerformance('100k-span validation p95', measuredP95, 120);
+  });
+
   it('rebases near the hard ceiling of 100,000 spans and 5,000 edits within a linear bound', () => {
     const spans = buildSpans(100_000);
     const edits = buildEdits(5_000);
@@ -73,6 +88,37 @@ describe('syntax rebase performance', () => {
     expect(controller.languageResult).toBeUndefined();
     if (enforceCodeEditorPerformanceBudgets()) expect(measuredP95).toBeLessThanOrEqual(16);
     else reportCodeEditorPerformance('single-character edit rebase p95', measuredP95, 16);
+  });
+
+  it('keeps a repeated single-character edit at the start of a 100,000-span document within a frame budget', () => {
+    const spanCount = 100_000;
+    const document = createDocumentModel({ text: 'a'.repeat(spanCount * 2 + 1), languageId: 'typescript' });
+    const controller = createCodeEditorController({ document });
+    controller.setLanguageResult({
+      identity: document.identity,
+      adapterId: 'typescript',
+      generation: 1,
+      state: 'ready',
+      syntax: buildSpans(spanCount),
+      folds: [],
+      brackets: [],
+    });
+    const measure = (): number => {
+      const startedAt = performance.now();
+      expect(
+        controller.applyMutation({
+          edits: [{ range: { from: 0, to: 0 }, text: 'x' }],
+          origin: 'typing',
+        }).accepted,
+      ).toBe(true);
+      return performance.now() - startedAt;
+    };
+    for (let index = 0; index < 5; index += 1) measure();
+    const measuredP95 = p95(Array.from({ length: 15 }, measure));
+    expect(controller.presentationSyntax).toHaveLength(spanCount);
+    expect(controller.metrics.parserRuns).toBe(1);
+    if (enforceCodeEditorPerformanceBudgets()) expect(measuredP95).toBeLessThanOrEqual(16);
+    else reportCodeEditorPerformance('100k-span start edit p95', measuredP95, 16);
   });
 
   it('keeps one replaced presentation snapshot and leaves parser and renderer counters stable', () => {

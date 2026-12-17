@@ -17,6 +17,7 @@ const PERFORMANCE_TESTS = [
     'test/code-editor-architecture.spec.test.ts',
     'src/quality.perf.test.ts',
     'src/languages/languages.perf.test.ts',
+    'src/syntax-rebase.perf.test.ts',
     'src/ui/folding.perf.test.ts',
     'src/ui/viewport-long-line.perf.test.ts',
     '--maxWorkers=1',

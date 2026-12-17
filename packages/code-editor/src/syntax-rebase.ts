@@ -3,13 +3,22 @@ import type { SyntaxCategory, SyntaxSpan } from './languages/contracts.js';
 import { syntaxCategories } from './languages/contracts.js';
 
 const EMPTY_SYNTAX: readonly SyntaxSpan[] = Object.freeze([]);
-const EMPTY_SYNTAX_EDITS: readonly NormalizedSyntaxEdit[] = Object.freeze([]);
+const SYNTAX_CATEGORY_SET = new Set<string>(syntaxCategories);
+const validatedSyntaxArrays = new WeakSet<readonly SyntaxSpan[]>();
+validatedSyntaxArrays.add(EMPTY_SYNTAX);
 
 /** One replacement in the transaction's original UTF-16 document coordinates. */
 export interface SyntaxRebaseEdit {
   readonly from: number;
   readonly to: number;
   readonly text: string;
+}
+
+/** Mutable presentation span stored only in controller-owned snapshots. */
+export interface MutableSyntaxSpan {
+  from: number;
+  to: number;
+  category: SyntaxCategory;
 }
 
 interface NormalizedSyntaxEdit {
@@ -44,11 +53,11 @@ export function validateSyntaxSpans(
     const spans: SyntaxSpan[] = new Array(value.length);
     let previousEnd = 0;
     for (let index = 0; index < value.length; index += 1) {
-      const item = ownData(value, String(index));
+      const item = value[index];
       if (typeof item !== 'object' || item === null) return undefined;
-      const from = ownData(item, 'from');
-      const to = ownData(item, 'to');
-      const category = ownData(item, 'category');
+      const from = item.from;
+      const to = item.to;
+      const category = item.category;
       if (
         typeof from !== 'number' ||
         typeof to !== 'number' ||
@@ -65,7 +74,74 @@ export function validateSyntaxSpans(
       spans[index] = Object.freeze({ from, to, category });
       previousEnd = to;
     }
-    return Object.freeze(spans);
+    const frozen = Object.freeze(spans);
+    validatedSyntaxArrays.add(frozen);
+    return frozen;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Copies validated presentation spans into mutable objects for controller-owned snapshots.
+ *
+ * @example
+ * ```ts
+ * const editable = createMutableSyntaxSpans(validatedSyntax);
+ * ```
+ */
+export function createMutableSyntaxSpans(spans: readonly SyntaxSpan[]): MutableSyntaxSpan[] {
+  return spans.map((span) => ({ from: span.from, to: span.to, category: span.category }));
+}
+
+/**
+ * Returns a detached frozen copy of mutable presentation spans for public snapshot reads.
+ *
+ * @example
+ * ```ts
+ * const frozen = freezeSyntaxSpans(snapshot.spans);
+ * ```
+ */
+export function freezeSyntaxSpans(spans: readonly MutableSyntaxSpan[]): readonly SyntaxSpan[] {
+  if (spans.length === 0) return EMPTY_SYNTAX;
+  return Object.freeze(spans.map((span) => Object.freeze({ from: span.from, to: span.to, category: span.category })));
+}
+
+/**
+ * Rebases mutable presentation spans in place across ordered non-overlapping original-coordinate edits.
+ *
+ * Boundary and intersection semantics match `rebaseSyntaxSpans`; shifted objects are mutated and
+ * removed objects are compacted away without allocating replacement span collections. Returns
+ * `undefined` when the edit list or resulting bounds are invalid, in which case the caller should
+ * discard the snapshot because it may have been partially mutated.
+ *
+ * @example
+ * ```ts
+ * const next = rebaseMutableSyntaxSpans(snapshot.spans, edits, documentLength + 1);
+ * ```
+ */
+export function rebaseMutableSyntaxSpans(
+  spans: MutableSyntaxSpan[],
+  edits: readonly SyntaxRebaseEdit[],
+  nextDocumentLength: number,
+  maximum = HARD_CODE_EDITOR_LIMITS.decorations,
+): MutableSyntaxSpan[] | undefined {
+  if (
+    !Array.isArray(spans) ||
+    !Array.isArray(edits) ||
+    spans.length > maximum ||
+    !Number.isSafeInteger(maximum) ||
+    maximum < 0 ||
+    edits.length > HARD_CODE_EDITOR_LIMITS.editsPerTransaction ||
+    !Number.isSafeInteger(nextDocumentLength) ||
+    nextDocumentLength < 0
+  ) {
+    return undefined;
+  }
+  try {
+    const normalizedEdits = validateEdits(edits);
+    if (normalizedEdits === undefined) return undefined;
+    return rebaseMutableCore(spans, normalizedEdits, nextDocumentLength);
   } catch {
     return undefined;
   }
@@ -112,53 +188,79 @@ export function rebaseSyntaxSpans(
     const normalizedEdits = validateEdits(edits);
     if (normalizedEdits === undefined) return EMPTY_SYNTAX;
     if (spans.length === 0) return EMPTY_SYNTAX;
-
-    const output: SyntaxSpan[] = [];
-    let editIndex = 0;
-    let delta = 0;
-    let previousEnd = 0;
-    for (const span of spans) {
-      const from = span.from;
-      const to = span.to;
-      const category = span.category;
-      if (
-        !Number.isSafeInteger(from) ||
-        !Number.isSafeInteger(to) ||
-        from < previousEnd ||
-        from < 0 ||
-        from >= to ||
-        typeof category !== 'string' ||
-        !isSyntaxCategory(category)
-      ) {
-        return EMPTY_SYNTAX;
-      }
-      previousEnd = to;
-
-      while (editIndex < normalizedEdits.length) {
-        const beforeSpan = normalizedEdits[editIndex];
-        if (beforeSpan === undefined || beforeSpan.to > from) break;
-        delta += beforeSpan.delta;
-        editIndex += 1;
-      }
-      const candidate = normalizedEdits[editIndex];
-      if (candidate !== undefined && candidate.from < to) {
-        continue;
-      }
-      const shiftedFrom = from + delta;
-      const shiftedTo = to + delta;
-      if (shiftedFrom < 0 || shiftedFrom >= shiftedTo || shiftedTo > nextDocumentLength) {
-        return EMPTY_SYNTAX;
-      }
-      output.push(
-        shiftedFrom === from && shiftedTo === to && Object.isFrozen(span)
-          ? span
-          : Object.freeze({ from: shiftedFrom, to: shiftedTo, category }),
-      );
+    const mutable = validatedSyntaxArrays.has(spans) ? createMutableSyntaxSpans(spans) : validateIntoMutable(spans);
+    if (mutable === undefined) return EMPTY_SYNTAX;
+    const rebased = rebaseMutableCore(mutable, normalizedEdits, nextDocumentLength);
+    if (rebased === undefined || rebased.length === 0) return EMPTY_SYNTAX;
+    for (let index = 0; index < rebased.length; index += 1) {
+      Object.freeze(rebased[index]);
     }
-    return output.length === 0 ? EMPTY_SYNTAX : Object.freeze(output);
+    const frozen: readonly SyntaxSpan[] = Object.freeze(rebased);
+    validatedSyntaxArrays.add(frozen);
+    return frozen;
   } catch {
     return EMPTY_SYNTAX;
   }
+}
+
+function validateIntoMutable(spans: readonly SyntaxSpan[]): MutableSyntaxSpan[] | undefined {
+  const mutable: MutableSyntaxSpan[] = new Array(spans.length);
+  let previousEnd = 0;
+  for (let index = 0; index < spans.length; index += 1) {
+    const span = spans[index];
+    if (span === undefined) return undefined;
+    const from = span.from;
+    const to = span.to;
+    const category = span.category;
+    if (
+      !Number.isSafeInteger(from) ||
+      !Number.isSafeInteger(to) ||
+      from < previousEnd ||
+      from < 0 ||
+      from >= to ||
+      typeof category !== 'string' ||
+      !isSyntaxCategory(category)
+    ) {
+      return undefined;
+    }
+    previousEnd = to;
+    mutable[index] = { from, to, category };
+  }
+  return mutable;
+}
+
+function rebaseMutableCore(
+  spans: MutableSyntaxSpan[],
+  normalizedEdits: readonly NormalizedSyntaxEdit[],
+  nextDocumentLength: number,
+): MutableSyntaxSpan[] | undefined {
+  let editIndex = 0;
+  let delta = 0;
+  let outputLength = 0;
+  const originalLength = spans.length;
+  for (let index = 0; index < originalLength; index += 1) {
+    const span = spans[index];
+    if (span === undefined) return undefined;
+    const from = span.from;
+    const to = span.to;
+    while (editIndex < normalizedEdits.length) {
+      const beforeSpan = normalizedEdits[editIndex];
+      if (beforeSpan === undefined || beforeSpan.to > from) break;
+      delta += beforeSpan.delta;
+      editIndex += 1;
+    }
+    const candidate = normalizedEdits[editIndex];
+    if (candidate !== undefined && candidate.from < to) continue;
+    const shiftedFrom = from + delta;
+    const shiftedTo = to + delta;
+    if (shiftedFrom < 0 || shiftedFrom >= shiftedTo || shiftedTo > nextDocumentLength) return undefined;
+    span.from = shiftedFrom;
+    span.to = shiftedTo;
+    spans[outputLength] = span;
+    outputLength += 1;
+  }
+  if (outputLength < spans.length) spans.length = outputLength;
+  return spans;
 }
 
 function validateEdits(edits: readonly SyntaxRebaseEdit[]): readonly NormalizedSyntaxEdit[] | undefined {
@@ -193,6 +295,8 @@ function validateEdits(edits: readonly SyntaxRebaseEdit[]): readonly NormalizedS
   return normalized;
 }
 
+const EMPTY_SYNTAX_EDITS: readonly NormalizedSyntaxEdit[] = Object.freeze([]);
+
 function ownData(value: unknown, key: string): unknown {
   if (typeof value !== 'object' || value === null) return undefined;
   const descriptor = Object.getOwnPropertyDescriptor(value, key);
@@ -200,5 +304,5 @@ function ownData(value: unknown, key: string): unknown {
 }
 
 function isSyntaxCategory(value: string): value is SyntaxCategory {
-  return syntaxCategories.includes(value as SyntaxCategory);
+  return SYNTAX_CATEGORY_SET.has(value);
 }

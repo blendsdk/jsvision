@@ -1,0 +1,31 @@
+# Findings Ledger: Syntax Continuity (Issue #194)
+
+| Finding | Phase | Severity | Area | Ruling |
+| --- | --- | --- | --- | --- |
+| PE-001 | 1 | MAJOR | packages/code-editor/src/syntax-rebase.ts | fixed |
+| PE-002 | 1 | MAJOR | packages/code-editor/src/syntax-rebase.ts | fixed |
+| PE-003 | 1 | MINOR | packages/code-editor/src/controller.ts | fixed |
+| RV-001 | 1 | MINOR | packages/code-editor/src | none (no findings) |
+
+## Rulings
+
+- **PE-001** — 100,000-span offset-0 single-character edit exceeded the 16 ms interaction budget
+  under repeated typing, and the perf suite only guarded 10,000 spans. Fixed with controller-owned
+  mutable internal snapshots rebased in place, lazy/cached frozen public view, internal projection
+  reader, and a 100k-span offset-0 p95 <= 16 ms perf test; `scripts/check-performance.mjs` now runs
+  the new perf file in the serial gate. Verified p95 ~4 ms locally.
+- **PE-002** — 100,000-span validation install took ~194 ms and was unguarded by perf coverage.
+  Fixed by guarded direct reads, category set lookup, and detached frozen output; added a 100k
+  validation p95 <= 120 ms perf test. Verified ~14–21 ms warm validation (~53 ms including install)
+  locally.
+- **PE-003** — stale exact `#languageResult` retained the previous syntax array alongside the
+  rebased presentation snapshot after accepted edits. Fixed by clearing the exact result reference
+  on accepted mutation after rebasing presentation state.
+- **RV-001** — Phase 1 correctness review reported no findings after reviewing the rebase sweep,
+  lifecycle, projection, and tests.
+
+## CI watches
+
+| SHA | State | Notes |
+| --- | --- | --- |
+| 0fa2e5067 | red-expected | Spec-only red-phase commit failed code-editor typecheck because `presentationSyntax` did not exist until 573895be5; no code fix required beyond the implementation commit. |

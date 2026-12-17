@@ -77,17 +77,21 @@ Add internal snapshot:
 ```ts
 interface PresentationSyntaxSnapshot {
   readonly lineage: string;
-  readonly revision: number;
+  revision: number;
   readonly adapterId: string;
-  readonly spans: readonly SyntaxSpan[];
+  readonly spans: MutableSyntaxSpan[];
 }
 #presentationSyntax: PresentationSyntaxSnapshot | undefined;
+#presentationSyntaxView: readonly SyntaxSpan[] | undefined;
 ```
 
-- Add public getter `presentationSyntax: readonly SyntaxSpan[]`: returns the frozen spans when the
-  snapshot lineage and revision match the current document identity; otherwise returns a frozen
-  empty array. JSDoc explains exact-vs-provisional separation and includes an `@example`. *(AR-02,
-  AR-04)*
+- Public getter `presentationSyntax: readonly SyntaxSpan[]`: validates the snapshot
+  lineage/revision/current identity, lazily materializes and caches a detached frozen view
+  (`freezeSyntaxSpans`) so callers cannot observe or corrupt internal mutable span records, and
+  clears stale snapshots on read. Internal terminal projection uses the package-internal
+  `readCodeEditorPresentationSyntax(controller)` reader to avoid per-frame frozen copies while
+  still rendering through `projectCodeEditor` normalization. JSDoc explains exact-vs-provisional
+  separation and includes an `@example`. *(AR-02, AR-04, AR-09)*
 - `setLanguageResult(result)`:
   - `result === undefined`: clear exact state and presentation snapshot exactly as existing clear
     path does, increment parserRuns/recover parser as before, queue coalesced presentation event.
@@ -98,7 +102,7 @@ interface PresentationSyntaxSnapshot {
     changing exact/presentation state (rejected). Validate/filter folds through existing
     `validateFoldableRegions` path.
   - If `result.state === 'ready'`: install exact result as today and replace presentation snapshot
-    with `{ lineage, revision, adapterId: result.adapterId, spans: validatedSyntax }`.
+    with mutable copies of `validatedSyntax`, invalidating the cached frozen public view.
   - If `result.state === 'degraded'`: install exact degraded result/folds/degradation through
     existing path; do not replace a same-lineage/same-adapter presentation snapshot (a newer
     provisional snapshot survives transient failure); clear presentation snapshot if its adapterId
@@ -111,10 +115,17 @@ interface PresentationSyntaxSnapshot {
     snapshot only when snapshot lineage matches `before.lineage` and snapshot revision equals
     `before.revision`; otherwise clear snapshot (out-of-band revision/lineage drift such as
     undo/redo or direct document mutation).
-  - call `rebaseSyntaxSpans(snapshot.spans, orderedEdits, this.document.snapshot.length)` and store
-    new snapshot with same lineage/adapter and current `document.identity.revision`.
+  - call `rebaseMutableSyntaxSpans(snapshot.spans, orderedEdits, this.document.snapshot.length)`
+    to mutate/compact internal spans in place, update snapshot revision, and invalidate the cached
+    frozen public view.
+  - clear the exact `#languageResult` reference after rebasing so prior-generation syntax arrays
+    are not retained alongside presentation state. *(AR-09)*
   - rejected/read-only/stale/over-cap mutations never reach rebase, so presentation is unchanged.
   - existing fold reconciliation, LSP sync, event queue, and structural behavior remain untouched.
+- Syntax validation uses guarded direct reads with a category set and returns a detached frozen
+  copy; pure `rebaseSyntaxSpans` shares the normalized edit/sweep core and freezes detached output.
+  Perf tests cover near-ceiling validation and offset-0 100k-span edits in addition to the
+  100k/5k linear sweep; `scripts/check-performance.mjs` includes the new perf file. *(AR-03, AR-09)*
 - `#reloadExternalText`: clear presentation snapshot along with exact/fold state.
 - `dispose`: clear presentation snapshot.
 - Direct `document.replaceDocument` changes lineage without controller notification; getter and
@@ -125,10 +136,11 @@ interface PresentationSyntaxSnapshot {
 
 #### Projection (`packages/code-editor/src/ui/code-editor.ts`)
 
-- In `project`, pass `syntax: this.controller.presentationSyntax` instead of
-  `this.controller.languageResult?.syntax`; keep bracket lookup on exact `languageResult` so bracket
-  highlighting disappears immediately when stale. `projectCodeEditor` normalization, precedence,
-  live theme resolution, and rendering remain unchanged. *(AR-02, AR-05)*
+- In `project`, pass `syntax: readCodeEditorPresentationSyntax(this.controller)` (the internal
+  controller-owned spans) instead of `this.controller.languageResult?.syntax`; keep bracket lookup
+  on exact `languageResult` so bracket highlighting disappears immediately when stale.
+  `projectCodeEditor` normalization, precedence, live theme resolution, and rendering remain
+  unchanged. *(AR-02, AR-05, AR-09)*
 - Editing `invalidateLayout`/`onDocumentChange` ordering stays as-is: accepted edit queues a
   document event and triggers synchronous local repaint that now reads rebased syntax.
 

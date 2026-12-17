@@ -1,7 +1,11 @@
 import type { CapabilityProfile, WidthMode } from '@jsvision/core';
 import type { I18n } from '@jsvision/i18n';
 import { Group, signal, type DispatchEvent, type DrawContext, type Point, type Signal } from '@jsvision/ui';
-import type { CodeEditorController, CodeEditorControllerEvent } from '../controller.js';
+import {
+  readCodeEditorPresentationSyntax,
+  type CodeEditorController,
+  type CodeEditorControllerEvent,
+} from '../controller.js';
 import type { CodeEditorDisposable } from '../integration.js';
 import { offsetToPosition } from '../document/positions.js';
 import type { DocumentEditInput, DocumentSelectionInput } from '../document/types.js';
@@ -447,7 +451,7 @@ export class CodeEditor extends Group {
       themeName: this.#themeState.fingerprint,
       scrollX: this.scroll.x(),
       scrollY: this.scroll.y(),
-      syntax: this.controller.presentationSyntax,
+      syntax: readCodeEditorPresentationSyntax(this.controller),
       diagnostics: this.controller.diagnostics,
       snippet: this.controller.snippets,
       search: this.#search.matches,
