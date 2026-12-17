@@ -140,11 +140,12 @@ interface LayoutBox {
 
 ## LayoutMeasureContext
 
-Measurement context threaded through layout so auto-sized text agrees with the active width mode.
+Measurement context threaded through layout so auto-sized text agrees with the active text width policy (width mode plus optional emoji-width policy).
 
 ```ts
 interface LayoutMeasureContext {
-  widthMode: WidthMode;   // Active Unicode width-resolution mode for text measurement.
+  widthMode: WidthMode;   // Active Unicode width-resolution mode for East-Asian Ambiguous code points.
+  emoji?: EmojiWidthMode;   // Active emoji-presentation width policy; omitted contexts default to `'unknown'`.
 }
 ```
 
@@ -261,7 +262,7 @@ interface RenderRoot {
   resize(size: Size2D): void;   // Resize the viewport, triggering a full re-layout and recompose.
   flush(): void;   // Force a synchronous frame now, running any pending scheduled repaint immediately. With no pending work this is a no-op: it clears `lastFrame` to `''` and does not compose, copy the baseline, or serialize. In host-managed mode any earlier unconsumed paint bytes from the same paint remain available to the package-internal consumer.
   serialize(): string;   // The last frame's damage-diff output (the escape sequences to apply); forces pending work to flush first. Returns `''` after a no-op flush. Standalone mode already committed its baseline during a dirty flush; host-managed mode commits only when returning non-empty bytes.
-  setCaps(caps: CapabilityProfile): void;   // Update the terminal capability profile used for drawing and serialization. Compares profiles structurally: an equal profile is a no-op. A changed profile updates the active caps, updates the screen buffer's width-mode policy, marks a full recompose pending, and invalidates the committed baseline so the next flush emits a full adapted frame. When `unicode.widthMode` changes, the next flush also re-runs layout so auto-sized bounds follow the new measurement mode; other capability changes stay recompose-only. This is a state mark only; call `flush()` or `serialize()` to apply it.
+  setCaps(caps: CapabilityProfile): void;   // Update the terminal capability profile used for drawing and serialization. Compares profiles structurally: an equal profile is a no-op. A changed profile updates the active caps, updates the screen buffer's width policy, marks a full recompose pending, and invalidates the committed baseline so the next flush emits a full adapted frame. When `unicode.widthMode` or `unicode.emoji` changes, the next flush also re-runs layout so auto-sized bounds follow the new measurement policy; other capability changes stay recompose-only. This is a state mark only; call `flush()` or `serialize()` to apply it.
   resetFrame(): void;   // Drop the committed previous-frame baseline so the next flush serializes a full frame for every cell. It does not reflow, recompose, reallocate the reusable baseline buffer, or schedule work; call `flush()` or `serialize()` to apply it.
   buffer(): ScreenBuffer;   // The live composed screen buffer — for host integration and tests.
   originOf(view: View): Point | null;   // The view's **absolute** top-left cell as of the last time it was composed, or `null` if it was never composed (unmounted / not visible). The event loop uses this to translate a focused view's `desiredCaret()` into an absolute terminal cell. An origin survives partial repaints — a view unchanged this frame keeps its last origin — so the caret is never lost just because the focused view was outside the changed region.

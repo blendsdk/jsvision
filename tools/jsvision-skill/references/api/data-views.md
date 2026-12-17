@@ -98,7 +98,7 @@ Shared configuration handed from a `DataGrid` to its GridHeader.
 ```ts
 interface GridHeaderConfig<T> {
   columns: Column<T>[];   // The heterogeneous columns.
-  autoWidths: (widthMode?: WidthMode) => (number | null)[];   // Memoized `auto`-width measurement for the requested (or default) width mode.
+  autoWidths: (widthMode?: WidthMode, policy?: ResolvedTextWidthPolicy) => (number | null)[];   // Memoized `auto`-width measurement for the requested width mode and optional resolved policy. The legacy first argument stays a `WidthMode` string; new callbacks can read the canonical policy from the second argument for emoji-aware geometry.
   indent: Signal<number>;   // The horizontal cell offset (shared with the rows — the header pans in lockstep).
   sort: Signal<SortState>;   // The active sort (this view draws its `▲`/`▼` indicator + a header click toggles it).
 }
@@ -123,7 +123,7 @@ Shared configuration handed from a `DataGrid` to its GridRows.
 interface GridRowsConfig<T> {
   display: () => T[];   // The sorted display rows (a `computed` in `DataGrid`; `focused`/`selected` index THIS list).
   columns: Column<T>[];   // The heterogeneous columns.
-  autoWidths: (widthMode?: WidthMode) => (number | null)[];   // Memoized `auto`-width measurement for the requested (or default) width mode.
+  autoWidths: (widthMode?: WidthMode, policy?: ResolvedTextWidthPolicy) => (number | null)[];   // Memoized `auto`-width measurement for the requested width mode and optional resolved policy. The legacy first argument stays a `WidthMode` string; new callbacks can read the canonical policy from the second argument for emoji-aware geometry.
   indent: Signal<number>;   // The horizontal cell offset (shared with the owned horizontal scroll bar's value).
   focused: Signal<number>;   // The focused (highlighted) display index (shared with the vertical scroll bar's value).
   selected: Signal<number>;   // The selected (chosen) display index (`-1` = none).

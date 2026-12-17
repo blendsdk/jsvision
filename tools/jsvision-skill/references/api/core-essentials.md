@@ -284,6 +284,14 @@ Lone-`ESC` disambiguation window, in milliseconds — the recommended delay befo
 const ESC_TIMEOUT_MS: 50
 ```
 
+## EmojiWidthMode
+
+Emoji-presentation width policy.
+
+```ts
+type EmojiWidthMode = 'narrow' | 'wide' | 'unknown'
+```
+
 ## EssentialsNotMetError
 
 Thrown when the terminal does not meet the SDK's runtime essentials, so the app must not start.
@@ -797,6 +805,17 @@ interface ResolveOptions {
 }
 ```
 
+## ResolvedTextWidthPolicy
+
+A normalized policy with both width fields resolved to concrete literals.
+
+```ts
+interface ResolvedTextWidthPolicy {
+  widthMode: WidthMode;   // Resolved width-resolution mode.
+  emoji: EmojiWidthMode;   // Resolved emoji-presentation width policy.
+}
+```
+
 ## Rgb
 
 RGB components, each an integer 0–255.
@@ -931,15 +950,16 @@ const SYNC_END: "\u001B[?2026l"
 A mutable 2-D grid of styled cells — the surface you draw a frame onto before handing it to serialize for painting.
 
 ```ts
-new ScreenBuffer(width: number, height: number, fill: Style & { char?: string }, widthMode: WidthMode = DEFAULT_WIDTH_MODE)
+new ScreenBuffer(width: number, height: number, fill: Style & { char?: string }, policy: WidthMode | TextWidthPolicy = DEFAULT_WIDTH_POLICY)
 // methods & signals:
 width: number
 height: number
 setWidthMode(widthMode: WidthMode): void
-set(x: number, y: number, char: string, style: Style, widthMode: WidthMode = this.activeWidthMode): void
+setTextWidthPolicy(policy: WidthMode | TextWidthPolicy): void
+set(x: number, y: number, char: string, style: Style, policy: WidthMode | TextWidthPolicy = this.activeTextWidthPolicy): void
 get(x: number, y: number): Cell | undefined
 fillRect(x: number, y: number, w: number, h: number, char: string, style: Style): void
-text(x: number, y: number, str: string, style: Style, widthMode: WidthMode = this.activeWidthMode): number
+text(x: number, y: number, str: string, style: Style, policy: WidthMode | TextWidthPolicy = this.activeTextWidthPolicy): number
 box(x: number, y: number, w: number, h: number, style: Style, variant: 'single' | 'double' = 'single', title?: string): void
 shadow(x: number, y: number, w: number, h: number, style: Style): void
 rows(): readonly Cell[][]
@@ -1018,6 +1038,17 @@ Options for createTerminalQuery.
 interface TerminalQueryOptions {
   input?: NodeJS.ReadableStream;   // Stream to read terminal responses from. Default: `process.stdin`.
   output?: NodeJS.WritableStream;   // Stream to write query requests to. Default: `process.stdout`.
+}
+```
+
+## TextWidthPolicy
+
+Explicit text-width policy combining the East-Asian width mode with the emoji-presentation width policy.
+
+```ts
+interface TextWidthPolicy {
+  widthMode?: WidthMode;   // Width-resolution mode for East-Asian Ambiguous code points; defaults to `'wcwidth'`.
+  emoji?: EmojiWidthMode;   // Emoji-presentation width policy; defaults to `'unknown'` (wide-compatible, 2 columns).
 }
 ```
 
@@ -1196,7 +1227,7 @@ Unicode rendering capabilities.
 interface UnicodeCaps {
   utf8: boolean;   // Whether the terminal/process locale supports UTF-8 text output.
   widthMode: 'wcwidth' | 'ambiguous-wide';   // Cluster-width policy consumed by JSVision's grapheme measurement, layout, cells, and rendering controls.
-  emoji: 'narrow' | 'wide' | 'unknown';   // Advisory detected emoji-width metadata. It is exposed for policy and diagnostics but is not consumed by the renderer, which measures clusters by grapheme width and `widthMode`.
+  emoji: 'narrow' | 'wide' | 'unknown';   // Emoji-presentation width policy consumed by JSVision's shared text-width policy. `'narrow'` measures emoji-presentation clusters as one cell; `'wide'` and `'unknown'` measure them as two cells (the wide-compatible fallback). No live probe infers emoji width: refine it through capability overrides or pass a caller `TextWidthPolicy`.
 }
 ```
 
@@ -1337,10 +1368,10 @@ boundPasteText(text: string, capBytes = PASTE_CAP_BYTES): BoundedPasteText
 
 ## charWidth
 
-Display width of a Unicode code point under strict Unicode 15.1 width tables.
+Display width of a Unicode code point under strict Unicode 15.1 width tables and an optional text width policy.
 
 ```ts
-charWidth(codepoint: number, widthMode: WidthMode = 'wcwidth'): 0 | 1 | 2
+charWidth(codepoint: number, policy: WidthMode | TextWidthPolicy = 'wcwidth'): 0 | 1 | 2
 ```
 
 ## classicTheme
@@ -1561,10 +1592,10 @@ graphemeSegments(text: string): Iterable<GraphemeSegment>
 
 ## graphemeWidth
 
-Display width of one grapheme cluster under the given width mode.
+Display width of one grapheme cluster under the given width policy.
 
 ```ts
-graphemeWidth(cluster: string, widthMode: WidthMode = 'wcwidth'): 0 | 1 | 2
+graphemeWidth(cluster: string, policy: WidthMode | TextWidthPolicy = 'wcwidth'): 0 | 1 | 2
 ```
 
 ## gruvboxDarkTheme
@@ -1743,6 +1774,14 @@ Detect the running terminal's capabilities **asynchronously**, additionally prob
 resolveCapabilitiesAsync(options: ResolveOptions = {}): Promise<CapabilityResolution>
 ```
 
+## resolveTextWidthPolicy
+
+Normalize a legacy width-mode string or a TextWidthPolicy object into concrete policy values.
+
+```ts
+resolveTextWidthPolicy(policy?: WidthMode | TextWidthPolicy | null): ResolvedTextWidthPolicy
+```
+
 ## rgb256
 
 Reference RGB for xterm-256 palette index `n` (0–255): the 16 base colors (0–15), the 6×6×6 cube (16–231), then the 24-step gray ramp (232–255).
@@ -1825,10 +1864,10 @@ const solsticeTheme: Theme
 
 ## stringWidth
 
-Display width of a string, measured in whole grapheme clusters.
+Display width of a string, measured in whole grapheme clusters under a text width policy.
 
 ```ts
-stringWidth(text: string, widthMode: WidthMode = 'wcwidth'): number
+stringWidth(text: string, policy: WidthMode | TextWidthPolicy = 'wcwidth'): number
 ```
 
 ## styleKey

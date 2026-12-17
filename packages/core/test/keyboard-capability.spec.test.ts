@@ -209,9 +209,7 @@ test('ST-8: shipped guides and generated API/skill surfaces state the verified c
 
   const profileSource = readFileSync(new URL('../src/engine/capability/profile.ts', import.meta.url), 'utf8');
   expect(profileSource).toMatch(/Cluster-width policy consumed[\s\S]{0,200}rendering controls/);
-  expect(profileSource).toMatch(
-    /Emoji-presentation width policy consumed[\s\S]{0,300}(?:narrow|wide|unknown)/,
-  );
+  expect(profileSource).toMatch(/Emoji-presentation width policy consumed[\s\S]{0,300}(?:narrow|wide|unknown)/);
   expect(profileSource).toMatch(
     /not whether the host enabled a protocol[\s\S]{0,600}enable_kitty_keyboard=true[\s\S]{0,400}Windows Terminal Kitty support is 1\.25\+[\s\S]{0,400}iTerm2 is approximately 3\.5\+[\s\S]{0,400}Alacritty is 0\.13\+/,
   );
@@ -233,5 +231,5 @@ test('ST-8: shipped guides and generated API/skill surfaces state the verified c
   );
   expect(skillApi).toMatch(/## KeyboardCaps[\s\S]{0,1200}Whether Kitty keyboard protocol support is advertised/);
   expect(skillApi).toMatch(/## UnicodeCaps[\s\S]{0,1200}Cluster-width policy consumed/);
-  expect(skillApi).toMatch(/## UnicodeCaps[\s\S]{0,1200}not consumed by the renderer/);
+  expect(skillApi).toMatch(/## UnicodeCaps[\s\S]{0,1200}Emoji-presentation width policy consumed/);
 });

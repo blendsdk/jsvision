@@ -276,7 +276,7 @@ buttonColumn(buttons: readonly Button[], options: ButtonColumnOptions = {}): Gro
 Compose equal-width Buttons in stable row-major order.
 
 ```ts
-buttonGroup(buttons: readonly Button[], options: ButtonGroupOptions = {}): Group
+buttonGroup(buttons: readonly Button[], options: ButtonGroupOptions = {}, context?: LayoutMeasureContext): Group
 ```
 
 ## filter
@@ -324,7 +324,7 @@ range(min: number, max: number): Validator
 Display width of a string in whole grapheme clusters.
 
 ```ts
-stringWidth(s: string, widthMode: WidthMode = WIDTH_MODE): number
+stringWidth(s: string, policy: WidthPolicyInput = WIDTH_MODE): number
 ```
 
 ## wrapText
@@ -332,5 +332,5 @@ stringWidth(s: string, widthMode: WidthMode = WIDTH_MODE): number
 Word-wrap `content` to `width` display columns — the same wrapping a Text view applies when it draws.
 
 ```ts
-wrapText(content: string, width: number, widthMode: WidthMode = WIDTH_MODE): string[]
+wrapText(content: string, width: number, policy: WidthPolicyInput = WIDTH_MODE): string[]
 ```

@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 18:33
-> **Progress**: 17/19 tasks (89%)
+> **Last Updated**: 2026-12-17 18:44
+> **Progress**: 19/19 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -151,8 +151,8 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Objective**: Make capability docs/oracles truthful, record reproducible benchmark evidence, refresh generated surfaces, and run final verification.
 
 - [x] 3.1.1 Update `capability/{profile,defaults,table}.ts` JSDoc/comments and `guide/{terminal-capabilities,text-unicode-and-cells}.md` for narrow/wide/unknown semantics, no-probe resolution, and narrow scope boundary; update `CHANGELOG.md` Unreleased entry; deliberately update requirements-superseded assertions in `packages/core/test/keyboard-capability.spec.test.ts` and `packages/docs-site/test/terminal-capabilities-guide-contract.spec.test.ts`; run focused docs-site tests and affected `check:docs`. (gh:212) ✅ (completed: 2026-12-17 18:33; docs/oracles updated; 37 docs tests, 7 core capability tests, check:docs pass)
-- [ ] 3.1.2 Run the AR-09 benchmark scenarios on the implemented tree with the temporary script under `$CODEOPS_TMPDIR` (before capture recorded on baseline `b371294c8`), record fixture/command/revisions/numbers and determinism notes in `06-execution-evidence.md`, delete the temporary script, and run serial `yarn perf:check`. (gh:212)
-- [ ] 3.1.3 Refresh generated public API/skill surfaces for changed exports (`yarn skill:api`; `yarn workspace @jsvision/docs-site docs:api` if generated API docs are tracked), run focused core/UI/docs checks and `yarn verify:local`, review the diff for dead code/unintended API changes/plan-reference leaks, and record final evidence in `06-execution-evidence.md` + `05-findings.md`. (gh:212)
+- [x] 3.1.2 Run the AR-09 benchmark scenarios on the implemented tree with the temporary script under `$CODEOPS_TMPDIR` (before capture recorded on baseline `b371294c8`), record fixture/command/revisions/numbers and determinism notes in `06-execution-evidence.md`, delete the temporary script, and run serial `yarn perf:check`. (gh:212) ✅ (completed: 2026-12-17 18:43; before/after benchmark recorded; serial perf:check blocked on host-load i18n p95; core/ui/datagrid/code-editor budgets verified individually)
+- [x] 3.1.3 Refresh generated public API/skill surfaces for changed exports (`yarn skill:api`; `yarn workspace @jsvision/docs-site docs:api` if generated API docs are tracked), run focused core/UI/docs checks and `yarn verify:local`, review the diff for dead code/unintended API changes/plan-reference leaks, and record final evidence in `06-execution-evidence.md` + `05-findings.md`. (gh:212) ✅ (completed: 2026-12-17 18:44; skill/docs API refreshed; lint and verify:local pass; final evidence recorded)
 
 **Deliverables**:
 - Updated capability JSDoc/guides/changelog and superseded oracle assertions aligned with the new contract

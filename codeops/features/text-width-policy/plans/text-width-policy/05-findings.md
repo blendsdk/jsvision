@@ -32,3 +32,4 @@
 - Phase 1 independent correctness review: RV-001 (major regional-indicator wide/unknown charWidth contract), RV-002/RV-003 (minor JSDoc/allocations).
 - Phase 1 independent performance audit: PE-001/PE-002 (major per-call policy allocation and per-cell buffer re-resolution), PE-003/PE-004 (minor lazy segmentation and cache-key allocation).
 - Scoped re-review: FIXED — all Phase 1 findings RV-001–RV-003 and PE-001–PE-004 verified resolved; no new critical/major findings (non-blocking note: uncached boundary/partial scans re-segment by design).
+- Phase 2 correctness review: RV-001–RV-006; performance audit PE-001–PE-003. All actionable findings fixed in `5a4ca7221`; scoped re-review found RV-R-001 (dialog button-band policy mismatch) and RV-R-002 (editor indicator refresh), fixed in `4a5ae1d32`; final affected UI suite 35 files / 275 tests, core 133 files / 908 tests pass.
