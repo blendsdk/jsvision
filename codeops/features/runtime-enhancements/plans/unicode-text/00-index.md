@@ -70,16 +70,18 @@ nextGraphemeBoundary('a👨‍👩‍👧b', 1);      // index of 'b' (after the
 
 | Decision | Outcome |
 |---|---|
-| Segmentation/width data | One core `Intl.Segmenter` + checked-in Unicode 15.1 tables from dev-only generator |
-| Cell model | One cell unit per grapheme cluster; wide cluster = lead + continuation; fallback pad preserves width |
-| Width mode | Optional trailing `widthMode` + `LayoutMeasureContext` from caps; standalone default `wcwidth` |
-| Input indices | Public `caretPos`/`selection` remain UTF-16 offsets at cluster boundaries; `maxLength` UTF-16 cap without partial clusters |
-| Scope boundary | UI editor segment helper delegates to core; no code-editor public changes |
+| Segmentation/width data | One core `Intl.Segmenter` + checked-in strict Unicode 15.1 W/F/A + zero-width/emoji property tables from dev-only generator (no coarse hand overrides); `charWidth(codepoint, widthMode = 'wcwidth')` |
+| Cell model | One cell unit per grapheme cluster; wide cluster = lead + continuation; fallback pad preserves width; width-0 `set()` is a no-op and leading marks are dropped in text writes |
+| Width mode | Optional trailing `widthMode` + `LayoutMeasureContext` from caps; standalone default `wcwidth`; `ScreenBuffer` constructor/setter policy; `RenderRoot.setCaps` requests relayout when `widthMode` changes |
+| Input indices | Public `caretPos`/`selection` remain UTF-16 offsets at cluster boundaries; `maxLength` UTF-16 cap without partial clusters; scroll/mouse use display columns and cluster starts |
+| Scope boundary | UI editor segment helper delegates to core; optional width-mode threading in editor geometry helpers; no code-editor public or navigation changes |
+| Test/docs boundary | Existing component spec oracles stay valid; the requirements-superseded docs-site Unicode guide spec/impl oracle and component limitation pages are deliberately updated with the guide/lab work |
 
 ## Specialist Agents
 
 **None** — no specialist gap: existing `Intl.Segmenter` and editor/Input tests establish the
-pattern. Evidence: `packages/ui/src/editor/buffer/segment.ts:11`,
+pattern; the protocol/text-corpus details are covered by the compiler-and-language domain lens.
+Evidence: `packages/ui/src/editor/buffer/segment.ts:11`,
 `packages/ui/src/editor/buffer/navigate.ts`, `packages/core/test/render-width.impl.test.ts`,
 `packages/ui/test/wrap-text.spec.test.ts`, `controls.input-selection.spec.test.ts`.
 
@@ -88,11 +90,18 @@ pattern. Evidence: `packages/ui/src/editor/buffer/segment.ts:11`,
 - `packages/core/src/engine/render/width.ts`, `buffer.ts`, `serialize.ts`, `glyphs.ts`
 - `packages/core/src/engine/text/` (new), `packages/core/scripts/` (new dev generator)
 - `packages/core/src/engine/index.ts`
-- `packages/ui/src/controls/measure.ts`, `text.ts`, `button.ts`, `label.ts`, `switch.ts`, `slider.ts`
+- `packages/ui/src/controls/measure.ts`, `text.ts`, `button.ts`, `switch.ts`, `button-group.ts`,
+  `input*.ts`; audited non-measuring `label.ts`/`slider.ts`
 - `packages/ui/src/view/draw-context.ts`, `render-root.ts`, `view.ts`, `reflow.ts`
 - `packages/ui/src/layout/types.ts`, `measure.ts`, `layout.ts`, `index.ts`
-- `packages/ui/src/controls/input*.ts`
-- `packages/ui/src/editor/buffer/segment.ts`
-- `packages/docs-site/guide/text-unicode-and-cells.md` and cell-width lab fixture/copy
+- `packages/ui/src/surface/surface.ts`, `feedback/progress-bar.ts`, `date/calendar-metrics.ts`,
+  `date/calendar.ts`, `status/status-item.ts`, `editor/format.ts`, `editor/dialogs.ts`,
+  `editor/buffer/navigate.ts`, `editor/buffer/segment.ts`
+- `packages/ui/src/dialog/message-box.ts`, `window/frame.ts`, `tabs/tab-strip.ts`,
+  `group-box/group-box.ts`, `table/data-grid.ts`, `table/grid-rows.ts`
+- `packages/docs-site/guide/text-unicode-and-cells.md`, its cell-width lab fixture/copy,
+  `packages/docs-site/components/controls/text.md`, `components/controls/input.md`, and the
+  deliberate requirements-driven updates to
+  `packages/docs-site/test/text-unicode-and-cells-guide.spec.test.ts` and `.impl.test.ts`
 - `packages/ui/src/index.ts`, `packages/ui/test/wrap-text.impl.test.ts`,
   `controls.input-selection.impl.test.ts`, new spec/impl test files below

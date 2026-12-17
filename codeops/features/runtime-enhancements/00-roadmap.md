@@ -3,8 +3,8 @@
 > **Feature-Set**: Runtime Enhancements
 > **Status**: In Progress
 > **Created**: 2026-12-17
-> **Last Updated**: 2026-12-17 11:35
-> **Progress**: 1 / 3 RDs implemented (2 plans created)
+> **Last Updated**: 2026-12-17 13:10
+> **Progress**: 1 / 3 RDs implemented (1 plan preflighted, 1 plan created)
 > **CodeOps Artifact Schema**: 1
 
 Improvements selected from the `@jsvision/core` + `@jsvision/ui` review: single-owner frame
@@ -20,7 +20,7 @@ keyboard protocol with truthful capability detection.
 | ID | Title | RD | Plan | Stage | Status | Last Updated | Notes |
 |----|-------|----|------|-------|--------|--------------|-------|
 | RD-01 | Render pipeline performance & single-owner frame output | [RD-01](requirements/RD-01-render-pipeline-performance.md) | [render-pipeline](plans/render-pipeline/00-index.md) | Done | ✅ | 2026-12-17 | Preflight passed; 13/13 tasks complete; core snapshot/serializer/host seam + UI RenderRoot/run integration; reviews resolved, perf checks green |
-| RD-02 | Unicode grapheme text, width mode & Input correctness | [RD-02](requirements/RD-02-unicode-grapheme-text.md) | [unicode-text](plans/unicode-text/00-index.md) | Plan Created | 📋 | 2026-12-17 | 15 tasks; core grapheme/width tables, UI layout width mode, grapheme-aware Input |
+| RD-02 | Unicode grapheme text, width mode & Input correctness | [RD-02](requirements/RD-02-unicode-grapheme-text.md) | [unicode-text](plans/unicode-text/00-index.md) | Plan Preflighted | 🔬 | 2026-12-17 | Preflight passed (12 findings resolved, 0 new in re-scan); 15 tasks; core grapheme/width tables, UI layout width mode, grapheme-aware Input |
 | RD-03 | Enhanced keyboard protocol & capability truth | [RD-03](requirements/RD-03-keyboard-protocol-capability-truth.md) | [keyboard-protocol](plans/keyboard-protocol/00-index.md) | Plan Created | 📋 | 2026-12-17 | 14 tasks; opt-in Kitty/modifyOtherKeys, decoder grammars, probe/table/docs truth |
 
 ## Requirements documents

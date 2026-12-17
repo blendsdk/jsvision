@@ -26,55 +26,71 @@ AR-01)*
     space-delimited word semantics for ASCII;
   - delete/backspace remove the previous/next whole cluster (or selection); `selection` deletes
     exact cluster-aligned range;
-  - `maxLength` remains a UTF-16 code-unit cap: insertion candidate/fill is accepted or
-    truncated only at whole cluster boundaries; a cluster that would exceed the cap is rejected
-    without storing partial surrogate/cluster;
+  - `maxLength` remains a UTF-16 code-unit cap: preserve existing HR-58 truncate-and-accept-what-fits
+    behavior, but truncate only at whole-cluster boundaries; a typed/pasted cluster that would
+    cross the cap is omitted whole (never store a partial surrogate/cluster); validator/fill output
+    truncated to the cap drops an incomplete trailing cluster;
   - paste iterates grapheme clusters; sanitizes tab/CR/LF→space and drops other C0/DEL inside each
     cluster; calls validator/fill with each whole cluster; preserves per-cluster drop/accept behavior
     for invalid/over-cap clusters;
   - `Input` state (`curPos`, `selStart`, `selEnd`, `anchor`) remains UTF-16 boundaries; all state
     writes clamp to cluster boundaries and refresh `hasSelection` as before.
-- Rendering (`paintInput`, `displayedPos`, `glyphAt`, `canScrollRight`, `desiredCaret`,
-  `adjustScroll`):
+- Rendering and mouse/scroll (`paintInput`, `displayedPos`, `glyphAt`, `canScrollRight`,
+  `desiredCaret`, `adjustScroll`, and `Input`'s `handleMouse`/`posFromMouse`/`caretCell` paths):
   - compute display columns with active width mode (`ctx.caps.unicode.widthMode`, default
-    `wcwidth`); horizontal viewport scroll tracks display/cluster position so wide clusters are not
-    sliced by the left/right edge or arrows;
+    `wcwidth`); `displayedPos(pos)` returns the 0-based display column of a cluster-boundary index;
+  - keep protected `firstPos` as the horizontal-scroll offset measured in **display columns**, always
+    aligned to a cluster start (not a UTF-16 index); `adjustScroll`, `caretCell`, `desiredCaret`,
+    and edge-arrow clicks update it in whole-cluster display steps so wide clusters are never
+    sliced by the left/right edge or arrows; update `InputPaintState.firstPos` docs accordingly
+    (protected/internal only; no public API change);
   - draw visible text by cluster cells; selection band covers full cluster/display cells; caret
     reverses the cell under it; placeholder clips by cell width;
-  - mouse column maps to the cluster displayed at that cell, clamped to bounds; click/drag/select-all
-    follow existing semantics.
+  - map a mouse column to the UTF-16 start boundary of the cluster displayed at that cell (lead and
+    continuation cells of a wide cluster both resolve to that cluster's start; cells past the last
+    cluster clamp to `value.length`); columns 0 and `w-1` remain arrow gutters per existing
+    semantics; click/drag/select-all follow existing semantics.
 
 ## Implementation Details
 
 - Public `Input` APIs unchanged: `selection`/`caretPos` return UTF-16 boundary offsets; `value`
   signal receives exact valid strings; `hasSelection`/`valid`/`invalid` unchanged.
-- `insertFilled` keeps signature and validator contract; appends fill output safely (if fill returns
-  partial surrogate/cluster? treat fill as trusted validator output but still cap at cluster
-  boundaries; document).
+- `insertFilled` keeps signature and validator contract; validator `fill` output is treated as
+  trusted content, validated as before, and truncated at whole-cluster boundaries when it exceeds
+  `maxLength` (the typed caret advancement rule remains unchanged; an incomplete trailing cluster
+  from truncation is dropped).
 - Word deletion remains space-delimited as pinned by current tests; no word-boundary behavior
   change for ASCII; cluster boundary stepping prevents splitting non-ASCII words.
-- `Input` placeholder/`paintInput` width math uses display columns; scroll offset is internally
-  display/cluster based (protected fields only; no public API change). Tests checking `firstPos`
-  indirectly via rendered arrows retain behavior.
+- `Input` placeholder/`paintInput` width math uses display columns; `firstPos` is display-column
+  scroll state aligned to cluster boundaries (protected fields only; no public API change). Tests
+  checking `firstPos` indirectly via rendered arrows retain behavior for ASCII and are extended for
+  wide clusters per the mapping above; existing pure-helper impl tests updated for the new
+  `mousePos`/display-column inputs.
+- `Input` state clamping also applies on external value-signal updates so `curPos`/`selStart`/
+  `selEnd`/`anchor` never land inside a cluster.
 - Editor `packages/ui/src/editor/buffer/segment.ts` reuse is internal; its existing editor tests
-  remain oracle.
+  remain oracle. Editor geometry helpers accept optional width mode where callers have caps; no
+  editor navigation behavior rewrite.
 
 ## Error Handling
 
 | Error Case | Handling Strategy | AR Ref |
 |---|---|---|
 | Backspace/Delete on emoji/ZWJ/combining | Remove whole cluster; never leave lone surrogate/partial cluster | Plan AR-05 |
-| `maxLength` boundary inside cluster/surrogate | Reject/truncate whole cluster; value remains valid UTF-16 | Plan AR-05 |
+| `maxLength` boundary inside cluster/surrogate | Truncate/omit whole cluster at a cluster boundary; preserve HR-58 accept-what-fits; value remains valid UTF-16 | Plan AR-05 |
 | Validator rejects cluster/selection edit | Leave value/caret/selection unchanged | Plan AR-05 |
-| Paste with controls/over-cap/invalid cluster | Sanitize whole cluster; drop invalid/over-cap per existing semantics | Plan AR-05 |
-| Wide/combining cluster at viewport edge | Do not split cell; scroll/clip via display columns | Plan AR-05 |
-| Mouse column over continuation/wide cell | Resolve to that cluster boundary, clamp to [0,length] | Plan AR-05 |
+| Paste with controls/over-cap/invalid cluster | Sanitize whole cluster; drop invalid/over-cap clusters per existing semantics | Plan AR-05 |
+| Wide/combining cluster at viewport edge | Do not split cell; scroll/clip via display columns; arrow click scrolls a whole cluster | Plan AR-05 |
+| Mouse column over lead/continuation cell | Resolve to the displayed cluster's start boundary; clamp to `[0,value.length]`; past-end cells clamp to end | Plan AR-05 |
 | Lone surrogate in bound value | Treat as single-unit cluster at boundaries; rendering sanitizes as before | Plan AR-05 |
 
 ## Testing Requirements
 
 UI `input-unicode.spec.test.ts` covers cluster navigation/delete/selection/copy-cut/paste/validators/
-maxLength/render/caret/mouse/scroll with emoji, ZWJ, combining, wide CJK, and placeholders.
-`input-unicode.impl.test.ts` covers hostile strings, custom validators/fill, scroll edges, bounds,
-and existing ASCII behavior compatibility. Existing Input specs remain green; existing impl tests
-that pin the old limitation are updated deliberately.
+maxLength (including HR-58 fill truncation at cluster boundaries)/render/caret/mouse/scroll with
+emoji, ZWJ, combining, wide CJK, and placeholders, including lead/continuation mouse clicks and
+display-column arrow steps. `input-unicode.impl.test.ts` covers hostile strings, custom
+validators/fill, scroll edges, bounds, and existing ASCII behavior compatibility. Existing Input
+specs remain green; existing impl tests that pin the old limitation are updated deliberately; the
+docs-site Unicode guide/component docs and its guide spec/impl oracle are updated in Phase 3 per
+07.
