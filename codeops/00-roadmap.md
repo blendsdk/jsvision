@@ -1,8 +1,8 @@
 # Portfolio Roadmap: Ink
 
 > **Status**: Active
-> **Last Updated**: 2026-12-17 17:10
-> **Features**: 3 / 5 done — 8 completed features were archived on 2026-07-21, leaving `bun-runtime` and `docs-website` active while `runtime-enhancements`, `width-mode-propagation`, and `occluded-damage-tracking` are complete (plus `kanban-app`, a parked exploration with no roadmap, and the `_maintenance` feature). Deferred datagrid follow-ons (CSV/paste import · windowed-source row export · treeshake check) and the layout-DSL follow-on GH #131 now live on their archived roadmaps
+> **Last Updated**: 2026-12-17 17:48
+> **Features**: 3 / 6 done — 8 completed features were archived on 2026-07-21, leaving `bun-runtime`, `docs-website`, and `text-width-policy` active while `runtime-enhancements`, `width-mode-propagation`, and `occluded-damage-tracking` are complete (plus `kanban-app`, a parked exploration with no roadmap, and the `_maintenance` feature). Deferred datagrid follow-ons (CSV/paste import · windowed-source row export · treeshake check) and the layout-DSL follow-on GH #131 now live on their archived roadmaps
 > **CodeOps Skills Version**: 3.0.0
 
 ## Legend
@@ -18,6 +18,7 @@
 | runtime-enhancements | [→](features/runtime-enhancements/00-roadmap.md) | RD-01 ✅ Done (render pipeline) · RD-02 ✅ Done (Unicode text & Input) · RD-03 ✅ Done (keyboard protocol & capability truth) | 3/3 RDs | ✅ | 2026-12-17 |
 | width-mode-propagation | [→](features/width-mode-propagation/00-roadmap.md) | GH #213 ✅ Done (datagrid + code-editor active width-mode propagation) | 1/1 issue | ✅ | 2026-12-17 |
 | occluded-damage-tracking | [→](features/occluded-damage-tracking/00-roadmap.md) | T-01 ✅ Done (gh:215 occluded-window damage tracking) | 1/1 issue | ✅ | 2026-12-17 |
+| text-width-policy | [→](features/text-width-policy/00-roadmap.md) | RD-01 🔄 Executing (gh:212 emoji width policy + bounded text measurement cache) | 0/1 RDs | 🔄 | 2026-12-17 |
 
 ## Archived
 
