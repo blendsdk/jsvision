@@ -131,7 +131,8 @@ export function sortRowsMulti<T>(
  * @param k The single active sort key.
  * @returns The next key list for a header click.
  * @example
- * cycleSole({ columnId: 'name', dir: 'asc' }); // [{ columnId: 'name', dir: 'desc' }]
+ * import { cycleSole } from './sort.js';
+ * const next = cycleSole({ columnId: 'name', dir: 'asc' }); // [{ columnId: 'name', dir: 'desc' }]
  */
 export function cycleSole(k: SortKey): SortKey[] {
   return k.dir === 'asc' ? [{ ...k, dir: 'desc' }] : [];
@@ -144,7 +145,8 @@ export function cycleSole(k: SortKey): SortKey[] {
  * @param idx The clicked key's index.
  * @returns The next key list.
  * @example
- * cycleAt([{ columnId: 'a', dir: 'asc' }, { columnId: 'b', dir: 'asc' }], 0);
+ * import { cycleAt } from './sort.js';
+ * const next = cycleAt([{ columnId: 'a', dir: 'asc' }, { columnId: 'b', dir: 'asc' }], 0);
  */
 export function cycleAt(keys: SortKey[], idx: number): SortKey[] {
   const k = keys[idx];
@@ -160,7 +162,8 @@ export function cycleAt(keys: SortKey[], idx: number): SortKey[] {
  * @param dir The requested direction.
  * @returns The next key list.
  * @example
- * withKeyDir([{ columnId: 'a', dir: 'asc' }], 'b', 'desc');
+ * import { withKeyDir } from './sort.js';
+ * const next = withKeyDir([{ columnId: 'a', dir: 'asc' }], 'b', 'desc');
  */
 export function withKeyDir(keys: SortKey[], columnId: string, dir: SortDir): SortKey[] {
   const idx = keys.findIndex((k) => k.columnId === columnId);

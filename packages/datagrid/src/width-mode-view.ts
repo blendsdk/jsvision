@@ -14,7 +14,8 @@ export class WidthModeGroup extends Group {
    *
    * @returns The active width mode (`'wcwidth'` or `'ambiguous-wide'`).
    * @example
-   * const grid: WidthModeGroup = new Group() as WidthModeGroup;
+   * import { WidthModeGroup } from './width-mode-view.js';
+   * const grid = new WidthModeGroup();
    * grid.widthMode; // 'wcwidth'
    */
   get widthMode(): WidthMode {

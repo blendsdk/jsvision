@@ -224,15 +224,6 @@ function maskedSet(
  *                 Optional, default `false`, so callers that don't reveal accelerators (and bare
  *                 test-constructed contexts) are unaffected.
  * @returns A `DrawContext` whose writes are offset to `viewRect` and clipped to `clip`.
- * @example
- * import { makeDrawContext } from '@jsvision/ui';
- * import { ScreenBuffer, defaultTheme, resolveCapabilities } from '@jsvision/core';
- *
- * const caps = resolveCapabilities({ env: {}, platform: 'linux' }).profile;
- * const buffer = new ScreenBuffer(10, 2, { fg: 'default', bg: 'default' });
- * const rect = { x: 0, y: 0, width: 10, height: 2 };
- * const ctx = makeDrawContext(buffer, rect, rect, defaultTheme, caps);
- * ctx.text(0, 0, 'hello');
  */
 export function makeDrawContext(
   buffer: ScreenBuffer,
