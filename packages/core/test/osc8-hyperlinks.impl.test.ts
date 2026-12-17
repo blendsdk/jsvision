@@ -137,6 +137,14 @@ test('blank/orphan repair clears stale links and empty link strings clear on wri
   expect(buf.rows()[0]?.[0]?.link).toBeUndefined();
 });
 
+test('constructor fill style applies a sanitized link to initial cells', () => {
+  const filled = new ScreenBuffer(2, 1, { ...STYLE, link: ` ${URL_A} ` });
+  expect(filled.get(0, 0)?.link).toBe(URL_A);
+  expect(filled.get(1, 0)?.link).toBe(URL_A);
+  const invalid = new ScreenBuffer(1, 1, { ...STYLE, link: 'javascript:alert(1)' });
+  expect(invalid.get(0, 0)?.link).toBeUndefined();
+});
+
 test('copyFrom copies links without changing the target width policy', () => {
   const source = blank(4);
   source.text(0, 0, 'Li', { ...STYLE, link: URL_A });

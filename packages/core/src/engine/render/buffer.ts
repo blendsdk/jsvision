@@ -10,7 +10,7 @@
  * emoji-presentation clusters as one width-1 cell; the buffer's active
  * {@link TextWidthPolicy} governs writes, fills, box titles, per-call overrides,
  * and cloning. Styles with a `link` attach validated URLs to written cells; plain
- * writes, blanked orphans, and resets clear stale links.
+ * writes and blank/orphan repairs clear stale links.
  *
  * The buffer is pure data + geometry: it knows display width but not terminal
  * capabilities. Capability-driven behavior (color depth, glyph fallback,
@@ -144,9 +144,10 @@ export class ScreenBuffer {
     this.activeTextWidthPolicy = resolveTextWidthPolicy(policy);
     const char = fill.char ?? ' ';
     const attrs = fill.attrs ?? Attr.none;
+    const link = sanitizeHyperlinkUrl(fill.link);
     this.cells = new Array(this.width * this.height);
     for (let i = 0; i < this.cells.length; i += 1) {
-      this.cells[i] = { char, fg: fill.fg, bg: fill.bg, attrs, width: 1 };
+      this.cells[i] = { char, fg: fill.fg, bg: fill.bg, attrs, width: 1, link };
     }
     cellStorage.set(this, this.cells);
   }
