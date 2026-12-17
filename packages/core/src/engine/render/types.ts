@@ -54,6 +54,11 @@ export interface Style {
   readonly bg: Color;
   /** Attribute bitmask; defaults to `Attr.none`. */
   readonly attrs?: AttrMask;
+  /**
+   * Optional OSC 8 hyperlink target for written cells. URLs are validated and sanitized at the
+   * write boundary; empty, invalid, or unsupported values clear the link and render plain text.
+   */
+  readonly link?: string;
 }
 
 /**
@@ -67,4 +72,6 @@ export interface Cell {
   attrs: AttrMask;
   /** Display width: 1 = normal, 2 = lead of a wide glyph, 0 = trailing continuation. */
   width: 0 | 1 | 2;
+  /** Optional sanitized OSC 8 target URL; absent or `undefined` means no hyperlink. */
+  link?: string;
 }

@@ -70,6 +70,7 @@ export {
   defaultEncodeStyle,
   fallbackGlyph,
   hyperlink,
+  sanitizeHyperlinkUrl,
   setClipboard,
   setTitle,
   bell,

@@ -22,7 +22,7 @@ function caps(override: DeepPartial<CapabilityProfile> = {}): CapabilityProfile 
   return resolveCapabilities({ env: {}, platform: 'linux', override }).profile;
 }
 function linkedCaps(sync2026 = false): CapabilityProfile {
-  return caps({ osc: { hyperlink8: true }, sync2026 });
+  return caps({ osc: { hyperlink8: true }, sync2026, unicode: { utf8: true } });
 }
 function blank(w: number, h = 1): ScreenBuffer {
   return new ScreenBuffer(w, h, { fg: 'default', bg: 'default' });

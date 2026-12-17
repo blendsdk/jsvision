@@ -5,19 +5,32 @@
  * `serialize(current, previous, options)` emits only the cells that changed,
  * coalesces adjacent same-style changes into one styled run, and optionally wraps
  * the whole frame in synchronized-output markers so the terminal paints it
- * atomically. It is a pure function (no I/O, no state): you hold the previous frame
- * and perform the actual write. Bytes are proportional to the amount of change, and
- * two identical frames cost zero bytes.
+ * atomically. When `caps.osc.hyperlink8` is true, linked cells emit coalesced OSC 8
+ * open/close transitions around each linked run (closed before every style reset
+ * and frame end); unsupported terminals receive plain text with identical layout.
+ * It is a pure function (no I/O, no state): you hold the previous frame and perform
+ * the actual write. Bytes are proportional to the amount of change, and two
+ * identical frames cost zero bytes.
  */
 
 import { SGR_RESET, SYNC_BEGIN, SYNC_END, cursorTo } from './ansi.js';
 import { fallbackGlyph } from './glyphs.js';
+import { sanitizeHyperlinkUrl } from './osc.js';
 import type { AttrMask, Cell, Color } from './types.js';
 import { internalCells } from './buffer.js';
 import type { ScreenBuffer } from './buffer.js';
 import type { CapabilityProfile } from '../capability/index.js';
 import { encodeStyle } from '../color/index.js';
 import { stringWidth } from '../text/width.js';
+
+/** String Terminator that closes an OSC 8 frame. */
+const OSC8_ST = '\x1b\\';
+/** Close the active OSC 8 hyperlink. */
+const OSC8_CLOSE = `\x1b]8;;${OSC8_ST}`;
+/** Open an OSC 8 hyperlink to a validated URL. */
+function osc8Open(url: string): string {
+  return `\x1b]8;;${url}${OSC8_ST}`;
+}
 
 /**
  * Encodes a cell's foreground/background/attributes to an SGR escape sequence for
@@ -42,7 +55,14 @@ export const defaultEncodeStyle: StyleEncoder = encodeStyle;
 
 /** Whether two cells are visually identical (the damage-diff comparison). */
 function cellsEqual(a: Cell, b: Cell): boolean {
-  return a.char === b.char && a.fg === b.fg && a.bg === b.bg && a.attrs === b.attrs && a.width === b.width;
+  return (
+    a.char === b.char &&
+    a.fg === b.fg &&
+    a.bg === b.bg &&
+    a.attrs === b.attrs &&
+    a.width === b.width &&
+    a.link === b.link
+  );
 }
 
 /** Whether two cells share the same style (run-merge boundary). */
@@ -53,7 +73,9 @@ function sameStyle(a: Cell, b: Cell): boolean {
 /**
  * Build the ANSI string that turns `previous` into `current` (a damage diff). When
  * `previous` is `null`, or its dimensions differ from `current` (e.g. after a
- * resize), the baseline is invalid and every cell is repainted.
+ * resize), the baseline is invalid and every cell is repainted. Link changes count
+ * as damage; OSC 8 open/close sequences are emitted only when `caps.osc.hyperlink8`
+ * is enabled and always close before style resets and frame end.
  *
  * @param current The frame to display.
  * @param previous The last displayed frame, or `null` for a full first paint.
@@ -82,6 +104,20 @@ export function serialize(current: ScreenBuffer, previous: ScreenBuffer | null, 
   const cells = internalCells(current);
   const sameDims = previous !== null && previous.width === width && previous.height === height;
   const prevCells = sameDims && previous ? internalCells(previous) : null;
+
+  // Sanitize stored links lazily once per unique raw value (defense in depth for directly mutated cells).
+  // Unsupported terminals treat every cell as unlinked so output degrades to plain text.
+  const hyperlinkSupported = caps.osc.hyperlink8;
+  const linkCache = new Map<string, string | undefined>();
+  const effectiveLink = (cell: Cell): string | undefined => {
+    if (!hyperlinkSupported) return undefined;
+    const raw = cell.link;
+    if (raw === undefined || raw === '') return undefined;
+    if (linkCache.has(raw)) return linkCache.get(raw);
+    const cleaned = sanitizeHyperlinkUrl(raw);
+    linkCache.set(raw, cleaned);
+    return cleaned;
+  };
 
   const customEncoder = options.encodeStyle;
   let cache: Map<string, string> | null = null;
@@ -124,12 +160,15 @@ export function serialize(current: ScreenBuffer, previous: ScreenBuffer | null, 
         const lead = cells[rowStart + x - 1];
         const cont = cell; // the changed continuation carries the new style
         const g = fallbackGlyph(lead.char, caps);
+        const link = effectiveLink(cont);
         body.push(cursorTo(y + 1, x)); // the lead column (x-1) → 1-based x
+        if (link !== undefined) body.push(osc8Open(link));
         body.push(encodeRun(cont.fg, cont.bg, cont.attrs));
         body.push(g);
         // Pad when a width-2 cluster fell back to a narrower substitute so its two-column footprint
         // (and the column math) still holds.
         if (g !== lead.char && stringWidth(g) < 2) body.push(' ');
+        if (link !== undefined) body.push(OSC8_CLOSE);
         body.push(SGR_RESET);
         x += 1;
         continue;
@@ -137,6 +176,7 @@ export function serialize(current: ScreenBuffer, previous: ScreenBuffer | null, 
 
       const runStart = x;
       const head = cell;
+      const headLink = effectiveLink(head);
       let glyphs = '';
       // When a wide glyph's ASCII fallback collapses to a single narrow char, its continuation cell
       // must be emitted as a space pad so the two-column footprint (and the column math) still holds.
@@ -145,6 +185,7 @@ export function serialize(current: ScreenBuffer, previous: ScreenBuffer | null, 
         const runCell = cells[rowStart + x];
         if (prevCells && cellsEqual(runCell, prevCells[rowStart + x])) break; // unchanged → run ends
         if (!sameStyle(runCell, head)) break; // style change → run ends
+        if (effectiveLink(runCell) !== headLink) break; // link change → run ends and closes
         if (runCell.width === 0) {
           // Continuation: the lead already emitted the wide glyph — but if that glyph fell back to a
           // single narrow char, emit a space pad here to preserve the two columns.
@@ -158,8 +199,10 @@ export function serialize(current: ScreenBuffer, previous: ScreenBuffer | null, 
         x += 1;
       }
       body.push(cursorTo(y + 1, runStart + 1));
+      if (headLink !== undefined) body.push(osc8Open(headLink));
       body.push(encodeRun(head.fg, head.bg, head.attrs));
       body.push(glyphs);
+      if (headLink !== undefined) body.push(OSC8_CLOSE);
       body.push(SGR_RESET);
     }
   }

@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 21:20
-> **Progress**: 1/18 tasks (6%)
+> **Last Updated**: 2026-12-17 21:22
+> **Progress**: 6/18 tasks (33%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -62,23 +62,23 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Objective**: Author the immutable core specification oracle before any implementation change.
 
 - [x] 1.1.1 `[spec-author]` Write `packages/core/test/osc8-hyperlinks.spec.test.ts` covering ST-1–ST-7: `sanitizeHyperlinkUrl` valid/invalid/hostile inputs and `hyperlink()` behavior, `Cell`/`Style` link writes/clears/wide sharing/clone/copyFrom, serializer capability gating, run coalescing, style/link/reset/wide/sync/frame-end close transitions, link changes/removals/overlap/out-of-order diffs, hostile/direct-mutation sanitization, and link-free byte parity. (gh:214) ✅ (completed: 2026-12-17 21:20; core OSC 8 spec oracle authored; baseline 53 tests pass)
-- [ ] 1.1.2 Run `packages/core/test/osc8-hyperlinks.spec.test.ts` and record the expected red failures before implementation. (gh:214)
+- [x] 1.1.2 Run `packages/core/test/osc8-hyperlinks.spec.test.ts` and record the expected red failures before implementation. (gh:214) ✅ (completed: 2026-12-17 21:20; red: 10 failed, 1 passed (link-free baseline))
 
 ### Step 1.2: Implementation
 
 **Reference**: `03-01-core-hyperlinks.md` §New Types/Interfaces/§URL validation/§Buffer link lifecycle/§Serializer contract · AR-02–AR-05
 **Objective**: Implement the shared URL boundary, link metadata writes/lifecycle, and capability-gated OSC 8 serializer.
 
-- [ ] 1.2.1 Add `sanitizeHyperlinkUrl` in `packages/core/src/engine/render/osc.ts`, route `hyperlink()` through it with JSDoc/examples, add optional `link?: string` to `Style`/`Cell` in `render/types.ts`, and export the helper from `render/index.ts` and `engine/index.ts`. (gh:214)
-- [ ] 1.2.2 Update `packages/core/src/engine/render/buffer.ts` so `set`/`text`/`fillRect`/`box`/`writeChrome` apply sanitized links, `blank`/orphan repair clear links, wide lead+continuation share links, `shadow` preserves colors-only behavior, and `clone`/`copyFrom` copy links; update JSDoc/examples. (gh:214)
-- [ ] 1.2.3 Update `packages/core/src/engine/render/serialize.ts` for link-aware damage equality and run grouping, capability-gated coalesced OSC 8 open/close per linked run, close before `SGR_RESET`/frame end/sync end, wide continuation link handling, and unchanged link-free output; update serializer JSDoc. (gh:214)
+- [x] 1.2.1 Add `sanitizeHyperlinkUrl` in `packages/core/src/engine/render/osc.ts`, route `hyperlink()` through it with JSDoc/examples, add optional `link?: string` to `Style`/`Cell` in `render/types.ts`, and export the helper from `render/index.ts` and `engine/index.ts`. (gh:214) ✅ (completed: 2026-12-17 21:22; URL helper, Cell/Style link, exports implemented; spec green)
+- [x] 1.2.2 Update `packages/core/src/engine/render/buffer.ts` so `set`/`text`/`fillRect`/`box`/`writeChrome` apply sanitized links, `blank`/orphan repair clear links, wide lead+continuation share links, `shadow` preserves colors-only behavior, and `clone`/`copyFrom` copy links; update JSDoc/examples. (gh:214) ✅ (completed: 2026-12-17 21:22; buffer link write/clear/wide/clone/copy implemented; spec green)
+- [x] 1.2.3 Update `packages/core/src/engine/render/serialize.ts` for link-aware damage equality and run grouping, capability-gated coalesced OSC 8 open/close per linked run, close before `SGR_RESET`/frame end/sync end, wide continuation link handling, and unchanged link-free output; update serializer JSDoc. (gh:214) ✅ (completed: 2026-12-17 21:22; capability-gated OSC 8 serializer implemented; spec green)
 
 ### Step 1.3: Green, implementation tests, verification
 
 **Reference**: `07-testing-strategy.md` ST-1–ST-7 · AR-03–AR-05
 **Objective**: Turn core spec oracles green, add implementation coverage, and verify core checks.
 
-- [ ] 1.3.1 Turn `packages/core/test/osc8-hyperlinks.spec.test.ts` green by fixing implementation only; never edit spec expectations to match behavior. (gh:214)
+- [x] 1.3.1 Turn `packages/core/test/osc8-hyperlinks.spec.test.ts` green by fixing implementation only; never edit spec expectations to match behavior. (gh:214) ✅ (completed: 2026-12-17 21:22; 11 core OSC 8 specs green)
 - [ ] 1.3.2 Add `packages/core/test/osc8-hyperlinks.impl.test.ts` covering serializer transition internals, link-free byte parity fixtures, direct cell mutation defense, wide continuation-only link change, link clear/orphan/blank, clone/copyFrom, hostile/multiline URLs, and extra buffer/serializer edge cases (ST-7/ST-8 internals). (gh:214)
 - [ ] 1.3.3 Verify Phase 1: run focused core tests (new spec/impl plus baseline OSC/serialize/security/buffer suites), full core suite, `yarn workspace @jsvision/core typecheck`, and `yarn workspace @jsvision/core check:docs`; record results. (gh:214)
 

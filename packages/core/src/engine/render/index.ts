@@ -28,4 +28,4 @@ export { fallbackGlyph } from './glyphs.js';
 export { CSI, SGR_RESET, SYNC_BEGIN, SYNC_END, cursorTo } from './ansi.js';
 
 // OSC features + cursor.
-export { hyperlink, setClipboard, setTitle, bell, notify, cursor } from './osc.js';
+export { hyperlink, sanitizeHyperlinkUrl, setClipboard, setTitle, bell, notify, cursor } from './osc.js';

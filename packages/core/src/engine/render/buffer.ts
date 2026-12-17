@@ -2,13 +2,15 @@
  * The width-correct cell buffer your app draws into.
  *
  * A 2-D grid of styled {@link Cell}s, each carrying a glyph, foreground/background
- * color, an attribute mask, and a display `width`. The drawing helpers
- * (`set`/`text`/`fillRect`/`box`/`shadow`) keep wide glyphs (CJK/emoji) occupying
- * two columns — a lead cell (`width: 2`) plus a continuation cell (`width: 0`,
- * empty char) — so the terminal's column addressing stays in sync. A narrow emoji
- * policy (`emoji: 'narrow'`) measures and stores emoji-presentation clusters as one
- * width-1 cell; the buffer's active {@link TextWidthPolicy} governs writes, fills,
- * box titles, per-call overrides, and cloning.
+ * color, an attribute mask, a display `width`, and an optional sanitized OSC 8
+ * `link`. The drawing helpers (`set`/`text`/`fillRect`/`box`/`shadow`) keep wide
+ * glyphs (CJK/emoji) occupying two columns — a lead cell (`width: 2`) plus a
+ * continuation cell (`width: 0`, empty char) — so the terminal's column addressing
+ * stays in sync. A narrow emoji policy (`emoji: 'narrow'`) measures and stores
+ * emoji-presentation clusters as one width-1 cell; the buffer's active
+ * {@link TextWidthPolicy} governs writes, fills, box titles, per-call overrides,
+ * and cloning. Styles with a `link` attach validated URLs to written cells; plain
+ * writes, blanked orphans, and resets clear stale links.
  *
  * The buffer is pure data + geometry: it knows display width but not terminal
  * capabilities. Capability-driven behavior (color depth, glyph fallback,
@@ -20,6 +22,7 @@ import { Attr } from './types.js';
 import type { Cell, Style } from './types.js';
 import { resolveTextWidthPolicy } from './width.js';
 import type { ResolvedTextWidthPolicy, TextWidthPolicy, WidthMode } from './width.js';
+import { sanitizeHyperlinkUrl } from './osc.js';
 import { sanitize } from '../safety/sanitize.js';
 import { TuiError } from '../safety/errors.js';
 import { graphemeSegments } from '../text/segment.js';
@@ -193,19 +196,21 @@ export class ScreenBuffer {
     return this.cells[y * this.width + x];
   }
 
-  /** Overwrite a cell's contents in place. */
-  protected write(cell: Cell, char: string, style: Style, cellWidth: 0 | 1 | 2): void {
+  /** Overwrite a cell's contents in place, including its sanitized link (or `undefined`). */
+  protected write(cell: Cell, char: string, style: Style, cellWidth: 0 | 1 | 2, link: string | undefined): void {
     cell.char = char;
     cell.fg = style.fg;
     cell.bg = style.bg;
     cell.attrs = style.attrs ?? Attr.none;
     cell.width = cellWidth;
+    cell.link = link;
   }
 
-  /** Reduce a cell to a width-1 space, keeping its colors (clears a wide orphan). */
+  /** Reduce a cell to a width-1 space, keeping its colors and clearing any stale link. */
   protected blank(cell: Cell): void {
     cell.char = ' ';
     cell.width = 1;
+    cell.link = undefined;
   }
 
   /**
@@ -243,6 +248,21 @@ export class ScreenBuffer {
     style: Style,
     policy: WidthMode | TextWidthPolicy = this.activeTextWidthPolicy,
   ): void {
+    this.setWithLink(x, y, char, style, resolveTextWidthPolicy(policy), sanitizeHyperlinkUrl(style.link));
+  }
+
+  /**
+   * Shared single-cluster write with an already-normalized policy and sanitized link, used by
+   * `set`, `text`, and `fillRect` so long linked spans validate their URL once per call.
+   */
+  private setWithLink(
+    x: number,
+    y: number,
+    char: string,
+    style: Style,
+    policy: ResolvedTextWidthPolicy,
+    link: string | undefined,
+  ): void {
     if (!this.inBounds(x, y)) return;
     const cp = char.codePointAt(0) ?? 0x20;
     // A C0 control (including \t/\n) or DEL becomes a single space cell. One input char = one cell,
@@ -250,10 +270,10 @@ export class ScreenBuffer {
     // terminal's column addressing.
     if (cp < 0x20 || cp === 0x7f) {
       this.clearOrphan(x, y);
-      this.write(this.cellAt(x, y), ' ', style, 1);
+      this.write(this.cellAt(x, y), ' ', style, 1, link);
       return;
     }
-    const w = graphemeWidthResolved(char, resolveTextWidthPolicy(policy));
+    const w = graphemeWidthResolved(char, policy);
     // A width-0 cluster has no cell of its own: leave the existing cell and any wide orphan
     // untouched before doing any repair or write.
     if (w === 0) return;
@@ -261,14 +281,14 @@ export class ScreenBuffer {
     if (w === 2) {
       if (this.inBounds(x + 1, y)) {
         this.clearOrphan(x + 1, y);
-        this.write(this.cellAt(x, y), char, style, 2);
-        this.write(this.cellAt(x + 1, y), '', style, 0);
+        this.write(this.cellAt(x, y), char, style, 2, link);
+        this.write(this.cellAt(x + 1, y), '', style, 0, link);
       } else {
         // No room for the continuation in the last column: clip to a space.
-        this.write(this.cellAt(x, y), ' ', style, 1);
+        this.write(this.cellAt(x, y), ' ', style, 1, link);
       }
     } else {
-      this.write(this.cellAt(x, y), char, style, 1);
+      this.write(this.cellAt(x, y), char, style, 1, link);
     }
   }
 
@@ -284,21 +304,23 @@ export class ScreenBuffer {
    * A width-1 glyph fills every cell. A width-2 cluster tiles across adjacent lead + continuation
    * pairs; if the rectangle leaves a single trailing column where the cluster cannot fit, that cell
    * is clipped to a space instead of spilling a continuation outside the rectangle. A width-0 glyph
-   * is a no-op, matching {@link set}.
+   * is a no-op, matching {@link set}. A `style.link` attaches its sanitized URL to every written
+   * cell (or clears links when absent/invalid).
    */
   public fillRect(x: number, y: number, w: number, h: number, char: string, style: Style): void {
     if (w <= 0 || h <= 0) return;
     const cp = char.codePointAt(0) ?? 0x20;
     const width = cp < 0x20 || cp === 0x7f ? 1 : graphemeWidthResolved(char, this.activeTextWidthPolicy);
     if (width === 0) return;
+    const link = sanitizeHyperlinkUrl(style.link);
     for (let row = 0; row < h; row += 1) {
       for (let col = 0; col < w;) {
         if (width === 2 && col + 1 >= w) {
           // A wide cluster cannot straddle the rectangle's right edge: clip to a space cell.
-          this.set(x + col, y + row, ' ', style);
+          this.setWithLink(x + col, y + row, ' ', style, this.activeTextWidthPolicy, link);
           col += 1;
         } else {
-          this.set(x + col, y + row, char, style);
+          this.setWithLink(x + col, y + row, char, style, this.activeTextWidthPolicy, link);
           col += width;
         }
       }
@@ -313,7 +335,7 @@ export class ScreenBuffer {
   protected writeChrome(x: number, y: number, glyph: string, style: Style): void {
     if (!this.inBounds(x, y)) return;
     this.clearOrphan(x, y);
-    this.write(this.cellAt(x, y), glyph, style, 1);
+    this.write(this.cellAt(x, y), glyph, style, 1, sanitizeHyperlinkUrl(style.link));
   }
 
   /**
@@ -324,7 +346,8 @@ export class ScreenBuffer {
    * The string is sanitized first: control bytes never become cells, so untrusted text cannot
    * inject an escape sequence at serialize time. Tab/newline that survive sanitize store as one
    * space cell. Leading zero-width clusters with no base are dropped; a zero-width cluster after a
-   * written base composes onto that base cell.
+   * written base composes onto that base cell. A `style.link` is sanitized and attached to every
+   * written base and wide-continuation cell; invalid links leave the text plain.
    *
    * @param policy Per-call width policy override; defaults to this buffer's active policy.
    * @returns The column just past the written text (display columns, not code-point count).
@@ -337,6 +360,7 @@ export class ScreenBuffer {
     policy: WidthMode | TextWidthPolicy = this.activeTextWidthPolicy,
   ): number {
     const resolved = resolveTextWidthPolicy(policy);
+    const link = sanitizeHyperlinkUrl(style.link);
     let col = x;
     // The lead column of the most recently written cell, so a following zero-width cluster can
     // compose onto it. -1 until the first visible base cluster of this write is stored.
@@ -346,7 +370,7 @@ export class ScreenBuffer {
       // A C0 control / DEL that survived sanitize (\t, \n) stores as one space cell and advances
       // exactly one column, mirroring set()'s replacement.
       if (cp < 0x20 || cp === 0x7f) {
-        this.set(col, y, ' ', style, resolved);
+        this.setWithLink(col, y, ' ', style, resolved, link);
         lastLeadCol = col;
         col += 1;
         continue;
@@ -359,7 +383,7 @@ export class ScreenBuffer {
         if (lastLeadCol >= 0) this.appendCombining(lastLeadCol, y, segment);
         continue;
       }
-      this.set(col, y, segment, style, resolved);
+      this.setWithLink(col, y, segment, style, resolved, link);
       lastLeadCol = col;
       col += width;
     }
@@ -426,7 +450,8 @@ export class ScreenBuffer {
 
   /**
    * Cast a drop shadow by darkening the cells one column right and one row below
-   * the rectangle (classic text-mode style). Only the colors change; glyphs stay.
+   * the rectangle (classic text-mode style). Only the colors change; glyphs and any
+   * link metadata stay intact.
    */
   public shadow(x: number, y: number, w: number, h: number, style: Style): void {
     const attrs = style.attrs ?? Attr.none;
@@ -458,10 +483,10 @@ export class ScreenBuffer {
   }
 
   /**
-   * Copy every cell's contents from another buffer of the same dimensions into this buffer's
-   * existing cell objects, preserving this buffer's cell identities and avoiding per-cell
-   * allocation. Only cells are copied: this buffer's active width policy (width mode and emoji
-   * policy) is left unchanged.
+   * Copy every cell's contents (including sanitized link metadata) from another buffer of the same
+   * dimensions into this buffer's existing cell objects, preserving this buffer's cell identities
+   * and avoiding per-cell allocation. Only cells are copied: this buffer's active width policy
+   * (width mode and emoji policy) is left unchanged.
    *
    * @param other Source buffer; must have identical `width` and `height`.
    * @throws TuiError when the source dimensions differ; this buffer is left unchanged.
@@ -489,13 +514,14 @@ export class ScreenBuffer {
       targetCell.bg = sourceCell.bg;
       targetCell.attrs = sourceCell.attrs;
       targetCell.width = sourceCell.width;
+      targetCell.link = sourceCell.link;
     }
   }
 
   /**
    * Create a deep, independent copy of this buffer: same `width`/`height`, the same active
-   * width policy (width mode and emoji policy), and an element-wise copy of every cell — `char`, `fg`/`bg`/`attrs`, and
-   * `width` (0/1/2, so wide-lead and continuation cells are reproduced exactly). The copy shares no
+   * width policy (width mode and emoji policy), and an element-wise copy of every cell — `char`, `fg`/`bg`/`attrs`,
+   * `width` (0/1/2, so wide-lead and continuation cells are reproduced exactly), and `link`. The copy shares no
    * cell objects with the original, so mutating either one never affects the other.
    *
    * Use it to snapshot the previous frame before drawing the next, then pass both to
@@ -532,6 +558,7 @@ export class ScreenBuffer {
       targetCell.bg = sourceCell.bg;
       targetCell.attrs = sourceCell.attrs;
       targetCell.width = sourceCell.width;
+      targetCell.link = sourceCell.link;
     }
     return copy;
   }
