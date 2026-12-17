@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 10:58
-> **Progress**: 8/13 tasks (62%)
+> **Last Updated**: 2026-12-17 11:12
+> **Progress**: 11/13 tasks (85%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -110,14 +110,14 @@ host output seam.
 
 ### Step 2.2: Implementation
 
-- [ ] 2.2.1 Implement reusable committed baseline (`previousFrame` + invalid flag), standalone
+- [x] 2.2.1 Implement reusable committed baseline (`previousFrame` + invalid flag), standalone ✅ (completed: 2026-12-17 11:02; RenderRoot host-managed mode/lifecycle controls/spec green)
   per-flush commit compatibility, package-internal
   `enableHostFrameConsumption`/`peekPaintBytes`/`consumePaintBytes` host-managed mode with
   baseline invalidation on enable/mount/unmount/resize/start and empty-consumption no-op, no-op
   flush skip preserving unconsumed bytes, non-scheduling structurally compared `setCaps`, and
   baseline-only `resetFrame` in `packages/ui/src/view/render-root.ts` with updated/new JSDoc
   examples; keep `event-loop.ts` unchanged.
-- [ ] 2.2.2 Wire `runApplication` host-managed consumption enablement, startup consumption gating
+- [x] 2.2.2 Wire `runApplication` host-managed consumption enablement, startup consumption gating ✅ (completed: 2026-12-17 11:02; runApplication gated startup and consume wiring; UI suite green)
   (composition allowed) with sync/first full frame using post-probe effective caps through
   `peekPaintBytes` + `host.renderSerialized`, `consumePaintBytes` after accepted write, `onFrame`
   non-flushing peek with no held frame on empty bytes, `onCaret` bytes+caret then consume/caret-only
@@ -125,7 +125,7 @@ host output seam.
 
 ### Step 2.3: Green, implementation tests, documentation, performance evidence, and final verification
 
-- [ ] 2.3.1 Turn Phase 2 specs green; add `packages/ui/test/render-pipeline.impl.test.ts` for
+- [x] 2.3.1 Turn Phase 2 specs green; add `packages/ui/test/render-pipeline.impl.test.ts` for ✅ (completed: 2026-12-17 11:12; UI build/typecheck/2063 tests + 18 render-pipeline tests/check:docs pass)
   resize/theme/reveal/partial repaint/no-op scheduler/caps/re-entrant/host-not-ready/host-managed
   vs standalone baseline/baseline-invalidation boundaries/peek-consume sequencing/empty-consumption
   edge cases; update `packages/ui/test/controls.caret.impl.test.ts` synchronous run-wiring

@@ -27,7 +27,7 @@ function caps(override: DeepPartial<CapabilityProfile> = {}): CapabilityProfile 
 
 class PaintView extends View {
   draws = 0;
-  constructor(private readonly ch = 'X') {
+  constructor(public ch = 'X') {
     super();
   }
   draw(ctx: DrawContext): void {
@@ -37,7 +37,10 @@ class PaintView extends View {
 }
 
 class CapsView extends View {
-  constructor(private readonly read: () => string) {
+  constructor(
+    private readonly read: () => string,
+    private readonly onKey?: () => void,
+  ) {
     super();
     this.onMount(() => this.bind(() => this.read()));
   }
@@ -49,14 +52,10 @@ class CapsView extends View {
   override onEvent(ev: DispatchEvent): void {
     if (ev.event.type === 'key') {
       ev.handled = true;
+      this.onKey?.();
       this.invalidate();
     }
   }
-}
-
-function twoCprs(arrowsCol: number, boxesCol: number): Uint8Array {
-  const one = (col: number): number[] => [...Buffer.from(`\x1b[1;${col}R`, 'latin1')];
-  return new Uint8Array([...one(arrowsCol), ...one(boxesCol)]);
 }
 
 test('no-op flush skips draw, serialize, copyFrom and preserves unconsumed host paint bytes', () => {
@@ -85,9 +84,10 @@ test('no-op flush skips draw, serialize, copyFrom and preserves unconsumed host 
     expect(consumePaintBytes(rr)).toBe('');
     expect(copySpy.mock.calls.length).toBe(copies);
     scheduled = 0;
+    view.ch = 'B';
     view.invalidate();
     expect(scheduled).toBe(1);
-    expect(rr.serialize().length).toBeGreaterThan(0);
+    expect(rr.serialize()).toContain('B');
   } finally {
     copySpy.mockRestore();
   }
@@ -179,10 +179,11 @@ test('normal operation uses reusable committed snapshot without per-frame clone 
     rr.mount(root);
     rr.serialize();
     cloneSpy.mockClear();
+    child.ch = 'Y';
     child.invalidate();
     rr.flush();
     expect(cloneSpy).not.toHaveBeenCalled();
-    expect(rr.serialize().length).toBeGreaterThan(0);
+    expect(rr.serialize()).toContain('Y');
   } finally {
     cloneSpy.mockRestore();
   }
@@ -200,14 +201,16 @@ test('standalone default mode keeps minimal per-flush diff compatibility (view-d
     }
   }
   const view = new BoundView();
-  view.setLayout({ size: { kind: 'fixed', cells: 1 } });
+  view.setLayout({ size: { kind: 'fixed', cells: 4 } });
   const root = new Group();
   root.background = 'desktop';
   root.add(view);
   const rr = createRenderRoot({ width: 10, height: 2 }, { caps: caps(), schedule: () => {} });
   rr.mount(root);
-  const full = rr.serialize();
   rr.flush();
+  rr.resetFrame();
+  rr.flush();
+  const full = rr.serialize();
   value.set('42');
   rr.flush();
   const diff = rr.serialize();
@@ -255,7 +258,10 @@ test('steady-state tick serializes once, writes once, clones zero times, and han
   const output = new CaptureStream();
   const input = new FakeInput();
   const value = signal('A');
-  const content = new CapsView(() => value());
+  const content = new CapsView(
+    () => value(),
+    () => value.set('B'),
+  );
   content.focusable = true;
   const app = createApplication({
     caps: caps(),
@@ -280,9 +286,7 @@ test('steady-state tick serializes once, writes once, clones zero times, and han
     originalFrame(buffer);
   };
   const cloneSpy = vi.spyOn(ScreenBuffer.prototype, 'clone');
-  output.chunks.length = 0;
-  value.set('B');
-  await Promise.resolve();
+  frames = 0;
   output.chunks.length = 0;
   app.loop.dispatch({ type: 'key', key: 'a', ctrl: false, alt: false, shift: false });
   expect(frames).toBe(1);
@@ -310,13 +314,14 @@ test('resize full frame reaches host and reentrant scheduling does not force a n
   let reentrant = false;
   let draws = 0;
   class FillView extends View {
+    private ch = 'A';
     constructor() {
       super();
       this.focusable = true;
     }
     draw(ctx: DrawContext): void {
       draws += 1;
-      ctx.fill('#');
+      ctx.fill(this.ch);
       if (reentrant) {
         reentrant = false;
         this.invalidate();
@@ -325,6 +330,7 @@ test('resize full frame reaches host and reentrant scheduling does not force a n
     override onEvent(ev: DispatchEvent): void {
       if (ev.event.type === 'key') {
         ev.handled = true;
+        this.ch = '#';
         reentrant = true;
         this.invalidate();
       }
@@ -395,6 +401,7 @@ test('resume repaints the host last buffer and standalone theme/reveal/origin st
   const leaf = new PaintView('T');
   leaf.setLayout({ size: { kind: 'fixed', cells: 2 } });
   const root = new Group();
+  root.background = 'desktop';
   root.add(leaf);
   const rr = createRenderRoot({ width: 6, height: 2 }, { caps: caps(), schedule: () => {} });
   rr.mount(root);

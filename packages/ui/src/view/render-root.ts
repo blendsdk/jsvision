@@ -45,10 +45,56 @@ export interface RenderRoot {
   unmount(): void;
   /** Resize the viewport, triggering a full re-layout and recompose. */
   resize(size: Size2D): void;
-  /** Force a synchronous frame now, running any pending scheduled repaint immediately. */
+  /**
+   * Force a synchronous frame now, running any pending scheduled repaint immediately.
+   *
+   * With no pending work this is a no-op: it clears `lastFrame` to `''` and does not compose,
+   * copy the baseline, or serialize. In host-managed mode any earlier unconsumed paint bytes from
+   * the same paint remain available to the package-internal consumer.
+   */
   flush(): void;
-  /** The last frame's damage-diff output (the escape sequences to apply); forces a flush if one is pending. */
+  /**
+   * The last frame's damage-diff output (the escape sequences to apply); forces pending work to
+   * flush first. Returns `''` after a no-op flush. Standalone mode already committed its baseline
+   * during a dirty flush; host-managed mode commits only when returning non-empty bytes.
+   */
   serialize(): string;
+  /**
+   * Update the terminal capability profile used for drawing and serialization.
+   *
+   * Compares profiles structurally: an equal profile is a no-op. A changed profile updates the
+   * active caps, marks a full recompose pending, and invalidates the committed baseline so the
+   * next flush emits a full adapted frame. This is a state mark only; call `flush()` or `serialize()`
+   * to apply it.
+   *
+   * @param caps The new resolved capability profile.
+   * @example
+   * import { Group, createRenderRoot } from '@jsvision/ui';
+   * import { resolveCapabilities } from '@jsvision/core';
+   *
+   * const caps = resolveCapabilities().profile;
+   * const renderRoot = createRenderRoot({ width: 40, height: 10 }, { caps });
+   * renderRoot.mount(new Group());
+   * renderRoot.setCaps(caps);
+   * renderRoot.flush();
+   */
+  setCaps(caps: CapabilityProfile): void;
+  /**
+   * Drop the committed previous-frame baseline so the next flush serializes a full frame for every
+   * cell. It does not reflow, recompose, reallocate the reusable baseline buffer, or schedule work;
+   * call `flush()` or `serialize()` to apply it.
+   *
+   * @example
+   * import { Group, createRenderRoot } from '@jsvision/ui';
+   * import { resolveCapabilities } from '@jsvision/core';
+   *
+   * const caps = resolveCapabilities().profile;
+   * const renderRoot = createRenderRoot({ width: 40, height: 10 }, { caps });
+   * renderRoot.mount(new Group());
+   * renderRoot.resetFrame();
+   * renderRoot.flush(); // full frame on the next paint
+   */
+  resetFrame(): void;
   /** The live composed screen buffer — for host integration and tests. */
   buffer(): ScreenBuffer;
   /**
@@ -244,12 +290,46 @@ function topmostDirty(dirty: Set<View>): View[] {
   return out;
 }
 
+/** Compare two capability profiles field by field (including nested records). */
+function capsEqual(a: CapabilityProfile, b: CapabilityProfile): boolean {
+  if (a === b) return true;
+  return (
+    a.colorDepth === b.colorDepth &&
+    a.mouse.sgr === b.mouse.sgr &&
+    a.mouse.drag === b.mouse.drag &&
+    a.mouse.wheel === b.mouse.wheel &&
+    a.unicode.utf8 === b.unicode.utf8 &&
+    a.unicode.widthMode === b.unicode.widthMode &&
+    a.unicode.emoji === b.unicode.emoji &&
+    a.osc.hyperlink8 === b.osc.hyperlink8 &&
+    a.osc.clipboard52 === b.osc.clipboard52 &&
+    a.osc.title === b.osc.title &&
+    a.osc.notify9 === b.osc.notify9 &&
+    a.osc.notify777 === b.osc.notify777 &&
+    a.osc.notify99 === b.osc.notify99 &&
+    a.osc.progress9_4 === b.osc.progress9_4 &&
+    a.sync2026 === b.sync2026 &&
+    a.altScreen === b.altScreen &&
+    a.bracketedPaste === b.bracketedPaste &&
+    a.keyboard.kittyFlags === b.keyboard.kittyFlags &&
+    a.keyboard.modifyOtherKeys === b.keyboard.modifyOtherKeys &&
+    a.glyphs.boxDrawing === b.glyphs.boxDrawing &&
+    a.glyphs.halfBlocks === b.glyphs.halfBlocks &&
+    a.glyphs.ambiguousWide === b.glyphs.ambiguousWide &&
+    a.platform === b.platform &&
+    a.multiplexer === b.multiplexer
+  );
+}
+
+/** Map public RenderRoot handles to their implementation for package-internal helpers. */
+const rootImplementations = new WeakMap<RenderRoot, RenderRootImpl>();
+
 /** Concrete render root. Implements `ViewHost` so views can schedule repaint/reflow through it. */
 class RenderRootImpl implements RenderRoot, ViewHost {
   private current: ScreenBuffer;
   private viewport: Size2D;
   private theme: Theme; // mutable so setTheme can hot-swap it (a swap forces one full recompose)
-  private readonly caps: CapabilityProfile;
+  private caps: CapabilityProfile;
   private readonly logger: Logger;
   private readonly scheduler: (flush: () => void) => void;
   private readonly healFocusSeam?: (group: View) => void;
@@ -257,6 +337,12 @@ class RenderRootImpl implements RenderRoot, ViewHost {
   private rootView: View | null = null;
   private disposeRoot: (() => void) | null = null;
   private needsReflow = false;
+  private pendingRecompose = false;
+  private fullFramePending = false;
+  private baselineInvalid = true;
+  private previousFrame: ScreenBuffer | null = null;
+  private hostManaged = false;
+  private pendingPaintBytes = '';
   private scheduled = false;
   private lastFrame = '';
   private readonly dirty = new Set<View>();
@@ -274,6 +360,7 @@ class RenderRootImpl implements RenderRoot, ViewHost {
     this.scheduler = opts.schedule ?? ((flush): void => queueMicrotask(flush));
     this.healFocusSeam = opts.healFocus;
     this.current = new ScreenBuffer(size.width, size.height, BLANK);
+    rootImplementations.set(this, this);
   }
 
   /** @internal ViewHost — re-home focus after a group lost its focused child. */
@@ -289,6 +376,7 @@ class RenderRootImpl implements RenderRoot, ViewHost {
       root.mount(this, getOwner()); // view scopes nest under this root scope; `this` is the host
     });
     this.needsReflow = true;
+    this.baselineInvalid = true;
     this.flush(); // first layout + full compose
   }
 
@@ -297,12 +385,14 @@ class RenderRootImpl implements RenderRoot, ViewHost {
     this.disposeRoot?.();
     this.disposeRoot = null;
     this.rootView = null;
+    this.baselineInvalid = true;
   }
 
   resize(size: Size2D): void {
     this.viewport = size;
     this.current = new ScreenBuffer(size.width, size.height, BLANK);
     this.needsReflow = true;
+    this.baselineInvalid = true;
     this.scheduleFlush();
   }
 
@@ -338,6 +428,20 @@ class RenderRootImpl implements RenderRoot, ViewHost {
     this.markRelayout();
   }
 
+  /** @see RenderRoot.setCaps */
+  setCaps(caps: CapabilityProfile): void {
+    if (capsEqual(this.caps, caps)) return;
+    this.caps = caps;
+    this.pendingRecompose = true;
+    this.baselineInvalid = true;
+  }
+
+  /** @see RenderRoot.resetFrame */
+  resetFrame(): void {
+    this.baselineInvalid = true;
+    this.fullFramePending = true;
+  }
+
   /** @internal ViewHost — schedule a re-layout + recompose. */
   markRelayout(): void {
     this.needsReflow = true;
@@ -350,24 +454,69 @@ class RenderRootImpl implements RenderRoot, ViewHost {
     this.scheduler(() => this.flush());
   }
 
+  /** Whether a synchronous flush has composition or full-frame work queued. */
+  private hasPendingWork(): boolean {
+    return this.needsReflow || this.pendingRecompose || this.fullFramePending || this.dirty.size > 0;
+  }
+
+  /** Copy the current frame into the reusable committed baseline buffer. */
+  private commitBaseline(): void {
+    if (
+      this.previousFrame === null ||
+      this.previousFrame.width !== this.current.width ||
+      this.previousFrame.height !== this.current.height
+    ) {
+      this.previousFrame = new ScreenBuffer(this.current.width, this.current.height, BLANK);
+    }
+    this.previousFrame.copyFrom(this.current);
+    this.baselineInvalid = false;
+  }
+
+  /** Package-internal: switch to host-managed baseline consumption and invalidate the baseline. */
+  enableHostFrameConsumption(): void {
+    this.hostManaged = true;
+    this.baselineInvalid = true;
+    this.pendingPaintBytes = '';
+  }
+
+  /** Package-internal: latest unconsumed non-empty paint bytes without flushing or committing. */
+  peekPaintBytes(): string {
+    return this.pendingPaintBytes;
+  }
+
+  /** Package-internal: commit and clear the pending paint bytes after a host-accepted write. */
+  consumePaintBytes(): string {
+    const bytes = this.pendingPaintBytes;
+    if (bytes === '') return '';
+    this.commitBaseline();
+    this.pendingPaintBytes = '';
+    return bytes;
+  }
+
   flush(): void {
     this.scheduled = false;
-    if (this.rootView === null) return;
-
-    const previous = this.current.clone(); // exact snapshot of the last frame, for the damage diff
+    if (this.rootView === null || !this.hasPendingWork()) {
+      this.lastFrame = '';
+      return;
+    }
 
     // Snapshot and CLEAR the pending-work flags BEFORE doing the work. Layout fires `onMount`
     // callbacks — a common site for `bind()` — and an `onMount(() => group.add(child))` sets the
     // reflow/dirty flags mid-frame. Clearing first means that new work lands in the now-empty sets and
     // schedules the NEXT frame, instead of being wiped by a trailing reset and lost forever.
     const wasReflow = this.needsReflow;
+    const wasRecompose = this.pendingRecompose;
     this.needsReflow = false;
+    this.pendingRecompose = false;
+    this.fullFramePending = false;
     const dirtyViews = topmostDirty(this.dirty);
     this.dirty.clear();
 
     if (wasReflow) {
       // Layout changed, so every view's cached position may be stale → recompose the whole tree.
       reflow(this.rootView, this.viewport);
+      this.fullCompose();
+    } else if (wasRecompose) {
       this.fullCompose();
     } else {
       // Repaint only the changed subtrees from their cached positions — but a partial repaint draws a
@@ -402,7 +551,14 @@ class RenderRootImpl implements RenderRoot, ViewHost {
         }
       }
     }
-    this.lastFrame = serialize(this.current, previous, { caps: this.caps });
+    const previous = this.baselineInvalid || this.previousFrame === null ? null : this.previousFrame;
+    const out = serialize(this.current, previous, { caps: this.caps });
+    this.lastFrame = out;
+    if (this.hostManaged) {
+      this.pendingPaintBytes = out;
+    } else {
+      this.commitBaseline();
+    }
   }
 
   /** Compose the whole tree from the root in z-order, refreshing the per-view context cache. */
@@ -456,8 +612,13 @@ class RenderRootImpl implements RenderRoot, ViewHost {
   }
 
   serialize(): string {
-    if (this.scheduled) this.flush(); // force the pending frame
-    return this.lastFrame;
+    if (this.scheduled || this.hasPendingWork()) this.flush(); // force pending work
+    const out = this.lastFrame;
+    if (this.hostManaged && out !== '' && this.pendingPaintBytes !== '') {
+      this.commitBaseline();
+      this.pendingPaintBytes = '';
+    }
+    return out;
   }
 
   buffer(): ScreenBuffer {
@@ -493,4 +654,36 @@ class RenderRootImpl implements RenderRoot, ViewHost {
  */
 export function createRenderRoot(size: Size2D, opts: RenderRootOptions): RenderRoot {
   return new RenderRootImpl(size, opts);
+}
+
+/**
+ * Package-internal: enable host-managed baseline consumption on a render root.
+ *
+ * Called by `runApplication` before startup so the environment loop's multi-flush paints serialize
+ * against the last host-consumed frame.
+ *
+ * @param root The render root to manage.
+ */
+export function enableHostFrameConsumption(root: RenderRoot): void {
+  rootImplementations.get(root)?.enableHostFrameConsumption();
+}
+
+/**
+ * Package-internal: read the latest unconsumed non-empty paint bytes without flushing or committing.
+ *
+ * @param root The managed render root.
+ * @returns The pending frame bytes, or `''` when none exist.
+ */
+export function peekPaintBytes(root: RenderRoot): string {
+  return rootImplementations.get(root)?.peekPaintBytes() ?? '';
+}
+
+/**
+ * Package-internal: commit and clear pending paint bytes after the host accepted the write.
+ *
+ * @param root The managed render root.
+ * @returns The committed frame bytes, or `''` when nothing was pending.
+ */
+export function consumePaintBytes(root: RenderRoot): string {
+  return rootImplementations.get(root)?.consumePaintBytes() ?? '';
 }
