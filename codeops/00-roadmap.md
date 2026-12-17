@@ -2,7 +2,7 @@
 
 > **Status**: Active
 > **Last Updated**: 2026-12-17
-> **Features**: 0 / 3 done — 8 completed features were archived on 2026-07-21, leaving `bun-runtime`, `docs-website`, and `runtime-enhancements` active (plus `kanban-app`, a parked exploration with no roadmap, and the `_maintenance` feature). Deferred datagrid follow-ons (CSV/paste import · windowed-source row export · treeshake check) and the layout-DSL follow-on GH #131 now live on their archived roadmaps
+> **Features**: 1 / 3 done — 8 completed features were archived on 2026-07-21, leaving `bun-runtime` and `docs-website` active (plus `kanban-app`, a parked exploration with no roadmap, and the `_maintenance` feature). Deferred datagrid follow-ons (CSV/paste import · windowed-source row export · treeshake check) and the layout-DSL follow-on GH #131 now live on their archived roadmaps
 > **CodeOps Skills Version**: 3.0.0
 
 ## Legend
@@ -15,7 +15,7 @@
 |---------|---------|---------------|----------|--------|--------------|
 | bun-runtime | [→](features/bun-runtime/00-roadmap.md) | RD-01 ✏️ drafted (Bun runtime support & self-contained executables) | 0/1 RDs | ⬜ | 2026-07-03 |
 | docs-website | [→](features/docs-website/00-roadmap.md) | RD-01/02/03/06 ✅ Done · RD-05 🔄 executing (187/193 tasks) · RD-08 🔄 executing (246/246 Guide tasks complete; separate Reference/trust planning remains) · RD-04/07/09/10 ✏️ drafted | 4/10 RDs | 🔄 | 2026-07-30 |
-| runtime-enhancements | [→](features/runtime-enhancements/00-roadmap.md) | RD-01 ✅ Done (render pipeline) · RD-02 ✅ Done (Unicode text & Input) · RD-03 🔄 Executing (keyboard protocol & capability truth) | 2/3 RDs | 🔄 | 2026-12-17 |
+| runtime-enhancements | [→](features/runtime-enhancements/00-roadmap.md) | RD-01 ✅ Done (render pipeline) · RD-02 ✅ Done (Unicode text & Input) · RD-03 ✅ Done (keyboard protocol & capability truth) | 3/3 RDs | ✅ | 2026-12-17 |
 
 ## Archived
 
