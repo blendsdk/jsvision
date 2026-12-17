@@ -139,14 +139,6 @@ Value-driven cell colour.
 type CellStyle<T, V> = (value: V, row: T) => ThemeRoleName | Style
 ```
 
-## ColumnAlign
-
-Horizontal alignment of a cell's text within its column width.
-
-```ts
-type ColumnAlign = 'left' | 'right' | 'center'
-```
-
 ## ColumnFilter
 
 A single column's filter condition.
@@ -162,14 +154,6 @@ type ColumnFilter<V = unknown> = | { readonly kind: 'set'; readonly selected: Re
       readonly b?: CalendarDate;
     }
   | { readonly kind: 'custom'; readonly predicate: (value: V, row: unknown) => boolean }
-```
-
-## ColumnWidth
-
-How a column is sized: an exact cell count, an `fr` flex weight, or `auto` (measured over rows).
-
-```ts
-type ColumnWidth = number | `${number}fr` | 'auto'
 ```
 
 ## CurrencyFormatOptions

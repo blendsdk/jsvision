@@ -168,6 +168,22 @@ function cleanProse(text) {
     .trim();
 }
 
+/**
+ * Normalize a compiled declaration path back to its source path so a package re-export resolves
+ * to the same declaration identity as the owning package's source entry.
+ *
+ * @param {string} file Repo-relative declaration path from the extractor.
+ * @returns {string} Canonical source path (or the original path when it is already a source file).
+ * @example
+ * canonicalDeclarationFile('packages/core/dist/engine/host/types.d.ts');
+ * // → 'packages/core/src/engine/host/types.ts'
+ */
+function canonicalDeclarationFile(file) {
+  const normalized = file.replace(/\\/g, '/');
+  const compiled = /^packages\/([^/]+)\/dist\/(.+)\.d\.ts$/.exec(normalized);
+  return compiled === null ? normalized : `packages/${compiled[1]}/src/${compiled[2]}.ts`;
+}
+
 /** Render one export digest to a markdown section (heading + lead + a single fenced signature block). */
 export function renderExport(e) {
   const out = [`## ${e.name}`, ''];
@@ -253,8 +269,16 @@ export function renderIndex(counts) {
  */
 export function generateApiDocs(rootDir = ROOT) {
   const all = [];
+  const seenDeclarations = new Set();
   for (const { pkg, entry } of PACKAGES) {
     for (const e of extractPackageApi(join(rootDir, entry), rootDir)) {
+      // Packages can re-export another package's declarations (for example UI exposes core and
+      // i18n types). Keep the first package in PACKAGES order — the canonical owner — so the same
+      // declaration is not rendered or counted twice, while genuinely distinct same-name
+      // declarations remain separate entries because their declaration paths differ.
+      const declaration = `${e.name}\u0000${canonicalDeclarationFile(e.file)}`;
+      if (seenDeclarations.has(declaration)) continue;
+      seenDeclarations.add(declaration);
       all.push({ ...e, category: categoryFor(pkg, e.file) });
     }
   }

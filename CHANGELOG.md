@@ -360,6 +360,13 @@ value })`, and the same for `CheckGroup`. New exported option types `RadioGroupO
 
 ### Fixed
 
+- **Generated skill API reference no longer duplicates cross-package re-exports.** The API
+  generator now keeps one entry per declaration on its canonical package page (for example
+  `KeyboardProtocolMode`, the core capability types, and the i18n surface re-exported by
+  `@jsvision/ui`), and the generated index counts match the rendered sections. Distinct same-name
+  declarations such as `setClipboard` (`@jsvision/core` vs `@jsvision/web`), `stringWidth`, and
+  `VERSION` remain documented.
+
 - **`createTheme` dark-mode surfaces sit deeper on the ramp.** A generated dark theme took its
   background from the ramp's mid-gray, so it read washed-out and flat. The dark surfaces now sit near
   the ramp floor (background one step up, the input/editor well at the floor) for a genuinely dark

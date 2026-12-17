@@ -22,28 +22,6 @@ The 16 ANSI names in palette-index order: 0–7 normal, 8–15 bright.
 const ANSI16_ORDER: readonly Ansi16Name[]
 ```
 
-## AcceleratorManifest
-
-Accelerator topology used by strict catalog validation.
-
-```ts
-interface AcceleratorManifest {
-  scopes: readonly AcceleratorScope[];   // Every independently validated group of co-visible labels.
-}
-```
-
-## AcceleratorScope
-
-A named group of labels that can appear together and must have unique accelerators.
-
-```ts
-interface AcceleratorScope {
-  name: string;   // Stable developer-facing scope identifier.
-  keys: readonly string[];   // Message keys whose labels coexist in this scope.
-  requiredKeys?: readonly string[];   // Labels that must contain one accelerator marker. Omit this property to require every key. Supply a subset when a translated label is intentionally reachable without a keyboard accelerator.
-}
-```
-
 ## Ansi16Name
 
 The 16 named ANSI colors; the style encoder maps each to the terminal's actual color depth.
@@ -75,23 +53,6 @@ Attribute bit constants.
 const Attr: { readonly none: 0; readonly bold: number; readonly dim: number; readonly italic: number; readonly underline: number; readonly blink: number; readonly reverse: number; readonly strike: number; }
 ```
 
-## Attr
-
-Attribute bit constants.
-
-```ts
-const Attr: {
-    readonly none: 0;
-    readonly bold: number;
-    readonly dim: number;
-    readonly italic: number;
-    readonly underline: number;
-    readonly blink: number;
-    readonly reverse: number;
-    readonly strike: number;
-}
-```
-
 ## AttrMask
 
 Text-attribute bitmask.
@@ -119,40 +80,12 @@ interface BoundedPasteText {
 }
 ```
 
-## CATALOG_SCHEMA_VERSION
-
-Schema version understood by this release.
-
-```ts
-const CATALOG_SCHEMA_VERSION: 1
-```
-
 ## CSI
 
 Control Sequence Introducer (`ESC [`).
 
 ```ts
 const CSI: "\u001B["
-```
-
-## CapabilityProfile
-
-The immutable, detected description of the running terminal.
-
-```ts
-interface CapabilityProfile {
-  colorDepth: ColorDepth;
-  mouse: MouseCaps;
-  unicode: UnicodeCaps;
-  osc: OscCaps;
-  sync2026: boolean;
-  altScreen: boolean;
-  bracketedPaste: boolean;
-  keyboard: KeyboardCaps;
-  glyphs: GlyphCaps;
-  platform: Platform;
-  multiplexer: boolean;   // True when running under tmux/screen; consumers apply passthrough policy.
-}
 ```
 
 ## CapabilityProfile
@@ -204,87 +137,6 @@ interface CapabilityResolution {
   profile: CapabilityProfile;   // The detected capabilities.
   reasons: CapabilityReasons;   // Which detection layer decided each field of profile.
   passthrough?: Uint8Array;   // Real input bytes the user typed while a live probe was in flight (not part of any terminal response). Present only on resolveCapabilitiesAsync runs that issued a query and captured such bytes. If you detect before starting your input loop, feed these into the decoder **first**, ahead of further stdin, so the keystrokes surface as events in arrival order. Omitted on the sync path and whenever nothing was captured.
-}
-```
-
-## Catalog
-
-A validated, locale-scoped message catalog.
-
-```ts
-interface Catalog {
-  schema: typeof CATALOG_SCHEMA_VERSION;   // Exact schema version used by this catalog.
-  locale: string;   // Canonical BCP-47 catalog locale without Unicode or private-use extensions.
-  messages: Readonly<Record<string, Message>>;   // Flat namespaced message-key map.
-}
-```
-
-## CatalogInput
-
-Untrusted value supplied at a catalog validation or publication boundary.
-
-```ts
-type CatalogInput = unknown
-```
-
-## CatalogIssue
-
-One structural catalog problem.
-
-```ts
-interface CatalogIssue {
-  code: I18nCode;   // Machine-stable issue category.
-  severity: I18nSeverity;   // Whether the issue blocks publication in the selected validation mode.
-  path: readonly string[];   // Structural path within the catalog input.
-  locale?: string;   // Canonical locale when it was safely available.
-  key?: string;   // Message key when it was safely available.
-  source?: string;   // Caller-supplied source identifier when one was provided.
-}
-```
-
-## CatalogSource
-
-An asynchronous provider of one or more catalog inputs.
-
-```ts
-interface CatalogSource {
-  name: string;   // Stable value-free identifier used by diagnostics.
-  required?: boolean;   // Whether a failure aborts loading. Defaults to `true`.
-  load(context: CatalogSourceContext): Promise<CatalogInput | readonly CatalogInput[]>;   // Loads catalog inputs for one atomic service publication.
-}
-```
-
-## CatalogSourceContext
-
-Context shared by every catalog source participating in one atomic load.
-
-```ts
-interface CatalogSourceContext {
-  signal: AbortSignal;   // Caller-owned or service-created cancellation signal.
-}
-```
-
-## CatalogValidationMode
-
-Completeness policy used by catalog validation.
-
-```ts
-type CatalogValidationMode = 'partial' | 'strict'
-```
-
-## CatalogValidationOptions
-
-Options controlling structural and cross-catalog validation.
-
-```ts
-interface CatalogValidationOptions {
-  mode?: CatalogValidationMode;   // Partial application validation or complete official-catalog validation.
-  referenceCatalog?: CatalogInput;   // English or other authoritative catalog used for parity checks.
-  referenceKeys?: readonly string[];   // Optional reference-key set when a full catalog object is not available.
-  placeholderManifest?: PlaceholderManifest;   // Required placeholder names per reference key.
-  acceleratorManifest?: AcceleratorManifest;   // Co-visible labels used for accelerator validation.
-  official?: boolean;   // Treat accelerator warnings as blocking official-catalog errors.
-  source?: string;   // Value-free identifier included in returned issues.
 }
 ```
 
@@ -345,19 +197,6 @@ Whether a color is a foreground or background (selects the SGR base code).
 
 ```ts
 type ColorRole = 'fg' | 'bg'
-```
-
-## CreateI18nOptions
-
-Options used to synchronously create an internationalization service.
-
-```ts
-interface CreateI18nOptions {
-  locale?: string | 'auto';   // Explicit locale, or `auto` to opt into environment detection. Defaults to `en`.
-  fallbackLocales?: readonly string[];   // Ordered locale fallbacks. English remains the final implicit fallback.
-  catalogs?: readonly CatalogInput[];   // Ordered catalog layers; later layers win within the same locale.
-  diagnosticSink?: DiagnosticSink;   // Optional observer for each new recoverable diagnostic.
-}
 ```
 
 ## CursorPosition
@@ -435,14 +274,6 @@ interface Degradation {
   mode: 'keyboard-only' | 'monochrome' | 'inline';   // The reduced mode the SDK runs in for this gap.
   message: string;   // A short, screen-safe human notice (no secrets).
 }
-```
-
-## DiagnosticSink
-
-Receives each new deduplicated diagnostic after it enters the bounded store.
-
-```ts
-type DiagnosticSink = (diagnostic: I18nDiagnostic) => void
 ```
 
 ## ESC_TIMEOUT_MS
@@ -589,77 +420,6 @@ The abstract, payload-free signal set the host reacts to.
 type HostSignal = 'resize' | 'interrupt' | 'terminate' | 'hangup' | 'suspend' | 'continue'
 ```
 
-## I18n
-
-Locale-bound translation and formatting service.
-
-```ts
-interface I18n {
-  locale: string;   // Canonical requested locale used for formatting.
-  fallbackLocales: readonly string[];   // Canonical configured fallbacks including final English.
-  availableLocales: readonly string[];   // Sorted catalog locales currently available to lookup.
-  diagnostics: readonly I18nDiagnostic[];   // Deduplicated recoverable diagnostics, bounded to 100 records.
-  t(key: string, options?: TranslateOptions): string;   // Resolves and evaluates one translated message.
-  number(value: number | bigint, options?: Intl.NumberFormatOptions): string;   // Formats a finite number or bigint for the service locale.
-  date(value: Date | number, options?: Intl.DateTimeFormatOptions): string;   // Formats a valid date or finite epoch milliseconds for the service locale.
-  compare(left: string, right: string, options?: Intl.CollatorOptions): number;   // Compares normalized strings with a locale-bound collator.
-  has(key: string, locale?: string): boolean;   // Reports whether a key exists in the selected locale's catalog fallback path.
-  setCatalog(catalog: CatalogInput): void;   // Atomically replaces the highest-priority runtime overlay for one locale.
-}
-```
-
-## I18nCode
-
-Stable code shared by thrown errors, validation issues, and runtime diagnostics.
-
-```ts
-type I18nCode = 'INVALID_LOCALE' | 'UNSUPPORTED_SCHEMA' | 'INVALID_CATALOG' | 'INVALID_KEY' | 'INVALID_MESSAGE' | 'INVALID_PARAMETER' | 'MISSING_TRANSLATION' | 'MISSING_PARAMETER' | 'INVALID_CONTROLLER' | 'UNSAFE_TEXT' | 'CATALOG_LIMIT_EXCEEDED' | 'ABORTED' | 'SOURCE_FAILED' | 'INVALID_FORMATTER_OPTIONS' | 'INVALID_NUMBER' | 'INVALID_DATE' | 'INVALID_PATH' | 'INVALID_JSON' | 'INVALID_UTF8'
-```
-
-## I18nDiagnostic
-
-One recoverable translation fault retained by a service.
-
-```ts
-interface I18nDiagnostic {
-  code: I18nCode;   // Machine-stable diagnostic category.
-  severity: 'warning';   // Runtime diagnostics are warnings because translation returns a safe fallback.
-  key: string;   // Message key involved in the fault.
-  locale: string;   // Locale being evaluated when the fault occurred.
-  source?: string;   // Optional source identifier inherited from the catalog layer.
-}
-```
-
-## I18nError
-
-Typed configuration, validation, formatter, and loading error.
-
-```ts
-new I18nError()   // extends Error
-// methods & signals:
-code: I18nCode
-issues: readonly CatalogIssue[]
-```
-
-## I18nErrorOptions
-
-Immutable options accepted when constructing an I18nError.
-
-```ts
-interface I18nErrorOptions {
-  issues?: readonly CatalogIssue[];   // Structured validation issues related to the failure.
-  cause?: unknown;   // Lower-level error retained without exposing it in the public message.
-}
-```
-
-## I18nSeverity
-
-Severity attached to a validation issue or recoverable diagnostic.
-
-```ts
-type I18nSeverity = 'warning' | 'error'
-```
-
 ## InitialRoute
 
 The initial route for a router: a route name plus its params.
@@ -736,14 +496,6 @@ Enhanced keyboard protocol activation mode for createHost and applications. - `'
 type KeyboardProtocolMode = 'off' | 'auto'
 ```
 
-## KeyboardProtocolMode
-
-Enhanced keyboard protocol activation mode for createHost and applications. - `'off'` (default) emits no protocol bytes and keeps legacy key decoding. - `'auto'` selects Kitty keyboard protocol when `caps.keyboard.kittyFlags` is true, otherwise xterm `modifyOtherKeys` when `caps.keyboard.modifyOtherKeys` is true, otherwise none.
-
-```ts
-type KeyboardProtocolMode = 'off' | 'auto'
-```
-
 ## Keymap
 
 A compiled keymap: a pure lookup from a decoded KeyEvent to a bound name.
@@ -751,27 +503,6 @@ A compiled keymap: a pure lookup from a decoded KeyEvent to a bound name.
 ```ts
 interface Keymap {
   lookup(event: KeyEvent): string | undefined;   // Return the bound name for the event's chord, or `undefined` if unbound.
-}
-```
-
-## Keymap
-
-A compiled keymap: a pure lookup from a decoded KeyEvent to a bound name.
-
-```ts
-interface Keymap {
-  lookup(event: KeyEvent): string | undefined;   // Return the bound name for the event's chord, or `undefined` if unbound.
-}
-```
-
-## LoadI18nOptions
-
-Options used to create a service from asynchronous catalog sources.
-
-```ts
-interface LoadI18nOptions {
-  sources: readonly CatalogSource[];   // Sources whose results are merged in declaration order; at most 256 sources may be started.
-  signal?: AbortSignal;   // Optional caller-owned cancellation signal.
 }
 ```
 
@@ -866,40 +597,6 @@ A TerminalQuery with an explicit ManagedTerminalQuery.close to detach the input 
 interface ManagedTerminalQuery {
   close(): void;   // Detach the input 'data' listener and end any active `read()` iterator. Idempotent.
 }
-```
-
-## Message
-
-A catalog message supported by the version-1 JSON schema.
-
-```ts
-type Message = string | PluralMessage | SelectMessage
-```
-
-## MessageCases
-
-A case map with a mandatory fallback.
-
-```ts
-type MessageCases = Readonly<Record<string, string>> & {
-    readonly other: string;
-}
-```
-
-## MessageParameter
-
-A primitive value that can be inserted into a message without user-defined coercion.
-
-```ts
-type MessageParameter = string | number | boolean | bigint
-```
-
-## MessageParams
-
-Named values available to interpolation and structured-message controllers.
-
-```ts
-type MessageParams = Readonly<Record<string, MessageParameter>>
 ```
 
 ## MouseCaps
@@ -1016,32 +713,12 @@ interface PasteState {
 }
 ```
 
-## PlaceholderManifest
-
-Placeholder names expected for each reference message key.
-
-```ts
-type PlaceholderManifest = Readonly<Record<string, readonly string[]>>
-```
-
 ## Platform
 
 Host platform, mirroring the supported values of `process.platform`.
 
 ```ts
 type Platform = 'linux' | 'darwin' | 'win32'
-```
-
-## PluralMessage
-
-A cardinal plural selected with `Intl.PluralRules`.
-
-```ts
-interface PluralMessage {
-  kind: 'plural';   // Discriminator for cardinal plural selection.
-  parameter: string;   // Name of the finite numeric parameter controlling the selected case.
-  cases: MessageCases;   // Locale-valid plural cases with a mandatory `other` fallback.
-}
 ```
 
 ## QueryResponse
@@ -1282,18 +959,6 @@ interface ScreenBundle {
 }
 ```
 
-## SelectMessage
-
-A message selected by exact primitive string matching.
-
-```ts
-interface SelectMessage {
-  kind: 'select';   // Discriminator for exact select matching.
-  parameter: string;   // Name of the safe primitive parameter controlling the selected case.
-  cases: MessageCases;   // Exact case names with a mandatory `other` fallback.
-}
-```
-
 ## StreamOptions
 
 The stream-related subset of HostOptions — enough for detectTty to run the same binding logic the host uses, before the host is started.
@@ -1303,18 +968,6 @@ interface StreamOptions {
   input?: NodeJS.ReadStream;   // Input stream. Default: `process.stdin`.
   output?: NodeJS.WriteStream;   // Output stream. Default: `process.stdout`.
   preferDevTty?: boolean;   // When true (default) and stdout is piped but a controlling terminal exists, bind to `/dev/tty`.
-}
-```
-
-## Style
-
-A foreground/background/attribute style; used by every drawing helper.
-
-```ts
-interface Style {
-  fg: Color;
-  bg: Color;
-  attrs?: AttrMask;   // Attribute bitmask; defaults to `Attr.none`.
 }
 ```
 
@@ -1517,17 +1170,6 @@ Opaque timer handle returned by RuntimeAdapter.setTimer.
 
 ```ts
 type TimerHandle = unknown
-```
-
-## TranslateOptions
-
-Options accepted by I18n.t.
-
-```ts
-interface TranslateOptions {
-  params?: MessageParams;   // Safe named values used by interpolation and structured-message controllers.
-  defaultMessage?: Message;   // English fallback evaluated after every catalog locale.
-}
 ```
 
 ## TuiError
@@ -1733,22 +1375,6 @@ Create a terminal host.
 createHost(options: HostOptions): Host
 ```
 
-## createI18n
-
-Create a synchronous locale-bound internationalization service.
-
-```ts
-createI18n(options?: CreateI18nOptions): I18n
-```
-
-## createKeymap
-
-Build a keymap from chord→name bindings.
-
-```ts
-createKeymap(bindings: Readonly<Record<string, string>>): Keymap
-```
-
 ## createKeymap
 
 Build a keymap from chord→name bindings.
@@ -1835,14 +1461,6 @@ The classic DOS text-mode look — a "gray dialog / blue window" theme ready to 
 
 ```ts
 const defaultTheme: Theme
-```
-
-## defineCatalog
-
-Validate and deep-copy one catalog for safe publication.
-
-```ts
-defineCatalog(input: CatalogInput, options?: CatalogValidationOptions): Catalog
 ```
 
 ## degradeCapsForWidth
@@ -1933,14 +1551,6 @@ Resolve a held, ambiguous trailing `ESC` as a standalone Escape keypress.
 flush(state: DecoderState, options?: DecodeOptions): DecodeResult
 ```
 
-## formatCatalogIssue
-
-Format a structural issue without including translated text or parameter values.
-
-```ts
-formatCatalogIssue(issue: CatalogIssue): string
-```
-
 ## graphemeSegments
 
 Iterate the grapheme clusters of `text` in UTF-16 order with their start indices.
@@ -1989,14 +1599,6 @@ Whether a capability profile already renders as pure ASCII, so the width probe c
 isAsciiSafe(caps: CapabilityProfile): boolean
 ```
 
-## isI18nError
-
-Narrows an unknown caught value to I18nError.
-
-```ts
-isI18nError(value: unknown): value is I18nError
-```
-
 ## janusTheme
 
 A retro PC-desktop theme — a teal field, silver 3D chrome, black text, and a navy highlight for the primary button, focus, and selection.
@@ -2011,22 +1613,6 @@ Lighten a color by raising its OKLab lightness.
 
 ```ts
 lighten(color: Color, amount: number): Color
-```
-
-## loadI18n
-
-Load caller-owned asynchronous catalog sources and publish one complete service.
-
-```ts
-loadI18n(options: LoadI18nOptions): Promise<I18n>
-```
-
-## mergeCatalogs
-
-Merge ordered locale-scoped catalogs into one validated catalog per locale.
-
-```ts
-mergeCatalogs(inputs: readonly CatalogInput[]): readonly Catalog[]
 ```
 
 ## mix
@@ -2109,14 +1695,6 @@ A classic-Mac Platinum theme — crisp grayscale surfaces with a restrained high
 const platinumTheme: Theme
 ```
 
-## plural
-
-Create the exact JSON representation of a cardinal plural message.
-
-```ts
-plural(parameter: string, cases: MessageCases): PluralMessage
-```
-
 ## prevGraphemeBoundary
 
 Find the previous grapheme boundary at or before a UTF-16 index.
@@ -2157,28 +1735,12 @@ Detect the running terminal's capabilities **synchronously** from environment va
 resolveCapabilities(options: SyncResolveOptions = {}): CapabilityResolution
 ```
 
-## resolveCapabilities
-
-Detect the running terminal's capabilities **synchronously** from environment variables and the known-terminal table.
-
-```ts
-resolveCapabilities(options?: SyncResolveOptions): CapabilityResolution
-```
-
 ## resolveCapabilitiesAsync
 
 Detect the running terminal's capabilities **asynchronously**, additionally probing the terminal live when you pass a TerminalQuery seam (the most accurate detection available).
 
 ```ts
 resolveCapabilitiesAsync(options: ResolveOptions = {}): Promise<CapabilityResolution>
-```
-
-## resolveCapabilitiesAsync
-
-Detect the running terminal's capabilities **asynchronously**, additionally probing the terminal live when you pass a TerminalQuery seam (the most accurate detection available).
-
-```ts
-resolveCapabilitiesAsync(options?: ResolveOptions): Promise<CapabilityResolution>
 ```
 
 ## rgb256
@@ -2203,14 +1765,6 @@ Remove escape and other terminal-control bytes from untrusted text, returning a 
 
 ```ts
 sanitize(text: string): string
-```
-
-## select
-
-Create the exact JSON representation of an exact select message.
-
-```ts
-select(parameter: string, cases: MessageCases): SelectMessage
 ```
 
 ## serialize
@@ -2291,22 +1845,6 @@ Validate a `Color` and parse it to RGB components.
 
 ```ts
 toRgb(color: Color): Rgb | null
-```
-
-## validateCatalog
-
-Validate one untrusted catalog without throwing.
-
-```ts
-validateCatalog(input: CatalogInput, options?: CatalogValidationOptions): readonly CatalogIssue[]
-```
-
-## validateCatalogs
-
-Validate an ordered catalog collection with one shared policy.
-
-```ts
-validateCatalogs(inputs: readonly CatalogInput[], options?: CatalogValidationOptions): readonly CatalogIssue[]
 ```
 
 ## warnIfAmbiguousWide
