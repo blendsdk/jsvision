@@ -296,6 +296,12 @@ offLabel?, disabled? })`. Toggle it with `Space`/`Enter`, a click, or — when `
 
 ### Changed
 
+- **`@jsvision/ui`: bounded repaint for occluded dirty views.** Dirty frames now replay only the
+  paint operations intersecting the dirty regions through a cell-write mask, so editing a partly
+  covered window or control no longer recomposes the full view tree. Overlapping windows, shadows,
+  modal and popup overlays, partially clipped children, wide glyphs, and transparent or shrinking
+  draws match full-compose output; reflow, theme, capability, reveal, and visibility changes still
+  perform a full recompose. No public API change.
 - **`@jsvision/ui`: a focused editable widget now consumes `Ctrl+C` (and `Ctrl+A`/`X`/`V`).**
   Behavioral change from the global clipboard feature: under the default `clipboardKeys: 'both'`,
   these chords are captured as copy/select-all/cut/paste when an `Input`/`Editor`/etc. holds focus,

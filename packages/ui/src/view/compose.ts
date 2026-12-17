@@ -17,7 +17,6 @@ import type { Point } from './geometry.js';
 import { intersect } from './geometry.js';
 import { themeRoleToStyle } from './theme-style.js';
 import { makeMaskedDrawContext } from './draw-context.js';
-import { maskContains } from './draw-context.js';
 import type { WriteMask } from './draw-context.js';
 
 export type { WriteMask } from './draw-context.js';
@@ -33,13 +32,15 @@ export type RevealState = { readonly on: boolean; readonly scope: View | null };
 
 /**
  * Result of a dirty-frame replay attempt:
- * - `ok`: all intersecting items replayed without a throw or live geometry change;
+ * - `ok`: all intersecting items replayed cleanly;
  * - `draw-failed`: a draw threw, so the next dirty frame must full-compose to restore a clean buffer;
  * - `geometry-changed`: a dirty subtree moved child bounds during draw, so the next dirty frame must
  *   full-compose to rebuild cached geometry/timeline entries;
+ * - `boundary-crossing`: a masked width-2 write straddled a damage-region boundary, so the caller
+ *   must full-compose immediately to repaint both halves of the pair and all affected layers;
  * - `inconsistent`: the cache/timeline no longer matches, so the caller must full-compose now.
  */
-export type ReplayResult = 'ok' | 'draw-failed' | 'geometry-changed' | 'inconsistent';
+export type ReplayResult = 'ok' | 'draw-failed' | 'geometry-changed' | 'boundary-crossing' | 'inconsistent';
 
 /** One recorded full-compose paint operation in back-to-front sequence order. */
 export type PaintItem =
@@ -120,7 +121,6 @@ export function drawDropShadow(
   const clipBottom = clip.y + clip.height;
   const darken = (absX: number, absY: number): void => {
     if (absX < clip.x || absX >= clipRight || absY < clip.y || absY >= clipBottom) return;
-    if (mask !== null && !maskContains(mask, absX, absY)) return;
     const cell = buffer.get(absX, absY);
     if (cell) {
       cell.fg = style.fg;
@@ -128,14 +128,39 @@ export function drawDropShadow(
       cell.attrs = attrs;
     }
   };
-  // The drop shadow is an L shape: a 2-column band on the right (rows offset down by 1) plus a
-  // 1-row band along the bottom (columns offset right by 1).
-  for (let row = 0; row < rect.height; row += 1) {
-    darken(rect.x + rect.width, rect.y + row + 1);
-    darken(rect.x + rect.width + 1, rect.y + row + 1);
+  const rightA = rect.x + rect.width;
+  const rightB = rightA + 1;
+  const rightTop = rect.y + 1;
+  const rightBottom = rect.y + 1 + rect.height;
+  const bottomY = rect.y + rect.height;
+  const bottomLeft = rect.x + 1;
+  const bottomRight = rect.x + 1 + rect.width;
+  if (mask === null) {
+    // The drop shadow is an L shape: a 2-column band on the right (rows offset down by 1) plus a
+    // 1-row band along the bottom (columns offset right by 1).
+    for (let row = rightTop; row < rightBottom; row += 1) {
+      darken(rightA, row);
+      darken(rightB, row);
+    }
+    for (let col = bottomLeft; col < bottomRight; col += 1) darken(col, bottomY);
+    return;
   }
-  for (let col = 0; col < rect.width; col += 1) {
-    darken(rect.x + col + 1, rect.y + rect.height);
+  for (const region of mask) {
+    const regionRight = region.x + region.width;
+    const regionBottom = region.y + region.height;
+    if (rightB >= region.x && rightA < regionRight) {
+      const rowStart = Math.max(rightTop, region.y);
+      const rowEnd = Math.min(rightBottom, regionBottom);
+      for (let row = rowStart; row < rowEnd; row += 1) {
+        if (rightA >= region.x && rightA < regionRight) darken(rightA, row);
+        if (rightB >= region.x && rightB < regionRight) darken(rightB, row);
+      }
+    }
+    if (bottomY >= region.y && bottomY < regionBottom) {
+      const colStart = Math.max(bottomLeft, region.x);
+      const colEnd = Math.min(bottomRight, regionRight);
+      for (let col = colStart; col < colEnd; col += 1) darken(col, bottomY);
+    }
   }
 }
 
@@ -150,6 +175,7 @@ function paintView(
   revealHere: boolean,
   logger: Logger,
   mask: WriteMask | null,
+  onBoundaryCross?: () => void,
 ): boolean {
   const viewRect: Rect = {
     x: origin.x,
@@ -157,7 +183,7 @@ function paintView(
     width: view.bounds.width,
     height: view.bounds.height,
   };
-  const ctx = makeMaskedDrawContext(buffer, viewRect, clip, theme, caps, revealHere, mask);
+  const ctx = makeMaskedDrawContext(buffer, viewRect, clip, theme, caps, revealHere, mask, onBoundaryCross);
   try {
     view.draw(ctx);
     return true;
@@ -270,6 +296,22 @@ function shadowIntersectsRegion(rect: Rect, clip: Rect, region: Rect): boolean {
     bandHits(rect.x + rect.width, rect.y + 1, 2, rect.height) ||
     bandHits(rect.x + 1, rect.y + rect.height, rect.width, 1)
   );
+}
+
+/** Whether any damage region intersects `clip`. */
+function viewIntersectsRegions(regions: readonly Rect[], clip: Rect): boolean {
+  for (const region of regions) {
+    if (overlaps(clip, region)) return true;
+  }
+  return false;
+}
+
+/** Whether any shadow item footprint intersects a damage region. */
+function shadowIntersectsRegions(rect: Rect, clip: Rect, regions: readonly Rect[]): boolean {
+  for (const region of regions) {
+    if (shadowIntersectsRegion(rect, clip, region)) return true;
+  }
+  return false;
 }
 
 /** Whether any ancestor of `view` is in the failed set. */
@@ -405,6 +447,10 @@ export function replayDirtyFrame(
   const rootSet = new Set<View>(roots.map((root) => root.view));
   const failed = new Set<View>();
   let geometryChanged = false;
+  let boundaryCrossed = false;
+  const onBoundaryCross = (): void => {
+    boundaryCrossed = true;
+  };
   for (let index = 0; index < timeline.length; index += 1) {
     const item = timeline[index];
     if (item === undefined) continue;
@@ -432,19 +478,20 @@ export function replayDirtyFrame(
     if (item.kind === 'view') {
       const ctx = cache.get(item.view);
       if (ctx === undefined) continue;
-      const masks = regions.filter((region) => overlaps(ctx.clip, region));
-      if (masks.length === 0) continue;
+      if (!viewIntersectsRegions(regions, ctx.clip)) continue;
       const insideScope = reveal.scope !== null && isAncestor(reveal.scope, item.view);
       const revealHere = reveal.on && (reveal.scope === null || insideScope);
-      if (!paintView(buffer, item.view, ctx.origin, ctx.clip, theme, caps, revealHere, logger, masks)) {
+      if (
+        !paintView(buffer, item.view, ctx.origin, ctx.clip, theme, caps, revealHere, logger, regions, onBoundaryCross)
+      ) {
         failed.add(item.view);
       }
     } else {
-      const masks = regions.filter((region) => shadowIntersectsRegion(item.rect, item.clip, region));
-      if (masks.length === 0) continue;
-      drawDropShadow(buffer, item.rect, item.clip, theme, masks);
+      if (!shadowIntersectsRegions(item.rect, item.clip, regions)) continue;
+      drawDropShadow(buffer, item.rect, item.clip, theme, regions);
     }
   }
+  if (boundaryCrossed) return 'boundary-crossing';
   if (failed.size > 0) return 'draw-failed';
   return geometryChanged ? 'geometry-changed' : 'ok';
 }

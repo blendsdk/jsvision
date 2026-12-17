@@ -1,0 +1,27 @@
+# Findings Ledger: Occluded Damage Tracking
+
+> **Document**: 05-findings.md
+> **Parent**: [Index](00-index.md)
+> **CodeOps Artifact Schema**: 1
+
+## Review findings
+
+| Finding | Phase | Severity | Area | Ruling |
+|---|---|---|---|---|
+| RV-001 | 1 | MAJOR | `src/view/compose.ts`, `src/view/draw-context.ts` | fixed — masked width-2 write straddling a damage boundary now signals `boundary-crossing` and immediately full-composes that frame; shrinking-reveal wide-pair parity covered by new boundary spec |
+| RV-002 | 1 | MAJOR | `test/*.spec.test.ts` | fixed — dedicated spec-only correction commits `8b322d372`, `bbace99ad`, `251f6fae7` with fresh red evidence against baseline implementation; implementation fixes kept in separate commit (history not rewritten; no force-push) |
+| RV-003 | 1 | MAJOR | `src/view/draw-context.ts` | fixed — same root cause as PE-001; per-row mask intervals, mask-bounded glyph/shadow loops, precomputed mask callback-free writes |
+| RV-004 | 1 | MINOR | `test/occluded-damage.fixtures.ts` | fixed — parity helper asserts wide-pair invariants on both partial and full buffers; boundary spec covers revealed crossing pairs |
+| PE-001 | 1 | MAJOR | `src/view/draw-context.ts`, `src/view/compose.ts` | fixed — masked fills walk per-row mask intervals; glyph/shadow writes reject or restrict to mask spans; disjoint-mask cell-work spec asserts bounded `ScreenBuffer.get` calls |
+| PE-002 | 1 | MINOR | `src/view/compose.ts` | fixed — replay selection avoids per-item `filter` allocations; geometry scan O(timeline × regions) remains accepted bookkeeping |
+| PE-003 | 1 | MINOR | `test/view.occluded-damage*.test.ts` | fixed — non-crossing adjacent caster expectations tightened to 0; crossing-owner replay count and disjoint-mask cell-work specs added |
+
+## Review evidence
+
+- Phase 1 independent correctness review: `RV-001`–`RV-004` (1 major parity gap, 1 major oracle-process violation, 1 major masked-fill work gap, 1 minor wide-pair oracle gap).
+- Phase 1 independent performance audit: `PE-001`–`PE-003` (1 major masked-fill work gap, 2 minor allocation/oracle gaps).
+- Fix commits: implementation/perf/logic fixes included in the follow-up commit after the spec-only oracle commits; scoped re-review evidence recorded below.
+
+## Scoped re-review
+
+_(recorded after the fix diff is verified)_

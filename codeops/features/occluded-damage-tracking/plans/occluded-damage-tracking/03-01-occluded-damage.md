@@ -83,7 +83,12 @@ export function composeFull(
 ): boolean; // true when every visited draw() completed without throwing
 
 /** Returns false only on cache/timeline inconsistency so the caller can full-compose. */
-export type ReplayResult = 'ok' | 'draw-failed' | 'geometry-changed' | 'inconsistent';
+export type ReplayResult =
+  | 'ok'
+  | 'draw-failed'
+  | 'geometry-changed'
+  | 'boundary-crossing'
+  | 'inconsistent';
 
 export function replayDirtyFrame(
   buffer: ScreenBuffer,
@@ -192,11 +197,13 @@ covered by a dirty ancestor), the current buffer, cache, timeline, theme, caps, 
        when a crossing wide pair forced a region to include the adjacent column, the owner of that
        pair intersects the region through its painted inside cell. Skip when `masks` is empty.
      - Compute `insideScope = reveal.scope !== null && isAncestor(reveal.scope, item.view)` and call
-       `paintView()` with the cached `ctx.origin`, `ctx.clip`, reveal state, and `masks`. Pass
-       `mask = null` only for full compose; replay always passes a mask array. If
-       `paintView()` returns `false` (draw threw), add `item.view` to `failed`; the replay
-       returns `draw-failed` at the end so the next dirty frame full-composes from a clean state
-       (a previously failed view may paint cells outside the next frame's damage). *(AR-14)*
+       `paintView()` with the cached `ctx.origin`, `ctx.clip`, reveal state, and the selected
+       regions as the write mask. Pass `mask = null` only for full compose; replay always passes a
+       mask array. A width-2 write whose lead and continuation fall on opposite sides of the mask
+       boundary invokes `onBoundaryCross`, setting a frame flag. If `paintView()` returns `false`
+       (draw threw), add `item.view` to `failed`; the replay returns `draw-failed` at the end so
+       the next dirty frame full-composes from a clean state (a previously failed view may paint
+       cells outside the next frame's damage). *(AR-14)*
    - **Shadow item.**
      - `masks = regions.filter(r => shadowIntersects(item.rect, item.clip, r))`, where
        `shadowIntersects` checks the positive-area intersection of `r` with each of the two L bands
@@ -217,8 +224,11 @@ covered by a dirty ancestor), the current buffer, cache, timeline, theme, caps, 
 5. **Bounded work.** The scan performs only cached geometry intersection checks over the timeline
    (O(timeline) metadata bookkeeping); `draw()` is invoked only for items intersecting a damage
    region (plus zero-area dirty roots). Non-intersecting views and subtrees are not drawn and no
-   cell writes touch them. No full-compose call occurs unless the timeline is incomplete or
-   inconsistent. *(AR-02, AR-05, AR-08)*
+   cell writes touch them. Masked fills walk per-row mask intervals expanded by write/orphan reach
+   (disjoint masks skip the gap between them), and masked glyphs/shadows reject or limit cells
+   outside mask spans. No full-compose call occurs unless the timeline is incomplete/inconsistent
+   or a boundary-crossing width-2 write requires immediate full compose. *(AR-02, AR-05, AR-08,
+   AR-13)*
 
 ### Dirty-region and shadow intersection rules
 
@@ -264,12 +274,12 @@ mutation by `maskContains(mask, x, y)`:
 | Writer | Masked behavior |
 |---|---|
 | `text` / `putGlyph` | Clip placement checks stay identical (a width-2 cluster that exceeds the clip is dropped whole). Each covered glyph uses the masked cell write. `lastLeadX` is recorded only when the lead cell is inside the mask; a zero-width combining cluster appends only to a masked lead with non-empty `char`. Strings are still sanitized by `DrawContext`. |
-| `fillRect` | Compute the normal region from the original clip, including width-2 tiling phase from `region.x` and the trailing-odd-column space rule from `region.width`; then write cells through the masked primitive. Iteration may be restricted to rows and tile spans whose writes or horizontal orphan-neighbor effects can reach mask bounds (a width-1 write can reach ±1 column; a width-2 write can reach 1 column left and 2 columns right), preserving clip-relative phase and write order. |
-| `chromeFillRect` / `chromeText` / `putChromeGlyph` | Width-1 chrome writes use the same masked cell primitive and clip rules; chrome glyph width stays one cell. |
+| `fillRect` | Compute the normal region from the original clip, including width-2 tiling phase from `region.x` and the trailing-odd-column space rule from `region.width`; then write cells through the masked primitive. Iteration walks per-row mask intervals expanded by write/orphan reach (width-1 reach ±1 column; width-2 reach 2 columns left and 1 column right), merged per row, preserving clip-relative phase and write order; the gap between disjoint mask rects is skipped. |
+| `chromeFillRect` / `chromeText` / `putChromeGlyph` | Width-1 chrome writes use the same masked cell primitive and clip rules; chrome glyph width stays one cell; glyphs whose row/column reach does not touch the mask are rejected before buffer access. |
 | `box` | Composes the existing interior `fillRect`, border glyph writes, and centered title `text`; all inherit mask semantics. |
 | `fill` | Delegates to `fillRect(0, 0, size.width, size.height, …)`. |
-| `shadow` | Existing L-shaped darkening, gated by both clip and mask; mutates only `fg`/`bg`/`attrs`, preserving glyph and width. |
-| `drawDropShadow` | Same L geometry as `drawDropShadow`/`shadow`; darkens only cells in `clip` ∩ mask; colors from `theme.shadow`. |
+| `shadow` | Existing L-shaped darkening, gated by both clip and mask; masked shadows iterate only mask-rect row/column spans; mutates only `fg`/`bg`/`attrs`, preserving glyph and width. |
+| `drawDropShadow` | Same L geometry as `drawDropShadow`/`shadow`; masked shadows darken only mask-rect spans clipped to `clip`; colors from `theme.shadow`. |
 
 No masked path may emit raw control bytes: all text still passes through `sanitize()` in the
 DrawContext writers, and direct cell mutation is limited to color styling on existing cells. *(AR-04,
@@ -303,6 +313,7 @@ AR-12)*
 | Full-compose `draw()` throws | Log once per attempt; skip that view's descendants; mark cache/timeline/buffer incomplete; keep full compose until a clean full compose | AR-11, AR-14 |
 | Replay-time `draw()` throws | Log once per attempt; skip failed view's timeline descendants for that replay; siblings/later items continue; mark timeline incomplete so the next dirty frame full-composes (failed views may repaint outside future damage) | AR-11, AR-14 |
 | Dirty root moves child bounds during draw | Recursively replay its subtree with live bounds, update cache order-preserving, return `geometry-changed` so the next dirty frame rebuilds timeline geometry | AR-15 |
+| Masked width-2 write straddles a mask boundary | Mark `boundary-crossing`, return it so `flush()` immediately full-composes that frame (restoring both halves and all affected layers), next frame returns to bounded replay once pairs are intact | AR-13 |
 | Mask cuts through a wide glyph lead/continuation or orphan repair | Original clip decides placement; masked cell write updates only masked cells, repairs orphans into masked neighbors even from a boundary write; dirty regions include the adjacent column only when a crossing wide pair exists (otherwise adjacent narrow siblings stay untouched) | AR-04, AR-13 |
 | Combining mark after a masked-out base | Do not append; mask contains no base cell change | AR-04 |
 | Shadow-only overlap or transparent full-viewport catcher | Replay exact shadow L bands / empty draw item masked to dirty regions; no full compose | AR-03, AR-07 |
@@ -356,6 +367,8 @@ if (dirtyRoots.length > 0) {
       );
     } else if (result === 'draw-failed' || result === 'geometry-changed') {
       this.timelineComplete = false;
+    } else if (result === 'boundary-crossing') {
+      this.fullCompose();
     }
   }
 }

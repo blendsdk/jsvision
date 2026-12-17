@@ -32,6 +32,11 @@ const BLANK = { fg: 'default', bg: 'default' } as const;
 /**
  * Mounts a view tree and renders it to a screen buffer. This is the seam a host (or the higher-level
  * app shell / event loop) wires the terminal to.
+ *
+ * Dirty frames replay only the paint operations intersecting the changed views' clip regions, in
+ * z-order (including shadows and overlays above or below them), so a partly covered view repaints
+ * without recomposing the whole tree. Layout, theme, capability, reveal, and visibility changes
+ * still recompose the full tree.
  */
 export interface RenderRoot {
   /** Mount a view tree: wire its scopes, run the first layout, and compose the first frame. */
@@ -396,7 +401,7 @@ class RenderRootImpl implements RenderRoot, ViewHost {
           reveal,
           this.logger,
         );
-        if (result === 'inconsistent') {
+        if (result === 'inconsistent' || result === 'boundary-crossing') {
           this.fullCompose();
         } else if (result === 'draw-failed' || result === 'geometry-changed') {
           this.timelineComplete = false;

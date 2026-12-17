@@ -148,6 +148,42 @@ function clearOrphanMasked(buffer: ScreenBuffer, x: number, y: number, mask: Wri
 }
 
 /**
+ * Write one glyph with a precomputed display width through a write mask, reproducing
+ * `ScreenBuffer.set` cell semantics for the cells inside the mask and repairing orphans only in
+ * masked cells.
+ */
+function maskedWriteKnown(
+  buffer: ScreenBuffer,
+  x: number,
+  y: number,
+  glyph: string,
+  style: Style,
+  width: 1 | 2,
+  mask: WriteMask,
+  onBoundaryCross?: () => void,
+): void {
+  if (mask.length === 0) return;
+  const cell = buffer.get(x, y);
+  if (cell === undefined) return;
+  clearOrphanMasked(buffer, x, y, mask);
+  if (width === 2) {
+    const cont = buffer.get(x + 1, y);
+    if (cont !== undefined) {
+      clearOrphanMasked(buffer, x + 1, y, mask);
+      const leadIn = maskContains(mask, x, y);
+      const contIn = maskContains(mask, x + 1, y);
+      if (leadIn !== contIn) onBoundaryCross?.();
+      if (leadIn) writeMaskedCell(cell, glyph, style, 2);
+      if (contIn) writeMaskedCell(cont, '', style, 0);
+    } else if (maskContains(mask, x, y)) {
+      writeMaskedCell(cell, ' ', style, 1);
+    }
+  } else if (maskContains(mask, x, y)) {
+    writeMaskedCell(cell, glyph, style, 1);
+  }
+}
+
+/**
  * Write one glyph through a write mask, reproducing `ScreenBuffer.set` cell semantics for the
  * cells inside the mask: sanitize controls to spaces, drop width-0 clusters, split width-2 pairs
  * across mask edges, and repair orphans only in masked cells.
@@ -160,31 +196,17 @@ function maskedSet(
   style: Style,
   widthMode: WidthMode,
   mask: WriteMask,
+  onBoundaryCross?: () => void,
 ): void {
   if (mask.length === 0) return;
-  const cell = buffer.get(x, y);
-  if (cell === undefined) return;
   const cp = char.codePointAt(0) ?? 0x20;
   if (cp < 0x20 || cp === 0x7f) {
-    clearOrphanMasked(buffer, x, y, mask);
-    if (maskContains(mask, x, y)) writeMaskedCell(cell, ' ', style, 1);
+    maskedWriteKnown(buffer, x, y, ' ', style, 1, mask, onBoundaryCross);
     return;
   }
   const width = graphemeWidth(char, widthMode);
   if (width === 0) return;
-  clearOrphanMasked(buffer, x, y, mask);
-  if (width === 2) {
-    const cont = buffer.get(x + 1, y);
-    if (cont !== undefined) {
-      clearOrphanMasked(buffer, x + 1, y, mask);
-      if (maskContains(mask, x, y)) writeMaskedCell(cell, char, style, 2);
-      if (maskContains(mask, x + 1, y)) writeMaskedCell(cont, '', style, 0);
-    } else if (maskContains(mask, x, y)) {
-      writeMaskedCell(cell, ' ', style, 1);
-    }
-  } else if (maskContains(mask, x, y)) {
-    writeMaskedCell(cell, char, style, 1);
-  }
+  maskedWriteKnown(buffer, x, y, char, style, width === 2 ? 2 : 1, mask, onBoundaryCross);
 }
 
 /**
@@ -245,8 +267,9 @@ export function makeMaskedDrawContext(
   caps: CapabilityProfile,
   revealAccelerators: boolean,
   mask: WriteMask | null,
+  onBoundaryCross?: () => void,
 ): DrawContext {
-  return buildDrawContext(buffer, viewRect, clip, theme, caps, revealAccelerators, mask);
+  return buildDrawContext(buffer, viewRect, clip, theme, caps, revealAccelerators, mask, onBoundaryCross);
 }
 
 /** Build the clipped view-local draw context, optionally restricted by a write mask. */
@@ -258,6 +281,7 @@ function buildDrawContext(
   caps: CapabilityProfile,
   revealAccelerators: boolean,
   mask: WriteMask | null,
+  onBoundaryCross?: () => void,
 ): DrawContext {
   const ox = viewRect.x;
   const oy = viewRect.y;
@@ -266,6 +290,25 @@ function buildDrawContext(
   const clipBottom = clip.y + clip.height;
   const widthMode = caps.unicode.widthMode;
   const maskEmpty = mask !== null && mask.length === 0;
+  let maskLeft = 0;
+  let maskTop = 0;
+  let maskRight = 0;
+  let maskBottom = 0;
+  if (mask !== null && mask.length > 0) {
+    const first = mask[0];
+    if (first !== undefined) {
+      maskLeft = first.x;
+      maskTop = first.y;
+      maskRight = first.x + first.width;
+      maskBottom = first.y + first.height;
+    }
+    for (const rect of mask) {
+      maskLeft = Math.min(maskLeft, rect.x);
+      maskTop = Math.min(maskTop, rect.y);
+      maskRight = Math.max(maskRight, rect.x + rect.width);
+      maskBottom = Math.max(maskBottom, rect.y + rect.height);
+    }
+  }
 
   /** True when an absolute cell lies inside the clip rect. */
   function inClip(absX: number, absY: number): boolean {
@@ -275,7 +318,17 @@ function buildDrawContext(
   /** Write one glyph through either the direct buffer or the configured cell-write mask. */
   function writeGlyph(absX: number, absY: number, glyph: string, style: Style, overrideWidthMode: WidthMode): void {
     if (mask === null) buffer.set(absX, absY, glyph, style, overrideWidthMode);
-    else maskedSet(buffer, absX, absY, glyph, style, overrideWidthMode, mask);
+    else maskedSet(buffer, absX, absY, glyph, style, overrideWidthMode, mask, onBoundaryCross);
+  }
+
+  /**
+   * Whether a glyph write at `(absX, absY)` with width `w` can read or mutate any cell in the mask
+   * (including the adjacent orphan-repair cells on the same row).
+   */
+  function maskCanReach(absX: number, absY: number, w: number): boolean {
+    if (mask === null) return true;
+    if (absY < maskTop || absY >= maskBottom) return false;
+    return absX + Math.max(1, w) + 1 > maskLeft && absX - 1 < maskRight;
   }
 
   /**
@@ -287,7 +340,9 @@ function buildDrawContext(
     if (absY < clip.y || absY >= clipBottom) return false;
     if (absX < clip.x) return false;
     if (absX + Math.max(1, w) > clipRight) return false;
-    if (!maskEmpty) writeGlyph(absX, absY, glyph, style, w === 1 ? 'wcwidth' : widthMode);
+    if (!maskEmpty && maskCanReach(absX, absY, w)) {
+      writeGlyph(absX, absY, glyph, style, w === 1 ? 'wcwidth' : widthMode);
+    }
     return true;
   }
 
@@ -322,7 +377,9 @@ function buildDrawContext(
   function putChromeGlyph(absX: number, absY: number, glyph: string, style: Style): void {
     if (absY < clip.y || absY >= clipBottom) return;
     if (absX < clip.x || absX + 1 > clipRight) return;
-    if (!maskEmpty) writeGlyph(absX, absY, glyph, style, 'wcwidth');
+    if (!maskEmpty && maskCanReach(absX, absY, 1)) {
+      writeGlyph(absX, absY, glyph, style, 'wcwidth');
+    }
   }
 
   function chromeText(x: number, y: number, str: string, style: Style = DEFAULT_STYLE): void {
@@ -343,13 +400,75 @@ function buildDrawContext(
     }
   }
 
+  /**
+   * Fill a clip-clamped region through a write mask, iterating only rows and tile spans whose
+   * writes or horizontal orphan neighbors can reach the mask bounds while preserving the region's
+   * original tile phase.
+   */
+  function fillMaskedRegion(region: Rect, glyph: string, style: Style, width: 1 | 2): void {
+    const activeMask = mask;
+    if (activeMask === null) return;
+    const rowStart = Math.max(region.y, maskTop);
+    const rowEnd = Math.min(region.y + region.height, maskBottom);
+    if (rowStart >= rowEnd) return;
+    const reachLeft = width === 2 ? 2 : 1;
+    const writeSpan = (row: number, left: number, right: number): void => {
+      if (width === 1) {
+        for (let col = left; col < right; col += 1) {
+          maskedWriteKnown(buffer, col, row, glyph, style, 1, activeMask, onBoundaryCross);
+        }
+        return;
+      }
+      const firstIndex = Math.ceil((left - region.x) / 2);
+      let x = region.x + Math.max(0, firstIndex) * 2;
+      for (; x < right && x < region.x + region.width; x += 2) {
+        if (x - region.x + 1 >= region.width) {
+          maskedWriteKnown(buffer, x, row, ' ', style, 1, activeMask, onBoundaryCross);
+        } else {
+          maskedWriteKnown(buffer, x, row, glyph, style, 2, activeMask, onBoundaryCross);
+        }
+      }
+    };
+    for (let row = rowStart; row < rowEnd; row += 1) {
+      const spans: Array<{ left: number; right: number }> = [];
+      for (const rect of activeMask) {
+        if (row < rect.y || row >= rect.y + rect.height) continue;
+        const left = Math.max(region.x, rect.x - reachLeft);
+        const right = Math.min(region.x + region.width, rect.x + rect.width + 1);
+        if (left < right) spans.push({ left, right });
+      }
+      if (spans.length === 0) continue;
+      spans.sort((a, b) => a.left - b.left);
+      const first = spans[0];
+      if (first === undefined) continue;
+      let currentLeft = first.left;
+      let currentRight = first.right;
+      for (let index = 1; index <= spans.length; index += 1) {
+        const next = spans[index];
+        if (next !== undefined && next.left <= currentRight) {
+          if (next.right > currentRight) currentRight = next.right;
+          continue;
+        }
+        writeSpan(row, currentLeft, currentRight);
+        if (next !== undefined) {
+          currentLeft = next.left;
+          currentRight = next.right;
+        }
+      }
+    }
+  }
+
   function fillRect(x: number, y: number, w: number, h: number, char: string, style: Style = DEFAULT_STYLE): void {
     if (maskEmpty) return;
     const region = intersect({ x: ox + x, y: oy + y, width: w, height: h }, clip);
     if (region.width <= 0 || region.height <= 0) return;
     const cp = char.codePointAt(0) ?? 0x20;
-    const width = cp < 0x20 || cp === 0x7f ? 1 : graphemeWidth(char, widthMode);
+    const width: 0 | 1 | 2 = cp < 0x20 || cp === 0x7f ? 1 : graphemeWidth(char, widthMode);
     if (width === 0) return;
+    if (mask !== null) {
+      fillMaskedRegion(region, cp < 0x20 || cp === 0x7f ? ' ' : char, style, width === 2 ? 2 : 1);
+      return;
+    }
     for (let row = 0; row < region.height; row += 1) {
       for (let col = 0; col < region.width;) {
         if (width === 2 && col + 1 >= region.width) {
@@ -376,6 +495,10 @@ function buildDrawContext(
     if (region.width <= 0 || region.height <= 0) return;
     const cluster = [...graphemeSegments(sanitize(char))][0]?.segment ?? ' ';
     if (graphemeWidth(cluster, 'wcwidth') === 0) return;
+    if (mask !== null) {
+      fillMaskedRegion(region, cluster, style, 1);
+      return;
+    }
     for (let row = 0; row < region.height; row += 1) {
       for (let col = 0; col < region.width; col += 1) {
         writeGlyph(region.x + col, region.y + row, cluster, style, 'wcwidth');
@@ -420,7 +543,6 @@ function buildDrawContext(
     const attrs = style.attrs ?? Attr.none;
     const darken = (absX: number, absY: number): void => {
       if (!inClip(absX, absY)) return;
-      if (mask !== null && !maskContains(mask, absX, absY)) return;
       const cell = buffer.get(absX, absY);
       if (cell) {
         // Keep the glyph (and its width) — only the colors change, like core's shadow.
@@ -431,12 +553,39 @@ function buildDrawContext(
     };
     const ax = ox + x;
     const ay = oy + y;
-    // TV `shadowSize = {2,1}`: a 2-column right edge + a 1-row bottom edge (the L-shaped drop shadow).
-    for (let row = 0; row < h; row += 1) {
-      darken(ax + w, ay + row + 1);
-      darken(ax + w + 1, ay + row + 1);
+    if (mask === null) {
+      // TV `shadowSize = {2,1}`: a 2-column right edge + a 1-row bottom edge (the L-shaped shadow).
+      for (let row = 0; row < h; row += 1) {
+        darken(ax + w, ay + row + 1);
+        darken(ax + w + 1, ay + row + 1);
+      }
+      for (let col = 0; col < w; col += 1) darken(ax + col + 1, ay + h);
+      return;
     }
-    for (let col = 0; col < w; col += 1) darken(ax + col + 1, ay + h);
+    const rightA = ax + w;
+    const rightB = ax + w + 1;
+    const rightTop = ay + 1;
+    const rightBottom = ay + 1 + h;
+    const bottomY = ay + h;
+    const bottomLeft = ax + 1;
+    const bottomRight = ax + 1 + w;
+    for (const rect of mask) {
+      const rectRight = rect.x + rect.width;
+      const rectBottom = rect.y + rect.height;
+      if (rightB >= rect.x && rightA < rectRight) {
+        const rowStart = Math.max(rightTop, rect.y);
+        const rowEnd = Math.min(rightBottom, rectBottom);
+        for (let row = rowStart; row < rowEnd; row += 1) {
+          if (rightA >= rect.x && rightA < rectRight) darken(rightA, row);
+          if (rightB >= rect.x && rightB < rectRight) darken(rightB, row);
+        }
+      }
+      if (bottomY >= rect.y && bottomY < rectBottom) {
+        const colStart = Math.max(bottomLeft, rect.x);
+        const colEnd = Math.min(bottomRight, rectRight);
+        for (let col = colStart; col < colEnd; col += 1) darken(col, bottomY);
+      }
+    }
   }
 
   function color(role: ThemeRoleName): Style {
