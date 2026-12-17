@@ -10,14 +10,19 @@ import { signal } from '../src/reactive/index.js';
 import { enableHostFrameConsumption, peekPaintBytes, consumePaintBytes } from '../src/view/render-root.js';
 import { FakeRuntimeAdapter, CaptureStream, FakeInput } from './app-shell.fixtures.js';
 
-const { serializeSpy } = vi.hoisted(() => ({ serializeSpy: vi.fn() }));
+const { serializeSpy, serializeResults } = vi.hoisted(() => ({
+  serializeSpy: vi.fn(),
+  serializeResults: [] as string[],
+}));
 vi.mock('@jsvision/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@jsvision/core')>();
   return {
     ...actual,
     serialize: (...args: Parameters<typeof actual.serialize>): string => {
       serializeSpy(...args);
-      return actual.serialize(...args);
+      const out = actual.serialize(...args);
+      serializeResults.push(out);
+      return out;
     },
   };
 });
@@ -293,10 +298,16 @@ test('app steady-state tick serializes once and no-op tick writes caret only wit
   await runP;
 });
 
-test('async probe window drops pre-start paints and writes one adapted full frame', async () => {
+test('async probe window keeps pre-start dirty paints as standalone diffs and writes one adapted full frame', async () => {
+  const value = signal('');
   class ProbeView extends View {
+    constructor() {
+      super();
+      this.onMount(() => this.bind(() => value()));
+    }
     draw(ctx: DrawContext): void {
       ctx.text(0, 0, ctx.caps.glyphs.boxDrawing ? '┌' : '+', ctx.color('staticText'));
+      if (value() !== '') ctx.text(0, 1, value(), ctx.color('staticText'));
     }
   }
   const runtime = new FakeRuntimeAdapter();
@@ -313,22 +324,33 @@ test('async probe window drops pre-start paints and writes one adapted full fram
     output: output.asOutput(),
     viewport: { width: 12, height: 3 },
   });
-  app.loop.onCommand('noop', () => {});
   serializeSpy.mockClear();
+  serializeResults.length = 0;
   const runP = app.run();
   await Promise.resolve();
-  app.loop.emitCommand('noop');
+  value.set('x');
   await Promise.resolve();
   const framesBefore = output.chunks.filter((chunk) => chunk.includes('\x1b[1;1H'));
   expect(framesBefore).toHaveLength(0);
-  expect(serializeSpy).not.toHaveBeenCalled();
+  expect(serializeSpy.mock.calls.length).toBeGreaterThanOrEqual(1);
+  const callsBeforeFeed = serializeSpy.mock.calls.length;
+  for (const call of serializeSpy.mock.calls) expect(call[1]).not.toBeNull();
+  const probeBytes = serializeResults.find((bytes) => bytes.includes('x'));
+  expect(probeBytes).toBeDefined();
+  expect((probeBytes ?? '').length).toBeLessThan(400);
   input.feed(twoCprs(17, 17));
   await new Promise((resolve) => setImmediate(resolve));
-  expect(serializeSpy).toHaveBeenCalledTimes(1);
+  expect(serializeSpy).toHaveBeenCalledTimes(callsBeforeFeed + 1);
+  const fullCall = serializeSpy.mock.calls.at(-1);
+  expect(fullCall?.[1]).toBeNull();
+  const fullBytes = serializeResults.at(-1) ?? '';
+  expect(fullBytes).toContain('+');
+  expect(fullBytes).not.toContain('┌');
   const frameChunks = output.chunks.filter((chunk) => chunk.includes('\x1b[1;1H'));
   expect(frameChunks).toHaveLength(1);
   expect(frameChunks[0]).toContain('+');
   expect(frameChunks[0]).not.toContain('┌');
+  expect(frameChunks[0]).toContain('x');
   app.loop.emitCommand('quit');
   await runP;
 });

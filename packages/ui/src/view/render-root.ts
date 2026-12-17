@@ -664,8 +664,8 @@ export function createRenderRoot(size: Size2D, opts: RenderRootOptions): RenderR
 /**
  * Package-internal: enable host-managed baseline consumption on a render root.
  *
- * Called by `runApplication` before startup so the environment loop's multi-flush paints serialize
- * against the last host-consumed frame.
+ * Called by `runApplication` after `host.start()` resolves and before the startup paint so the
+ * environment loop's multi-flush paints serialize against the last host-consumed frame.
  *
  * @param root The render root to manage.
  */
@@ -674,7 +674,9 @@ export function enableHostFrameConsumption(root: RenderRoot): void {
 }
 
 /**
- * Package-internal: read the latest unconsumed non-empty paint bytes without flushing or committing.
+ * Package-internal: read the latest unconsumed dirty-flush paint output without flushing or
+ * committing. A dirty flush replaces the pending output with its serialized string (including
+ * `''`); a no-op flush preserves earlier pending bytes.
  *
  * @param root The managed render root.
  * @returns The pending frame bytes, or `''` when none exist.
