@@ -34,4 +34,11 @@
 
 | SHA | State | Notes |
 | --- | --- | --- |
-| 0fa2e5067 | red-expected | Spec-only red-phase commit failed code-editor typecheck because `presentationSyntax` did not exist until 573895be5; no code fix required beyond the implementation commit. |
+| 0fa2e5067 | red | Red-phase spec commit failed code-editor typecheck because `presentationSyntax` did not exist yet; fixed by 573895be5. |
+| 573895be5 | red | Examples API reference spec failed because generated skill API was not yet refreshed for `presentationSyntax`; fixed by c641bbd78. |
+| 572ba3ab1 | red | Same generated skill API reference sync failure; fixed by c641bbd78. |
+| af25d181e | red | Same generated skill API reference sync failure; fixed by c641bbd78. |
+| c641bbd78 | green | All six CI matrix cells passed after accessor-safety fix and skill API refresh. |
+| 364d3d0a8 | infrastructure | Five matrix cells passed; one Windows Node 24 typecheck job failed with exit -1073741502 (runner DLL/init failure) unrelated to the diff; superseded by later commits. |
+| d620b31eb | watching | Phase 2 extraction commit (CI run in progress at evidence authoring). |
+| final docs/evidence commit | watching | Final `yarn verify` result reported by CI after push. |

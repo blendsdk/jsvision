@@ -1,8 +1,8 @@
 # Portfolio Roadmap: Ink
 
 > **Status**: Active
-> **Last Updated**: 2026-12-17 23:12
-> **Features**: 5 / 8 done — 8 completed features were archived on 2026-07-21, leaving `bun-runtime`, `docs-website`, and `syntax-continuity` executing while `runtime-enhancements`, `width-mode-propagation`, `occluded-damage-tracking`, `text-width-policy`, and `osc8-cell-hyperlinks` are complete (plus `kanban-app`, a parked exploration with no roadmap, and the `_maintenance` feature). Deferred datagrid follow-ons (CSV/paste import · windowed-source row export · treeshake check) and the layout-DSL follow-on GH #131 now live on their archived roadmaps
+> **Last Updated**: 2026-12-17 23:50
+> **Features**: 6 / 8 done — 8 completed features were archived on 2026-07-21, leaving `bun-runtime` and `docs-website` active while `runtime-enhancements`, `width-mode-propagation`, `occluded-damage-tracking`, `text-width-policy`, `osc8-cell-hyperlinks`, and `syntax-continuity` are complete (plus `kanban-app`, a parked exploration with no roadmap, and the `_maintenance` feature). Deferred datagrid follow-ons (CSV/paste import · windowed-source row export · treeshake check) and the layout-DSL follow-on GH #131 now live on their archived roadmaps
 > **CodeOps Skills Version**: 3.0.0
 
 ## Legend
@@ -20,7 +20,7 @@
 | occluded-damage-tracking | [→](features/occluded-damage-tracking/00-roadmap.md) | T-01 ✅ Done (gh:215 occluded-window damage tracking) | 1/1 issue | ✅ | 2026-12-17 |
 | text-width-policy | [→](features/text-width-policy/00-roadmap.md) | RD-01 ✅ Done (gh:212 emoji width policy + bounded text measurement cache) | 1/1 RDs | ✅ | 2026-12-17 |
 | osc8-cell-hyperlinks | [→](features/osc8-cell-hyperlinks/00-roadmap.md) | T-01 ✅ Done (gh:214 OSC 8 cell hyperlinks) | 1/1 issues | ✅ | 2026-12-17 |
-| syntax-continuity | [→](features/syntax-continuity/00-roadmap.md) | GH #194 🔄 Executing (1/15 tasks; code-editor syntax continuity) | 0/1 issues | 🔄 | 2026-12-17 |
+| syntax-continuity | [→](features/syntax-continuity/00-roadmap.md) | GH #194 ✅ Done (15/15 tasks; code-editor syntax continuity) | 1/1 issues | ✅ | 2026-12-17 |
 
 ## Archived
 

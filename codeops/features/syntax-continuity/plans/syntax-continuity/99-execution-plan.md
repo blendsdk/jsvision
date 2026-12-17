@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 23:40
-> **Progress**: 12/15 tasks (80%)
+> **Last Updated**: 2026-12-17 23:50
+> **Progress**: 15/15 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -49,10 +49,10 @@ presentation syntax, reuse previous exact scheduler results in the showcase, and
 
 ## Phase 1: Presentation syntax core, rebase helper, and projection
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill from a temporary-index snapshot of committed, staged, unstaged, and untracked phase-start state)_
+> **Phase baseline tree**: `4bafcc66716c7c7766f0830b1e39c9ab19cf9763`
 > **Lenses**: correctness, maintainability, standards, perf, api-surface
 > **Reasoning**: high — lifecycle/state separation, linear edit rebase correctness, and render/projection invariants
-> **Expected modification set**: `packages/code-editor/src/syntax-rebase.ts` (new), `packages/code-editor/src/controller.ts`, `packages/code-editor/src/ui/code-editor.ts`, `packages/code-editor/src/ui/syntax-continuity.spec.test.ts` (new), `packages/code-editor/src/syntax-rebase.impl.test.ts` (new), `packages/code-editor/src/syntax-rebase.perf.test.ts` (new), `packages/code-editor/src/ui/code-editor.impl.test.ts`, `codeops/features/syntax-continuity/plans/syntax-continuity/{99-execution-plan.md,05-findings.md,06-execution-evidence.md}` (plan-local), `codeops/file-size-decisions.md`
+> **Expected modification set**: `packages/code-editor/src/syntax-rebase.ts` (new), `packages/code-editor/src/controller.ts`, `packages/code-editor/src/ui/code-editor.ts`, `packages/code-editor/src/ui/syntax-continuity.spec.test.ts` (new), `packages/code-editor/src/syntax-rebase.impl.test.ts` (new), `packages/code-editor/src/syntax-rebase.perf.test.ts` (new), `packages/code-editor/src/ui/code-editor.impl.test.ts`, `scripts/check-performance.mjs`, `tools/jsvision-skill/references/api/code-editor.md`, `codeops/features/syntax-continuity/plans/syntax-continuity/{99-execution-plan.md,00-ambiguity-register.md,03-01-presentation-syntax.md,05-findings.md,06-execution-evidence.md}` (plan-local), `codeops/file-size-decisions.md`
 
 ### Step 1.1: Specification tests (before implementation)
 
@@ -92,10 +92,10 @@ presentation syntax, reuse previous exact scheduler results in the showcase, and
 
 ## Phase 2: Showcase incremental reuse and continuity assertion
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill from a temporary-index snapshot of committed, staged, unstaged, and untracked phase-start state)_
+> **Phase baseline tree**: `1cfb51fbe174c688640780939fe34e2792d99780`
 > **Lenses**: correctness, maintainability, standards, api-surface
 > **Reasoning**: medium — bounded host integration and showcase assertion using existing public APIs
-> **Expected modification set**: `packages/examples/code-editor-demo/scenarios.ts`, `packages/examples/code-editor-demo/code-editor-demo.impl.test.ts`, `codeops/features/syntax-continuity/plans/syntax-continuity/{99-execution-plan.md,05-findings.md,06-execution-evidence.md}` (plan-local), `codeops/file-size-decisions.md`
+> **Expected modification set**: `packages/examples/code-editor-demo/scenarios.ts`, `packages/examples/code-editor-demo/language-analysis-session.ts` (new), `packages/examples/code-editor-demo/code-editor-demo.impl.test.ts`, `codeops/features/syntax-continuity/plans/syntax-continuity/{99-execution-plan.md,03-02-showcase-and-docs.md,05-findings.md,06-execution-evidence.md}` (plan-local), `codeops/file-size-decisions.md`
 
 ### Step 2.1: Showcase integration tests (before implementation)
 
@@ -125,7 +125,7 @@ presentation syntax, reuse previous exact scheduler results in the showcase, and
 
 ## Phase 3: Documentation, generated surfaces, and final verification
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill from a temporary-index snapshot of committed, staged, unstaged, and untracked phase-start state)_
+> **Phase baseline tree**: `a61f633ec98432155cec9064c1b557012545ee78`
 > **Lenses**: maintainability, standards, correctness, api-surface
 > **Reasoning**: medium — documentation closure, generated public surfaces, and final local gates
 > **Expected modification set**: `packages/docs-site/components/code-editor/languages-and-syntax.md`, `CHANGELOG.md`, `tools/jsvision-skill/references/api/code-editor.md`, `codeops/features/syntax-continuity/{00-roadmap.md,plans/syntax-continuity/06-execution-evidence.md,plans/syntax-continuity/05-findings.md,plans/syntax-continuity/99-execution-plan.md}`, `codeops/00-roadmap.md`, `codeops/file-size-decisions.md`
@@ -135,9 +135,9 @@ presentation syntax, reuse previous exact scheduler results in the showcase, and
 **Reference**: `01-requirements.md` R1.7 · `03-02-showcase-and-docs.md` §Documentation and Generated Surfaces · AR-08
 **Objective**: Document syntax continuity and incremental reuse, refresh generated references, and verify everything.
 
-- [ ] 3.1.1 Update `packages/docs-site/components/code-editor/languages-and-syntax.md` with continuity/lifecycle and previous-exact-result integration guidance, update `CHANGELOG.md` Unreleased entry, and run focused docs-site tests/typecheck as needed. (gh:194)
-- [ ] 3.1.2 Refresh generated skill API reference (`yarn skill:api`), run `yarn check:docs`, `yarn skill:check`, focused package checks, `yarn lint:fix`, and `yarn verify:local`; review the diff for dead code/plan-reference leaks/unintended API changes and record findings/evidence. (gh:194)
-- [ ] 3.1.3 Record final verification evidence, file-size check outcomes, and review notes in `06-execution-evidence.md`/`05-findings.md`; sync feature and portfolio roadmap statuses; confirm issue #194 acceptance criteria evidence. (gh:194)
+- [x] 3.1.1 Update `packages/docs-site/components/code-editor/languages-and-syntax.md` with continuity/lifecycle and previous-exact-result integration guidance, update `CHANGELOG.md` Unreleased entry, and run focused docs-site tests/typecheck as needed. (gh:194) ✅ (completed: 2026-12-17 23:43; docs syntax section, changelog entry, docs focused 40 tests and typecheck pass)
+- [x] 3.1.2 Refresh generated skill API reference (`yarn skill:api`), run `yarn check:docs`, `yarn skill:check`, focused package checks, `yarn lint:fix`, and `yarn verify:local`; review the diff for dead code/plan-reference leaks/unintended API changes and record findings/evidence. (gh:194) ✅ (completed: 2026-12-17 23:50; skill api/check, check:docs, code-editor 62/419, examples 7/55, docs 3/40, serial perf 5/5, lint:fix, verify:local pass)
+- [x] 3.1.3 Record final verification evidence, file-size check outcomes, and review notes in `06-execution-evidence.md`/`05-findings.md`; sync feature and portfolio roadmap statuses; confirm issue #194 acceptance criteria evidence. (gh:194) ✅ (completed: 2026-12-17 23:50; evidence/findings/roadmaps synced; issue #194 acceptance evidenced)
 
 **Deliverables**:
 - Updated syntax guidance, changelog, and generated API/skill surfaces

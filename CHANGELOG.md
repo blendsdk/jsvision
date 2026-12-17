@@ -403,6 +403,16 @@ value })`, and the same for `CheckGroup`. New exported option types `RadioGroupO
 
 ### Fixed
 
+- **`@jsvision/code-editor` keeps syntax styling stable during stale local analysis.** The
+  controller now maintains a revision-current presentation snapshot rebased linearly across
+  accepted edits and installs validated exact parser output when analysis completes, so typing no
+  longer flashes unaffected tokens back to base editor styles while parser work is pending. Exact
+  `languageResult` and structural folds/brackets remain revision-strict and safe; degraded,
+  cleared, replaced, disposed, and out-of-band history revisions never retain unrelated syntax.
+  Additive `CodeEditorController.presentationSyntax` exposes the frozen revision-current spans. The
+  code-editor showcase reuses its previous exact result for matching lineage and adapter, and
+  generated API/docs plus near-ceiling performance coverage are updated.
+
 - **Generated skill API reference no longer duplicates cross-package re-exports.** The API
   generator now keeps one entry per declaration on its canonical package page (for example
   `KeyboardProtocolMode`, the core capability types, and the i18n surface re-exported by
