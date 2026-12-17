@@ -13,6 +13,7 @@
 import { SGR_RESET, SYNC_BEGIN, SYNC_END, cursorTo } from './ansi.js';
 import { fallbackGlyph } from './glyphs.js';
 import type { AttrMask, Cell, Color } from './types.js';
+import { internalCells } from './buffer.js';
 import type { ScreenBuffer } from './buffer.js';
 import type { CapabilityProfile } from '../capability/index.js';
 import { encodeStyle } from '../color/index.js';
@@ -75,21 +76,33 @@ function sameStyle(a: Cell, b: Cell): boolean {
  */
 export function serialize(current: ScreenBuffer, previous: ScreenBuffer | null, options: RenderOptions): string {
   const caps = options.caps;
-  const encode = options.encodeStyle ?? defaultEncodeStyle;
-  const rows = current.rows();
+  const width = current.width;
+  const height = current.height;
+  const cells = internalCells(current);
+  const sameDims = previous !== null && previous.width === width && previous.height === height;
+  const prevCells = sameDims && previous ? internalCells(previous) : null;
 
-  const sameDims = previous !== null && previous.width === current.width && previous.height === current.height;
-  const prevRows = sameDims && previous ? previous.rows() : null;
+  const customEncoder = options.encodeStyle;
+  const cache = new Map<string, string>();
+  const encodeRun = (fg: Color, bg: Color, attrs: AttrMask): string => {
+    if (customEncoder !== undefined) return customEncoder(fg, bg, attrs, caps);
+    const key = `${fg.length}:${fg}${bg.length}:${bg}|${attrs}`;
+    const cached = cache.get(key);
+    if (cached !== undefined) return cached;
+    const encoded = defaultEncodeStyle(fg, bg, attrs, caps);
+    cache.set(key, encoded);
+    return encoded;
+  };
 
   const body: string[] = [];
 
-  for (let y = 0; y < rows.length; y += 1) {
-    const row = rows[y];
-    const prev = prevRows ? prevRows[y] : null;
+  for (let y = 0; y < height; y += 1) {
+    const rowStart = y * width;
     let x = 0;
-    while (x < row.length) {
+    while (x < width) {
+      const cell = cells[rowStart + x];
       // Skip unchanged cells; a run starts at the first changed cell.
-      if (prev && cellsEqual(row[x], prev[x])) {
+      if (prevCells && cellsEqual(cell, prevCells[rowStart + x])) {
         x += 1;
         continue;
       }
@@ -98,12 +111,12 @@ export function serialize(current: ScreenBuffer, previous: ScreenBuffer | null, 
       // re-emit the lead glyph with the new style — a bare styled run with no glyph would leave the
       // wide char stale. Emit the lead glyph at the lead column with the continuation's new style,
       // then skip the continuation.
-      if (row[x].width === 0 && x > 0 && row[x - 1].width === 2) {
-        const lead = row[x - 1];
-        const cont = row[x]; // the changed continuation carries the new style
+      if (cell.width === 0 && x > 0 && cells[rowStart + x - 1].width === 2) {
+        const lead = cells[rowStart + x - 1];
+        const cont = cell; // the changed continuation carries the new style
         const g = fallbackGlyph(lead.char, caps);
         body.push(cursorTo(y + 1, x)); // the lead column (x-1) → 1-based x
-        body.push(encode(cont.fg, cont.bg, cont.attrs, caps));
+        body.push(encodeRun(cont.fg, cont.bg, cont.attrs));
         body.push(g);
         if (g.length === 1 && g !== lead.char) body.push(' '); // pad: a wide glyph fell back to one narrow char
         body.push(SGR_RESET);
@@ -112,29 +125,29 @@ export function serialize(current: ScreenBuffer, previous: ScreenBuffer | null, 
       }
 
       const runStart = x;
-      const head = row[x];
+      const head = cell;
       let glyphs = '';
       // When a wide glyph's ASCII fallback collapses to a single narrow char, its continuation cell
       // must be emitted as a space pad so the two-column footprint (and the column math) still holds.
       let padWide = false;
-      while (x < row.length) {
-        const cell = row[x];
-        if (prev && cellsEqual(cell, prev[x])) break; // unchanged → run ends
-        if (!sameStyle(cell, head)) break; // style change → run ends
-        if (cell.width === 0) {
+      while (x < width) {
+        const runCell = cells[rowStart + x];
+        if (prevCells && cellsEqual(runCell, prevCells[rowStart + x])) break; // unchanged → run ends
+        if (!sameStyle(runCell, head)) break; // style change → run ends
+        if (runCell.width === 0) {
           // Continuation: the lead already emitted the wide glyph — but if that glyph fell back to a
           // single narrow char, emit a space pad here to preserve the two columns.
           if (padWide) glyphs += ' ';
           padWide = false;
         } else {
-          const g = fallbackGlyph(cell.char, caps);
+          const g = fallbackGlyph(runCell.char, caps);
           glyphs += g;
-          padWide = cell.width === 2 && g.length === 1 && g !== cell.char;
+          padWide = runCell.width === 2 && g.length === 1 && g !== runCell.char;
         }
         x += 1;
       }
       body.push(cursorTo(y + 1, runStart + 1));
-      body.push(encode(head.fg, head.bg, head.attrs, caps));
+      body.push(encodeRun(head.fg, head.bg, head.attrs));
       body.push(glyphs);
       body.push(SGR_RESET);
     }

@@ -33,6 +33,20 @@
  * sanitize('emoji 🎉 ok');         // => 'emoji 🎉 ok'  (unchanged)
  */
 export function sanitize(text: string): string {
+  // Fast path: scan UTF-16 code units for any control that the sanitizer would strip. Printable
+  // BMP and surrogate-pair units never match the control ranges, so control-free text returns
+  // unchanged without allocating a code-point array.
+  let hasControl = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const unit = text.charCodeAt(index);
+    if (unit === 0x09 || unit === 0x0a) continue;
+    if (unit < 0x20 || (unit >= 0x80 && unit <= 0x9f)) {
+      hasControl = true;
+      break;
+    }
+  }
+  if (!hasControl) return text;
+
   // Iterate by code point so astral characters (emoji, CJK ext) stay intact.
   const chars = Array.from(text);
   let out = '';

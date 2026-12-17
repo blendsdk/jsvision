@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 10:48
-> **Progress**: 2/13 tasks (15%)
+> **Last Updated**: 2026-12-17 10:51
+> **Progress**: 6/13 tasks (46%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -55,21 +55,21 @@ package build/typecheck/test/check:docs and required docs/skill checks listed be
 
 ### Step 1.2: Implementation
 
-- [ ] 1.2.1 Implement `ScreenBuffer.copyFrom` (`TuiError` on dimension mismatch before mutation),
+- [x] 1.2.1 Implement `ScreenBuffer.copyFrom` (`TuiError` on dimension mismatch before mutation), ✅ (completed: 2026-12-17 10:51; copyFrom/clone/row access implemented; focused core tests pass)
   single-pass allocation-free `clone`, and package-internal row access in
   `packages/core/src/engine/render/buffer.ts`; keep public `rows()` row-array shallow-copy/live-cell
   behavior unchanged; add JSDoc/examples on `copyFrom`.
-- [ ] 1.2.2 Implement per-call collision-free default-encoder SGR cache, custom-encoder bypass,
+- [x] 1.2.2 Implement per-call collision-free default-encoder SGR cache, custom-encoder bypass, ✅ (completed: 2026-12-17 10:51; exact fixtures and cache/sanitize tests pass)
   allocation-light encoding, and `sanitize` control-free fast path in `render/serialize.ts`,
   `color/encode.ts`, and `safety/sanitize.ts` while keeping exact pre-change bytes; keep public
   `styleKey` unchanged.
-- [ ] 1.2.3 Implement frozen `Host.effectiveCaps`, `Host.renderSerialized` (trusted raw
+- [x] 1.2.3 Implement frozen `Host.effectiveCaps`, `Host.renderSerialized` (trusted raw ✅ (completed: 2026-12-17 10:51; host effectiveCaps/renderSerialized/reuse verified)
   bytes+trailer contract and `buffer`/`bytes` alignment documented), and reusable `prev` snapshot
   copy in `host/host.ts`, `host/types.ts` with complete JSDoc and examples.
 
 ### Step 1.3: Green, implementation tests, and verification
 
-- [ ] 1.3.1 Turn Phase 1 specs green; add `packages/core/test/render-pipeline.impl.test.ts` for
+- [x] 1.3.1 Turn Phase 1 specs green; add `packages/core/test/render-pipeline.impl.test.ts` for ✅ (completed: 2026-12-17 10:51; core build/typecheck/812 tests/check:docs/verify:local pass)
   dimension errors, cell identity, default cache collision/call counts, custom encoder call counts,
   row access, hostile sanitize inputs, host readiness, Host snapshot reuse, and mixed
   render/serialized sequences. Run `yarn workspace @jsvision/core build`, core typecheck/test/check:docs,

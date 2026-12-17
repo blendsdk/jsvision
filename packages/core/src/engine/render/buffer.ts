@@ -18,6 +18,28 @@ import type { Cell, Style } from './types.js';
 import { charWidth } from './width.js';
 import type { WidthMode } from './width.js';
 import { sanitize } from '../safety/sanitize.js';
+import { TuiError } from '../safety/errors.js';
+
+/**
+ * Package-internal cell storage lookup used by the serializer to read rows without copying them.
+ * Kept outside the public barrel; instances are registered by the constructor.
+ */
+const cellStorage = new WeakMap<ScreenBuffer, Cell[]>();
+
+/**
+ * Read a buffer's flat row-major cell array without copying it.
+ *
+ * This is an internal fast path for the serializer; callers must treat the returned cells as
+ * read-only and must not retain or mutate them.
+ *
+ * @param buffer The buffer to inspect.
+ * @returns The live row-major cell array.
+ */
+export function internalCells(buffer: ScreenBuffer): readonly Cell[] {
+  const cells = cellStorage.get(buffer);
+  if (cells === undefined) throw new TuiError('ScreenBuffer cell storage is unavailable');
+  return cells;
+}
 
 /** The box-drawing glyph set per variant (real Unicode; fallback is serialize-time). */
 const BOX = {
@@ -97,6 +119,7 @@ export class ScreenBuffer {
     for (let i = 0; i < this.cells.length; i += 1) {
       this.cells[i] = { char, fg: fill.fg, bg: fill.bg, attrs, width: 1 };
     }
+    cellStorage.set(this, this.cells);
   }
 
   /** True when (x, y) lies inside the buffer bounds. */
@@ -324,6 +347,40 @@ export class ScreenBuffer {
   }
 
   /**
+   * Copy every cell's contents from another buffer of the same dimensions into this buffer's
+   * existing cell objects, preserving this buffer's cell identities and avoiding per-cell
+   * allocation.
+   *
+   * @param other Source buffer; must have identical `width` and `height`.
+   * @throws TuiError when the source dimensions differ; this buffer is left unchanged.
+   * @example
+   * import { ScreenBuffer } from '@jsvision/core';
+   *
+   * const previous = new ScreenBuffer(8, 1, { fg: 'default', bg: 'default' });
+   * const current = previous.clone();
+   * current.set(0, 0, 'X', { fg: 'red', bg: 'default' });
+   * previous.copyFrom(current); // previous now matches current without allocating cells
+   */
+  public copyFrom(other: ScreenBuffer): void {
+    if (other.width !== this.width || other.height !== this.height) {
+      throw new TuiError(
+        `ScreenBuffer.copyFrom requires equal dimensions (target ${this.width}x${this.height}, source ${other.width}x${other.height})`,
+      );
+    }
+    const source = internalCells(other);
+    for (let i = 0; i < this.cells.length; i += 1) {
+      const targetCell = this.cells[i];
+      const sourceCell = source[i];
+      if (targetCell === undefined || sourceCell === undefined) continue;
+      targetCell.char = sourceCell.char;
+      targetCell.fg = sourceCell.fg;
+      targetCell.bg = sourceCell.bg;
+      targetCell.attrs = sourceCell.attrs;
+      targetCell.width = sourceCell.width;
+    }
+  }
+
+  /**
    * Create a deep, independent copy of this buffer: same `width`/`height` and an element-wise
    * copy of every cell — `char`, `fg`/`bg`/`attrs`, and `width` (0/1/2, so wide-lead and
    * continuation cells are reproduced exactly). The copy shares no cell objects with the
@@ -348,9 +405,16 @@ export class ScreenBuffer {
    */
   public clone(): ScreenBuffer {
     const copy = new ScreenBuffer(this.width, this.height, { fg: 'default', bg: 'default' });
+    const target = internalCells(copy);
     for (let i = 0; i < this.cells.length; i += 1) {
-      const cell = this.cells[i];
-      copy.cells[i] = { char: cell.char, fg: cell.fg, bg: cell.bg, attrs: cell.attrs, width: cell.width };
+      const sourceCell = this.cells[i];
+      const targetCell = target[i];
+      if (sourceCell === undefined || targetCell === undefined) continue;
+      targetCell.char = sourceCell.char;
+      targetCell.fg = sourceCell.fg;
+      targetCell.bg = sourceCell.bg;
+      targetCell.attrs = sourceCell.attrs;
+      targetCell.width = sourceCell.width;
     }
     return copy;
   }

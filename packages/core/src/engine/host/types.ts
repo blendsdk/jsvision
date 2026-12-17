@@ -93,6 +93,12 @@ export interface HostOptions {
 export interface Host {
   /** True when both the bound output and input are a real TTY. */
   readonly isTTY: boolean;
+  /**
+   * The effective capability profile actually used for serialization, including startup width-probe
+   * and `JSVISION_ASCII` adaptation. Deeply frozen; the same immutable profile can be shared with a
+   * render root.
+   */
+  readonly effectiveCaps: CapabilityProfile;
   /** Take over the terminal: bind streams, enter raw mode + the configured screen modes, install handlers. Idempotent. */
   start(): Promise<void>;
   /** Give the terminal back: leave modes, restore cooked mode / main screen / cursor, remove handlers. Idempotent; does not exit. */
@@ -111,6 +117,30 @@ export interface Host {
    * @param trailer Extra bytes to append to the same write (e.g. a cursor move).
    */
   render(buffer: ScreenBuffer, trailer?: string): void;
+  /**
+   * Write pre-serialized frame bytes (and an optional trailer) as one trusted output write, without
+   * re-diffing or cloning. When called while ready, records `buffer` as the resume frame and clears
+   * the internal diff baseline so a later {@link render} repaints a full frame.
+   *
+   * Both `bytes` and `trailer` are treated as trusted raw terminal output and are written verbatim
+   * without sanitization; callers passing untrusted values violate the contract. `buffer` must be the
+   * same frame `bytes` represents because suspend/resume repaints `lastBuffer` directly.
+   *
+   * @param buffer The frame the pre-serialized bytes represent (used for resume repaint).
+   * @param bytes Serialized frame output from a trusted serializer path.
+   * @param trailer Optional trusted raw bytes appended to the same write (trailer alone is allowed).
+   * @example
+   * import { ScreenBuffer, createHost, resolveCapabilities, serialize } from '@jsvision/core';
+   *
+   * const caps = resolveCapabilities().profile;
+   * const host = createHost({ caps });
+   * const frame = new ScreenBuffer(10, 1, { fg: 'default', bg: 'default' });
+   * await host.start();
+   * const bytes = serialize(frame, null, { caps: host.effectiveCaps });
+   * host.renderSerialized(frame, bytes);
+   * await host.stop();
+   */
+  renderSerialized(buffer: ScreenBuffer, bytes: string, trailer?: string): void;
 }
 
 /**

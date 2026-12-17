@@ -51,6 +51,18 @@ function isEpipe(err: unknown): boolean {
 /** A warning sink that swallows the message — used when adaptation runs but warning is off. */
 const noopWarn = (): void => {};
 
+/** Recursively freeze a capability profile (or return it unchanged when already deeply frozen). */
+function deepFreezeProfile<T extends object>(value: T): T {
+  if (Object.isFrozen(value)) return value;
+  for (const child of Object.values(value)) {
+    if (typeof child === 'object' && child !== null && !Object.isFrozen(child)) {
+      deepFreezeProfile(child);
+    }
+  }
+  Object.freeze(value);
+  return value;
+}
+
 /**
  * Create a terminal host. It wires the capability profile to the terminal modes
  * it enables, stdin to the input decoder, and each frame to a diffed write, and
@@ -87,7 +99,7 @@ export function createHost(options: HostOptions): Host {
   // `JSVISION_ASCII` (presence = on, NO_COLOR-style) forces full ASCII-safe chrome at
   // creation and skips the probe; otherwise start()'s probe may adapt it.
   const forceAscii = (options.env ?? process.env).JSVISION_ASCII !== undefined;
-  let effectiveCaps: CapabilityProfile = forceAscii ? degradeCapsFully(caps) : caps;
+  let effectiveCaps: CapabilityProfile = deepFreezeProfile(forceAscii ? degradeCapsFully(caps) : caps);
 
   let running = false;
   // True only once start() has finished its terminal setup (raw mode, the width probe, and — on a
@@ -191,7 +203,7 @@ export function createHost(options: HostOptions): Host {
         adapted: adapt,
       });
       if (adapt) {
-        effectiveCaps = degradeCapsForWidth(effectiveCaps, result);
+        effectiveCaps = deepFreezeProfile(degradeCapsForWidth(effectiveCaps, result));
       }
     } catch {
       // Best-effort: a probe failure must never block or crash startup.
@@ -334,16 +346,32 @@ export function createHost(options: HostOptions): Host {
     // (e.g. the UI loop's `renderRoot.buffer()`), so aliasing it as `prev` would diff the next frame
     // against itself — an empty diff that freezes the screen. `lastBuffer` may stay a live reference:
     // the resume path full-repaints it against `null`, so it should reflect the latest screen state.
-    prev = next.clone();
+    if (prev === null || prev.width !== next.width || prev.height !== next.height) {
+      prev = next.clone();
+    } else {
+      prev.copyFrom(next);
+    }
     lastBuffer = next;
+  }
+
+  function renderSerialized(next: ScreenBuffer, bytes: string, trailer?: string): void {
+    if (!streams || !ready) return;
+    const payload = trailer === undefined ? bytes : bytes + trailer;
+    if (payload) streams.output.write(payload);
+    lastBuffer = next;
+    prev = null;
   }
 
   return {
     get isTTY(): boolean {
       return isTTY;
     },
+    get effectiveCaps(): CapabilityProfile {
+      return effectiveCaps;
+    },
     start,
     stop,
     render,
+    renderSerialized,
   };
 }

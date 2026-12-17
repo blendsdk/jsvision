@@ -5,14 +5,7 @@
  * optimization; they are the byte-identity oracle for the serializer hot path.
  */
 import { test, expect, vi } from 'vitest';
-import {
-  ScreenBuffer,
-  serialize,
-  sanitize,
-  createHost,
-  resolveCapabilities,
-  TuiError,
-} from '../src/engine/index.js';
+import { ScreenBuffer, serialize, sanitize, createHost, resolveCapabilities, TuiError } from '../src/engine/index.js';
 import type { CapabilityProfile, DeepPartial, Style } from '../src/engine/index.js';
 import { CaptureStream, FakeInput, FakeRuntimeAdapter } from './host-doubles.js';
 
@@ -54,8 +47,7 @@ const PARTIAL_FIXTURE = '\x1b[1;2H\x1b[38;2;205;0;0;48;2;0;0;238mX\x1b[0m';
 const REPEATED_FIXTURE = '\x1b[1;1H\x1b[38;2;205;0;0;48;2;0;0;238mabc\x1b[0m';
 const WIDE_FIXTURE = '\x1b[1;1H\x1b[38;2;229;229;229;48;2;0;0;238m世  \x1b[0m';
 const FALLBACK_FIXTURE = '\x1b[1;1H+  \x1b[0m';
-const SYNC_FIXTURE =
-  '\x1b[?2026h\x1b[1;1H\x1b[38;2;229;229;229;48;2;0;0;238mA \x1b[0m\x1b[?2026l';
+const SYNC_FIXTURE = '\x1b[?2026h\x1b[1;1H\x1b[38;2;229;229;229;48;2;0;0;238mA \x1b[0m\x1b[?2026l';
 const MALFORMED_FIXTURE = '\x1b[1;1H\x1b[48;2;204;204;204mA\x1b[0m\x1b[1;2HB\x1b[0m';
 
 test('copyFrom copies all fields by value while preserving target cell identities', () => {
@@ -145,9 +137,7 @@ test('serialize default-encoder output matches exact pre-change byte fixtures', 
 
   const repeated = new ScreenBuffer(4, 1, STYLE);
   for (let i = 0; i < 3; i += 1) repeated.set(i, 0, 'abc'[i], { fg: 'red', bg: 'blue' });
-  expect(serialize(repeated, new ScreenBuffer(4, 1, STYLE), { caps: caps() })).toBe(
-    REPEATED_FIXTURE,
-  );
+  expect(serialize(repeated, new ScreenBuffer(4, 1, STYLE), { caps: caps() })).toBe(REPEATED_FIXTURE);
 
   const wide = new ScreenBuffer(4, 1, STYLE);
   wide.text(0, 0, '世', STYLE);
