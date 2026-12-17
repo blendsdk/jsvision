@@ -98,6 +98,7 @@ correctness and hot-path review for this plan.
 - `packages/ui/test/occluded-damage.fixtures.ts` (new shared deterministic test fixtures/oracle helpers)
 - `packages/ui/test/view.occluded-damage.spec.test.ts` (new specification oracle)
 - `packages/ui/test/view.occluded-damage-overlays.spec.test.ts` (new overlay/modal/integration specification oracle)
+- `packages/ui/test/view.occluded-damage-boundaries.spec.test.ts` (new wide-pair boundary and cell-work specification oracle)
 - `packages/ui/test/view.occluded-damage.impl.test.ts` (new implementation/edge/security parity tests)
 - `packages/docs-site/guide/writing-your-own-widget.md` (invalidation/repaint contract documentation)
 - `CHANGELOG.md` (Unreleased entry)

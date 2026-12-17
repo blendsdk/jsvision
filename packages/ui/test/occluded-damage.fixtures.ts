@@ -157,7 +157,31 @@ export function forceFull(rr: RenderRoot, view: View): void {
   rr.flush();
 }
 
+export function widePairViolations(buf: ScreenBuffer): string[] {
+  const out: string[] = [];
+  for (let y = 0; y < buf.height; y += 1) {
+    for (let x = 0; x < buf.width; x += 1) {
+      const cell = buf.get(x, y);
+      if (cell === undefined) continue;
+      if (cell.width === 0) {
+        const lead = buf.get(x - 1, y);
+        if (x === 0 || lead?.width !== 2 || lead.char === '') {
+          out.push(`${x},${y}: width-0 continuation without a wide lead`);
+        }
+      } else if (cell.width === 2) {
+        const cont = buf.get(x + 1, y);
+        if (cont === undefined || cont.width !== 0) {
+          out.push(`${x},${y}: width-2 lead without a continuation`);
+        }
+      }
+    }
+  }
+  return out;
+}
+
 export function expectParity(partial: RenderRoot, oracle: RenderRoot): void {
   expect(snapshot(partial.buffer())).toEqual(snapshot(oracle.buffer()));
+  expect(widePairViolations(partial.buffer())).toEqual([]);
+  expect(widePairViolations(oracle.buffer())).toEqual([]);
   expect(partial.serialize()).toBe(oracle.serialize());
 }

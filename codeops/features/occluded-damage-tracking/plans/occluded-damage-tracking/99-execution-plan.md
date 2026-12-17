@@ -53,7 +53,7 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 > **Phase baseline tree**: 6c892907c1fb6e6014e66da53a919ea088f12eab
 > **Lenses**: perf (hot-path renderer), correctness, maintainability, standards, api-surface
 > **Reasoning**: xhigh — correctness-critical renderer change across paint order, shadows, masked cell writes, and wide-glyph invariants
-> **Expected modification set**: `packages/ui/src/view/render-root.ts`, `packages/ui/src/view/compose.ts` (new), `packages/ui/src/view/draw-context.ts`, `packages/ui/test/occluded-damage.fixtures.ts` (new), `packages/ui/test/view.occluded-damage.spec.test.ts` (new), `packages/ui/test/view.occluded-damage-overlays.spec.test.ts` (new), `packages/ui/test/view.occluded-damage.impl.test.ts` (new), `codeops/file-size-decisions.md`
+> **Expected modification set**: `packages/ui/src/view/render-root.ts`, `packages/ui/src/view/compose.ts` (new), `packages/ui/src/view/draw-context.ts`, `packages/ui/test/occluded-damage.fixtures.ts` (new), `packages/ui/test/view.occluded-damage.spec.test.ts` (new), `packages/ui/test/view.occluded-damage-overlays.spec.test.ts` (new), `packages/ui/test/view.occluded-damage-boundaries.spec.test.ts` (new), `packages/ui/test/view.occluded-damage.impl.test.ts` (new), `codeops/file-size-decisions.md`
 
 ### Step 1.1: Specification tests (before implementation)
 

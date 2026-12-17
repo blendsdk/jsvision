@@ -27,7 +27,7 @@
 
 | Slice | Tier | Test Files | Sources | Depends On | Gate |
 |---|---|---|---|---|---|
-| occluded-damage-spec | task | `test/view.occluded-damage.spec.test.ts`, `test/view.occluded-damage-overlays.spec.test.ts` | `src/view/render-root.ts`, `src/view/compose.ts`, `src/view/draw-context.ts` | — | task |
+| occluded-damage-spec | task | `test/view.occluded-damage.spec.test.ts`, `test/view.occluded-damage-overlays.spec.test.ts`, `test/view.occluded-damage-boundaries.spec.test.ts` | `src/view/render-root.ts`, `src/view/compose.ts`, `src/view/draw-context.ts` | — | task |
 | occluded-damage-impl | task | `test/view.occluded-damage.impl.test.ts` | `src/view/compose.ts`, `src/view/draw-context.ts`, `src/view/render-root.ts` | occluded-damage-spec | task |
 | ui-release | release | full `packages/ui/test/**` + serial `yarn perf:check` + `yarn verify:local` | all touched packages | occluded-damage-impl | release |
 
@@ -63,6 +63,7 @@
 |---|---|---|
 | `packages/ui/test/view.occluded-damage.spec.test.ts` | ST-1, ST-2, ST-3, ST-5, ST-6, ST-7, ST-9 | Timeline replay, parity, bounded work, masks |
 | `packages/ui/test/view.occluded-damage-overlays.spec.test.ts` | ST-4, ST-8, ST-10, ST-11, ST-12 | Overlays/modals, reveal, loop/caret/host integration, errors |
+| `packages/ui/test/view.occluded-damage-boundaries.spec.test.ts` | ST-1, ST-6 | Wide-pair boundary restoration, crossing-owner bounded replay, disjoint-mask cell-work bound |
 
 ### Implementation Tests (edge cases, internals)
 

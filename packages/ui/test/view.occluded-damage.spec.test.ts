@@ -120,9 +120,9 @@ test('should restore shadow overhang and nested caster cells without drawing non
   partial.flush();
 
   expect(a.back.draws).toBe(1);
-  // Casters adjacent to the expanded damage edge may replay once; far content stays untouched.
-  expect(a.shadowOnlyChild.draws).toBeLessThanOrEqual(1);
-  expect(a.innerChild.draws).toBeLessThanOrEqual(1);
+  // Non-crossing adjacent casters and far content are not redrawn.
+  expect(a.shadowOnlyChild.draws).toBe(0);
+  expect(a.innerChild.draws).toBe(0);
   expect(a.unrelated.draws).toBe(0);
   expect(partial.buffer().get(4, 1)?.bg).toBe(defaultTheme.shadow.bg);
   expectParity(partial, oracle);
