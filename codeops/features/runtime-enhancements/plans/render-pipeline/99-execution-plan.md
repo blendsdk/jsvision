@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 10:51
-> **Progress**: 6/13 tasks (46%)
+> **Last Updated**: 2026-12-17 10:58
+> **Progress**: 8/13 tasks (62%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -83,7 +83,7 @@ host output seam.
 
 ## Phase 2: UI single-owner frame path, caps sync, docs, and closure
 
-> **Phase baseline tree**: recorded by exec-plan at phase start
+> **Phase baseline tree**: fe2a72bc144270fc9b1bb6b7c5038cb7f553b3ab
 > **Reasoning**: high — app startup/frame ownership, caps adaptation, baseline commit, and public API docs
 > **Prerequisite**: `yarn workspace @jsvision/core build` must have run after Phase 1 changes before UI
 > specs/typecheck/tests (UI imports `@jsvision/core` through `packages/core/dist`).
@@ -97,7 +97,7 @@ host output seam.
 
 ### Step 2.1: Specification tests
 
-- [ ] 2.1.1 `[spec-author]` Add `packages/ui/test/render-pipeline.spec.test.ts` covering ST-8–ST-11:
+- [x] 2.1.1 `[spec-author]` Add `packages/ui/test/render-pipeline.spec.test.ts` covering ST-8–ST-11: ✅ (completed: 2026-12-17 10:58; UI spec authored from ST-8..ST-11)
   host-managed no-op flush skip/serialize empty/no `copyFrom`/preserved unconsumed bytes,
   reusable committed snapshot, `setCaps` structural equality/no-op and baseline-invalidating full
   adapted output, `resetFrame` full frame without reflow/recompose/reallocation, startup
@@ -105,7 +105,7 @@ host output seam.
   resize full new-dimension frame with two flushes/no-op second flush, re-entrant schedule no
   nested flush, no-op tick `onFrame`/caret-only/no frame held, and standalone default-mode
   compatibility (including view-demo-like minimal diff).
-- [ ] 2.1.2 Run focused UI render-pipeline specs (after core build) and record expected red failures
+- [x] 2.1.2 Run focused UI render-pipeline specs (after core build) and record expected red failures ✅ (completed: 2026-12-17 10:58; 8 expected red failures recorded)
   before production changes.
 
 ### Step 2.2: Implementation
