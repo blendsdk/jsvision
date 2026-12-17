@@ -28,5 +28,23 @@
   },
   "metrics": {
     "enabled": false
+  },
+  "repo": {
+    "enabled": true,
+    "provider": "github",
+    "remote": "origin",
+    "labels": {
+      "bug": "bug",
+      "gap": "enhancement",
+      "tech-debt": "tech-debt",
+      "task": "task",
+      "provenance": "codeops"
+    },
+    "priorityLabels": {
+      "critical": "priority: high",
+      "major": "priority: medium",
+      "minor": "priority: low"
+    },
+    "pinDashboard": false
   }
 }
