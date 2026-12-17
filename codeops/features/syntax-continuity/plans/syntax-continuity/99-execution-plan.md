@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 23:16
-> **Progress**: 2/15 tasks (13%)
+> **Last Updated**: 2026-12-17 23:17
+> **Progress**: 6/15 tasks (40%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -67,16 +67,16 @@ presentation syntax, reuse previous exact scheduler results in the showcase, and
 **Reference**: `03-01-presentation-syntax.md` §syntax-rebase.ts/§CodeEditorController changes/§Projection · AR-02–AR-05
 **Objective**: Implement the focused validation/rebase module, controller-side presentation snapshot, and projection source swap.
 
-- [ ] 1.2.1 Add `packages/code-editor/src/syntax-rebase.ts` with defensive exact-syntax validation and linear ordered multi-edit UTF-16 span rebasing producing frozen sorted non-overlapping bounded output. (gh:194)
-- [ ] 1.2.2 Add controller presentation snapshot state, additive documented `presentationSyntax` getter, exact-result validation/install/reject/degraded/clear lifecycle, accepted-edit rebase with out-of-band revision clearing, reload/dispose cleanup, and coalesced repaint event. (gh:194)
-- [ ] 1.2.3 Project `presentationSyntax` in `packages/code-editor/src/ui/code-editor.ts` while keeping exact bracket lookup and all projection precedence/theme behavior unchanged; update the existing `ui/code-editor.impl.test.ts` stale-result case to prove exact result is unavailable while presentation syntax survives. (gh:194)
+- [x] 1.2.1 Add `packages/code-editor/src/syntax-rebase.ts` with defensive exact-syntax validation and linear ordered multi-edit UTF-16 span rebasing producing frozen sorted non-overlapping bounded output. (gh:194) ✅ (completed: 2026-12-17 23:17; syntax-rebase validation and linear sweep helper implemented)
+- [x] 1.2.2 Add controller presentation snapshot state, additive documented `presentationSyntax` getter, exact-result validation/install/reject/degraded/clear lifecycle, accepted-edit rebase with out-of-band revision clearing, reload/dispose cleanup, and coalesced repaint event. (gh:194) ✅ (completed: 2026-12-17 23:17; controller presentation snapshot lifecycle and getter implemented)
+- [x] 1.2.3 Project `presentationSyntax` in `packages/code-editor/src/ui/code-editor.ts` while keeping exact bracket lookup and all projection precedence/theme behavior unchanged; update the existing `ui/code-editor.impl.test.ts` stale-result case to prove exact result is unavailable while presentation syntax survives. (gh:194) ✅ (completed: 2026-12-17 23:17; projection reads presentationSyntax; stale-result test updated)
 
 ### Step 1.3: Green, implementation tests, verification
 
 **Reference**: `07-testing-strategy.md` ST-1–ST-8 · AR-03–AR-07
 **Objective**: Turn spec oracles green, add edge/lifecycle/Unicode/hostile/perf coverage, and verify Phase 1.
 
-- [ ] 1.3.1 Turn `packages/code-editor/src/ui/syntax-continuity.spec.test.ts` green by fixing implementation only; never edit spec expectations to match behavior. (gh:194)
+- [x] 1.3.1 Turn `packages/code-editor/src/ui/syntax-continuity.spec.test.ts` green by fixing implementation only; never edit spec expectations to match behavior. (gh:194) ✅ (completed: 2026-12-17 23:17; spec 7/7 green; code-editor existing impl test green)
 - [ ] 1.3.2 Add `packages/code-editor/src/syntax-rebase.impl.test.ts` covering insertion/deletion/replacement table, boundary/intersection matrix, multi-edit original coordinates, surrogate/combining/wide/ASCII UTF-16 cases, hostile/excessive input, immutable ordered output, history clearing, degraded/stale/foreign/rejected lifecycle, and counter invariants. (gh:194)
 - [ ] 1.3.3 Add `packages/code-editor/src/syntax-rebase.perf.test.ts` covering near-100,000-span/5,000-edit worst case, repeated single-character edit over large spans, retention/counter checks; verify Phase 1 with focused tests plus `yarn workspace @jsvision/code-editor typecheck`, `yarn workspace @jsvision/code-editor test`, and `yarn workspace @jsvision/code-editor check:docs`. (gh:194)
 

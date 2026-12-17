@@ -447,7 +447,7 @@ export class CodeEditor extends Group {
       themeName: this.#themeState.fingerprint,
       scrollX: this.scroll.x(),
       scrollY: this.scroll.y(),
-      syntax: this.controller.languageResult?.syntax,
+      syntax: this.controller.presentationSyntax,
       diagnostics: this.controller.diagnostics,
       snippet: this.controller.snippets,
       search: this.#search.matches,
