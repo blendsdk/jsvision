@@ -75,8 +75,8 @@ iteration 2.
 
 ```ts
 // Application.run() path (internal wiring; enableHostFrameConsumption/peekPaintBytes/consumePaintBytes are package-internal):
+await host.start();                     // pre-start paints stay gated in standalone diff mode
 enableHostFrameConsumption(renderRoot); // host-managed mode; invalidates committed baseline
-await host.start();
 renderRoot.setCaps(host.effectiveCaps); // state mark only; no scheduling
 renderRoot.resetFrame();                // baseline invalid + full-frame flag; no scheduling
 renderRoot.flush();

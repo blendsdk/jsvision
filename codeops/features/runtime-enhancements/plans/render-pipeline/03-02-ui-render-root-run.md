@@ -34,10 +34,12 @@ adaptation. `EventLoop.resize()` flushes before and after `onResize` (two flushe
   `enableHostFrameConsumption(root)`, which invalidates the committed baseline): `flush()` serializes
   against the last **consumed** baseline, stores `lastFrame` and latest unconsumed paint bytes, and
   does **not** commit the baseline. Baseline advances only after a non-empty frame is accepted by
-  the host: `peekPaintBytes(root)` reads latest unconsumed non-empty bytes without flushing or
-  committing, and `consumePaintBytes(root)` commits only after the host write succeeds (or a
-  non-empty public `serialize()` consumes it); commit copies `current` into `previousFrame` via
-  `copyFrom` (allocating once when absent or on dimension change) and clears `baselineInvalid`.
+  the host: `peekPaintBytes(root)` reads the latest unconsumed dirty-flush output without flushing
+  or committing (a dirty flush replaces it with its serialized string, which may be `''`; only a
+  no-op flush preserves it), and `consumePaintBytes(root)` commits only after the host write
+  succeeds (or a non-empty public `serialize()` consumes it); commit copies `current` into
+  `previousFrame` via `copyFrom` (allocating once when absent or on dimension change) and clears
+  `baselineInvalid`.
   Because host-managed baseline stays at the last emitted frame across multiple flushes, the
   `EventLoop.resize()` two-flush path (and a second no-op flush) yields full/final bytes accepted
   once by `onCaret`. `mount`/`unmount`/`resize`/host start boundaries also invalidate the committed
@@ -48,9 +50,10 @@ adaptation. `EventLoop.resize()` flushes before and after `onResize` (two flushe
   baseline commit, set `lastFrame=''`, preserve any previously unconsumed host-managed paint bytes,
   and return. Callbacks still fire once per tick.
 - **Consumption semantics:**
-  - `peekPaintBytes(root)` (package-internal): returns the latest unconsumed non-empty paint bytes
-    without forcing a flush, committing the baseline, or clearing pending state; returns `''`
-    when none exist.
+  - `peekPaintBytes(root)` (package-internal): returns the latest unconsumed dirty-flush paint
+    output without forcing a flush, committing the baseline, or clearing pending state; a dirty
+    flush replaces it even when its serialized result is `''`, while a no-op flush preserves it;
+    returns `''` when none exists.
   - `consumePaintBytes(root)` (package-internal, exported from `render-root.ts`, not from
     `view/index.ts`/public UI barrel): if no unconsumed non-empty paint bytes exist, return `''`
     **without** `copyFrom`/baseline commit/flag change. Otherwise (called after the host accepts
@@ -70,22 +73,24 @@ adaptation. `EventLoop.resize()` flushes before and after `onResize` (two flushe
   - Neither method calls the scheduler; `flush()` or `serialize()` applies pending state.
 - **`enableHostFrameConsumption(root)`**: switch to host-managed mode and set `baselineInvalid`
   (no commit); `mount`, `unmount`, `resize`, and host start/restart boundaries also invalidate the
-  committed baseline. Do not clear/reallocate reusable `previousFrame` until the next commit.
+  committed baseline; `unmount` clears pending paint bytes so stale frames cannot be consumed.
+  Do not clear/reallocate reusable `previousFrame` until the next commit.
 - **`resize(size)`**: replace `current` with new-size buffer, mark reflow pending, set
   `baselineInvalid` (full frame even for same-size resize). Do not clear/reallocate `previousFrame`
   here; consumption commit allocates/sizes it once.
 - **`runApplication` startup and per-tick wiring:**
-  - Call package-internal `enableHostFrameConsumption(ctx.loop.renderRoot)` synchronously before
-    the first paint and before `await host.start()`; callbacks are installed synchronously but
-    gate only **host consumption/writes/caret emission** until startup completes (`started` flag).
-    Composition may continue during startup; dropped startup frames stay unconsumed so the
-    explicit startup paint can supersede them.
-  - After `await host.start()`, call `renderRoot.setCaps(host.effectiveCaps)` (post-probe effective
-    caps) and `renderRoot.resetFrame()` (both non-scheduling), then `renderRoot.flush()` (full
-    frame encoded with effective caps), read bytes with `peekPaintBytes(renderRoot)`, write them
-    with `host.renderSerialized(renderRoot.buffer(), bytes)`, call `consumePaintBytes(renderRoot)`
-    only after the host accepted the write, set `started = true`, and call
-    `ctx.loop.refreshCaret()` to position the initial cursor and initialize `lastCaret`.
+  - Callbacks are installed synchronously but gate only **host consumption/writes/caret
+    emission** until startup completes (`started` flag). Pre-start composition may continue in
+    standalone default diff mode; dropped startup frames stay unconsumed so the explicit startup
+    paint supersedes them without repeated full-frame serialization during the probe window.
+  - After `await host.start()`, call package-internal
+    `enableHostFrameConsumption(renderRoot)` (invalidating baseline), then
+    `renderRoot.setCaps(host.effectiveCaps)` (post-probe effective caps) and
+    `renderRoot.resetFrame()` (both non-scheduling), then `renderRoot.flush()` (full frame encoded
+    with effective caps), read bytes with `peekPaintBytes(renderRoot)`, write them with
+    `host.renderSerialized(renderRoot.buffer(), bytes)`, call `consumePaintBytes(renderRoot)` only
+    after the host accepted the write, set `started = true`, and call `ctx.loop.refreshCaret()` to
+    position the initial cursor and initialize `lastCaret`.
   - Each subsequent tick's `onFrame(buffer)` (when started) reads `bytes = peekPaintBytes(renderRoot)`
     (non-flushing, non-committing). If `bytes === ''` (no-op frame), hold no frame
     (`pendingFrame = null`, `pendingBytes = ''`) and do not call `copyFrom`/commit; otherwise store
@@ -127,16 +132,19 @@ declare function consumePaintBytes(root: RenderRoot): string;
   - set `lastFrame = serialized`;
   - standalone default mode: commit `current` to `previousFrame` immediately and clear
     `baselineInvalid`;
-  - host-managed mode: store latest unconsumed paint bytes only when non-empty (latest non-empty
-    supersedes earlier in the same paint); leave committed baseline untouched;
+  - host-managed mode: replace the pending paint output with the dirty flush's serialized string
+    (including `''`; a no-op flush is the only case that preserves earlier pending bytes); leave
+    committed baseline untouched;
   - keep existing re-entrancy behavior for onMount work (flags cleared before work; follow-up work
     schedules the next frame and is not force-flushed by `onFrame`).
 - **`enableHostFrameConsumption(root)`** (package-internal): switch into host-managed baseline
-  mode and set `baselineInvalid`; called by `runApplication` before startup/any paint. `mount`,
-  `unmount`, `resize`, and host start/restart boundaries also set `baselineInvalid` without
-  clearing/reallocating `previousFrame`.
-- **`peekPaintBytes(root)`** (package-internal): returns latest unconsumed non-empty paint bytes
-  without forcing a flush, `copyFrom`, commit, or clearing pending/invalid state; `''` if none.
+  mode and set `baselineInvalid`; called by `runApplication` after `host.start()` resolves and
+  before the startup paint. `mount`, `unmount`, `resize`, and host start/restart boundaries also
+  set `baselineInvalid` without clearing/reallocating `previousFrame`; `unmount` clears pending
+  paint bytes.
+- **`peekPaintBytes(root)`** (package-internal): returns latest unconsumed dirty-flush paint output
+  without forcing a flush, `copyFrom`, commit, or clearing pending/invalid state; dirty flush
+  replaces it (even with `''`); no-op flush preserves it; `''` if none.
 - **`consumePaintBytes(root)`** (package-internal, called by `run.ts` after successful host write):
   if no unconsumed non-empty paint bytes exist, return `''` without `copyFrom`/commit/flag change.
   Otherwise commit current into reusable `previousFrame` (allocate once when absent/dimension
@@ -165,12 +173,14 @@ declare function consumePaintBytes(root: RenderRoot): string;
 | Error Case | Handling Strategy | AR Ref |
 |---|---|---|
 | No-op flush with previously non-empty `lastFrame` | Early return sets `lastFrame=''`; no compose/snapshot/serialize/`copyFrom`/commit; host-managed unconsumed non-empty paint bytes from an earlier flush stay available to `peekPaintBytes`/`consumePaintBytes`; `serialize()` returns `''` | Plan AR-03 |
-| Resize (dimensions changed, two flushes, or no-op second flush) | Resize sets `baselineInvalid`; in host-managed mode committed baseline stays at last emitted frame until accepted consumption, so each flush serializes full/final bytes (latest non-empty supersedes earlier); `onFrame` peeks final full frame and `onCaret` commits it only after host write; standalone mode commits per flush | Plan AR-03, AR-05 |
+| Resize (dimensions changed, two flushes, or no-op second flush) | Resize sets `baselineInvalid`; in host-managed mode committed baseline stays at last emitted frame until accepted consumption, so each dirty flush serializes full/final bytes and replaces pending output (a no-op second flush preserves earlier full bytes); `onFrame` peeks final full frame and `onCaret` commits it only after host write; standalone mode commits per flush | Plan AR-03, AR-05 |
 | `setCaps` during run | Structural equality no-op for equal values; changed caps marks full recompose + `baselineInvalid` so next flush emits full adapted frame | Plan AR-03 |
 | `resetFrame` before first host paint | `baselineInvalid` forces full frame bytes on next flush without reflow/recompose/buffer reallocation; consumed/emitted full frame | Plan AR-03 |
 | Re-entrant composition schedules follow-up work | `onFrame` peeks non-flushing bytes, `onCaret` writes then consumes; current frame bytes delivered and follow-up work stays scheduled for next deferred paint | Plan AR-05 |
 | Startup deferred paint before caps sync | Composition may run but host consumption/writes/caret are gated until startup sync/reset/first explicit paint finish; dropped frames remain unconsumed; one first full frame with effective caps | Plan AR-05 |
 | No-op tick (`bytes === ''`) | `peekPaintBytes` returns `''`; no `copyFrom`/commit/flag change; `run.ts` holds no frame; `onCaret` writes caret-only sequence; `onFrame` still fired once with live buffer | Plan AR-03, AR-05 |
+| Dirty flush after earlier unconsumed dirty flush | Latest dirty flush replaces pending output (including `''` if final screen matches committed baseline), so stale intermediate bytes cannot reach the host after a dirty final frame | Plan AR-03 |
+| Pre-start probe-window paints | Callbacks gated; pre-start composition stays in standalone diff mode (not host-managed full resets); host-managed consumption is enabled only after `host.start()` resolves before the startup full paint | Plan AR-05, AR-07 |
 | Host not ready/first frame skipped | Host gate remains; gated run callbacks write nothing; run paints full frame after `start()` resolves | Plan AR-05 |
 | Caret-only report | Updates `lastCaret`; when active with no held frame, writes caret sequence only, matching current behavior; pre-start calls ignored | Plan AR-05 |
 

@@ -21,6 +21,13 @@ code-editor architecture/perf suites). Phase 1 review: RV-001..RV-005 fixed; PE-
 bounded lazy default cache; PE-002 accepted as a minor follow-up (steady-state resume snapshots use
 `copyFrom`).
 
+## Phase 2 review fixes
+
+- RV-001/RV-002/PE-001: added serialize module-spy counts and app no-op tick assertions (caret-only, no `copyFrom`).
+- RV-004/RV-005: unmount clears pending bytes; dirty-flush pending replacement contract documented/tested.
+- RV-007/PE-002: host-managed consumption enabled after `host.start()`; async probe test proves no pre-start frame writes and one adapted full frame.
+- RV-006: spec fixture corrections were documented in the findings ledger and strengthened expectations retained.
+
 ## Phase 2 red-phase spec run
 
 Focused UI render-pipeline spec file: 10 tests authored; 8 failed as expected before implementation

@@ -2,11 +2,30 @@
  * Implementation tests for UI render-pipeline edge cases and host-managed sequencing.
  */
 import { test, expect, vi } from 'vitest';
-import { ScreenBuffer, nordTheme, resolveCapabilities } from '@jsvision/core';
+import { ScreenBuffer, cursor, nordTheme, resolveCapabilities } from '@jsvision/core';
 import type { CapabilityProfile, DeepPartial } from '@jsvision/core';
-import { View, Group, createRenderRoot, createEventLoop } from '../src/index.js';
-import type { DrawContext, RenderRoot } from '../src/index.js';
+import { View, Group, createRenderRoot, createEventLoop, createApplication } from '../src/index.js';
+import type { DrawContext, DispatchEvent, RenderRoot } from '../src/index.js';
+import { signal } from '../src/reactive/index.js';
 import { enableHostFrameConsumption, peekPaintBytes, consumePaintBytes } from '../src/view/render-root.js';
+import { FakeRuntimeAdapter, CaptureStream, FakeInput } from './app-shell.fixtures.js';
+
+const { serializeSpy } = vi.hoisted(() => ({ serializeSpy: vi.fn() }));
+vi.mock('@jsvision/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jsvision/core')>();
+  return {
+    ...actual,
+    serialize: (...args: Parameters<typeof actual.serialize>): string => {
+      serializeSpy(...args);
+      return actual.serialize(...args);
+    },
+  };
+});
+
+function twoCprs(arrowsCol: number, boxesCol: number): Uint8Array {
+  const one = (col: number): number[] => [...Buffer.from(`\x1b[1;${col}R`, 'latin1')];
+  return new Uint8Array([...one(arrowsCol), ...one(boxesCol)]);
+}
 
 function caps(override: DeepPartial<CapabilityProfile> = {}): CapabilityProfile {
   return resolveCapabilities({
@@ -118,7 +137,7 @@ test('theme, reveal, and partial repaint interact with reusable baseline safely'
   expect(rr.buffer().get(5, 1)?.bg).toBe(nordTheme.desktop.bg);
   rr.setRevealAccelerators(true);
   rr.flush();
-  expect(rr.serialize().length).toBeGreaterThanOrEqual(0);
+  expect(rr.serialize()).toBe('');
   leaf.ch = 'Q';
   leaf.invalidate();
   rr.flush();
@@ -177,6 +196,204 @@ test('preparing host-managed helpers on an unmounted root is safe', () => {
   rr.resetFrame();
   rr.flush();
   expect(rr.serialize()).toBe('');
+});
+
+test('serializer call counts: one mount/full flush, zero no-op, one dirty flush, no consume calls', () => {
+  const root = new Group();
+  const leaf = new Leaf('X');
+  leaf.setLayout({ size: { kind: 'fr', weight: 1 } });
+  root.add(leaf);
+  const rr = createRenderRoot({ width: 4, height: 2 }, { caps: caps(), schedule: () => {} });
+  enableHostFrameConsumption(rr);
+  serializeSpy.mockClear();
+  rr.mount(root);
+  expect(serializeSpy).toHaveBeenCalledTimes(1);
+  rr.flush();
+  expect(serializeSpy).toHaveBeenCalledTimes(1);
+  const bytes = peekPaintBytes(rr);
+  expect(bytes.length).toBeGreaterThan(0);
+  consumePaintBytes(rr);
+  expect(serializeSpy).toHaveBeenCalledTimes(1);
+  leaf.ch = 'Y';
+  leaf.invalidate();
+  rr.flush();
+  expect(serializeSpy).toHaveBeenCalledTimes(2);
+  expect(peekPaintBytes(rr)).toContain('Y');
+  consumePaintBytes(rr);
+  expect(serializeSpy).toHaveBeenCalledTimes(2);
+});
+
+test('app steady-state tick serializes once and no-op tick writes caret only with no copyFrom', async () => {
+  const value = signal('A');
+  class KeyView extends View {
+    constructor() {
+      super();
+      this.focusable = true;
+    }
+    draw(ctx: DrawContext): void {
+      ctx.text(0, 0, value(), ctx.color('staticText'));
+    }
+    override onEvent(ev: DispatchEvent): void {
+      if (ev.event.type === 'key' && ev.event.key === 'a') {
+        ev.handled = true;
+        value.set('B');
+        this.invalidate();
+      }
+    }
+  }
+  const runtime = new FakeRuntimeAdapter();
+  const output = new CaptureStream();
+  const input = new FakeInput();
+  const content = new KeyView();
+  const app = createApplication({
+    caps: caps(),
+    content,
+    warnAmbiguousWidth: false,
+    adaptAmbiguousWidth: false,
+    systemClipboard: false,
+    runtime,
+    input: input.asInput(),
+    output: output.asOutput(),
+    viewport: { width: 12, height: 3 },
+  });
+  serializeSpy.mockClear();
+  const runP = app.run();
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(serializeSpy).toHaveBeenCalledTimes(1);
+  app.loop.focusView(content);
+  await new Promise((resolve) => setImmediate(resolve));
+  let frames = 0;
+  const originalFrame = app.loop.onFrame!;
+  app.loop.onFrame = (buffer) => {
+    frames += 1;
+    originalFrame(buffer);
+  };
+  const copySpy = vi.spyOn(ScreenBuffer.prototype, 'copyFrom');
+  serializeSpy.mockClear();
+  output.chunks.length = 0;
+  frames = 0;
+  app.loop.dispatch({ type: 'key', key: 'a', ctrl: false, alt: false, shift: false });
+  expect(serializeSpy).toHaveBeenCalledTimes(1);
+  expect(frames).toBe(1);
+  expect(output.chunks).toHaveLength(1);
+  expect(output.chunks[0]).toContain('B');
+  expect(copySpy).toHaveBeenCalledTimes(1);
+
+  serializeSpy.mockClear();
+  copySpy.mockClear();
+  output.chunks.length = 0;
+  frames = 0;
+  app.loop.dispatch({ type: 'key', key: 'z', ctrl: false, alt: false, shift: false });
+  expect(frames).toBe(1);
+  expect(serializeSpy).not.toHaveBeenCalled();
+  expect(copySpy).not.toHaveBeenCalled();
+  expect(output.chunks).toEqual([cursor.hide()]);
+  copySpy.mockRestore();
+  app.loop.emitCommand('quit');
+  await runP;
+});
+
+test('async probe window drops pre-start paints and writes one adapted full frame', async () => {
+  class ProbeView extends View {
+    draw(ctx: DrawContext): void {
+      ctx.text(0, 0, ctx.caps.glyphs.boxDrawing ? '┌' : '+', ctx.color('staticText'));
+    }
+  }
+  const runtime = new FakeRuntimeAdapter();
+  const output = new CaptureStream();
+  const input = new FakeInput();
+  const app = createApplication({
+    caps: caps(),
+    content: new ProbeView(),
+    warnAmbiguousWidth: false,
+    adaptAmbiguousWidth: true,
+    systemClipboard: false,
+    runtime,
+    input: input.asInput(),
+    output: output.asOutput(),
+    viewport: { width: 12, height: 3 },
+  });
+  app.loop.onCommand('noop', () => {});
+  serializeSpy.mockClear();
+  const runP = app.run();
+  await Promise.resolve();
+  app.loop.emitCommand('noop');
+  await Promise.resolve();
+  const framesBefore = output.chunks.filter((chunk) => chunk.includes('\x1b[1;1H'));
+  expect(framesBefore).toHaveLength(0);
+  expect(serializeSpy).not.toHaveBeenCalled();
+  input.feed(twoCprs(17, 17));
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(serializeSpy).toHaveBeenCalledTimes(1);
+  const frameChunks = output.chunks.filter((chunk) => chunk.includes('\x1b[1;1H'));
+  expect(frameChunks).toHaveLength(1);
+  expect(frameChunks[0]).toContain('+');
+  expect(frameChunks[0]).not.toContain('┌');
+  app.loop.emitCommand('quit');
+  await runP;
+});
+
+test('reveal accelerators recomposes and emits updated frame bytes', () => {
+  let draws = 0;
+  class RevealView extends View {
+    draw(ctx: DrawContext): void {
+      draws += 1;
+      ctx.fill(' ', ctx.color('staticText'));
+      ctx.text(0, 0, ctx.revealAccelerators ? 'U' : 'N', ctx.color('buttonShortcut'));
+    }
+  }
+  const leaf = new RevealView();
+  leaf.setLayout({ size: { kind: 'fr', weight: 1 } });
+  const root = new Group();
+  root.add(leaf);
+  const rr = createRenderRoot({ width: 3, height: 2 }, { caps: caps(), schedule: () => {} });
+  rr.mount(root);
+  rr.serialize();
+  expect(rr.buffer().get(0, 0)?.char).toBe('N');
+  const before = draws;
+  rr.setRevealAccelerators(true);
+  rr.flush();
+  expect(draws).toBeGreaterThan(before);
+  expect(rr.buffer().get(0, 0)?.char).toBe('U');
+  expect(rr.serialize()).toContain('U');
+});
+
+test('unmount clears pending paint bytes and remount paints a full frame', () => {
+  const root = new Group();
+  const leaf = new Leaf('X');
+  leaf.setLayout({ size: { kind: 'fr', weight: 1 } });
+  root.add(leaf);
+  const rr = createRenderRoot({ width: 4, height: 2 }, { caps: caps(), schedule: () => {} });
+  enableHostFrameConsumption(rr);
+  rr.mount(root);
+  expect(peekPaintBytes(rr).length).toBeGreaterThan(0);
+  rr.unmount();
+  expect(peekPaintBytes(rr)).toBe('');
+  expect(consumePaintBytes(rr)).toBe('');
+  rr.mount(root);
+  const bytes = peekPaintBytes(rr);
+  expect(bytes.match(/X/g)?.length).toBe(8);
+  consumePaintBytes(rr);
+});
+
+test('a later dirty empty flush replaces earlier pending host-managed bytes', () => {
+  const root = new Group();
+  const leaf = new Leaf('X');
+  leaf.setLayout({ size: { kind: 'fr', weight: 1 } });
+  root.add(leaf);
+  const rr = createRenderRoot({ width: 4, height: 2 }, { caps: caps(), schedule: () => {} });
+  enableHostFrameConsumption(rr);
+  rr.mount(root);
+  consumePaintBytes(rr);
+  leaf.ch = 'Y';
+  leaf.invalidate();
+  rr.flush();
+  expect(peekPaintBytes(rr)).toContain('Y');
+  leaf.ch = 'X';
+  leaf.invalidate();
+  rr.flush();
+  expect(peekPaintBytes(rr)).toBe('');
+  expect(consumePaintBytes(rr)).toBe('');
 });
 
 test('resize with no pending work still forces a full repaint on the next flush', () => {

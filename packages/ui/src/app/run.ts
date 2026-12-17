@@ -85,11 +85,7 @@ export async function runApplication(ctx: RunContext): Promise<number> {
     assertEssentials(ctx.caps, { isTTY: detectTty({ input: ctx.input, output: ctx.output }) });
   }
 
-  // Host-managed baseline mode: the render root commits its committed baseline only after the host
-  // accepts a non-empty frame, so multi-flush paints such as resize stay relative to the last screen.
   const renderRoot = ctx.loop.renderRoot;
-  enableHostFrameConsumption(renderRoot);
-
   const host = createHost({
     caps: ctx.caps,
     runtime: ctx.runtime,
@@ -182,6 +178,9 @@ export async function runApplication(ctx: RunContext): Promise<number> {
   beginScreenSession(log === undefined ? undefined : (line) => log.warn('devwarn', line));
   try {
     await host.start(); // enter raw mode + the alternate screen
+    // Pre-start paints stay in standalone diff mode and are ignored by the gated callbacks; enable
+    // host-managed baseline consumption only now so the startup paint owns the first full frame.
+    enableHostFrameConsumption(renderRoot);
     // Sync post-probe effective caps, reset the baseline, and write one full first frame before
     // activating normal frame/caret delivery.
     renderRoot.setCaps(host.effectiveCaps);

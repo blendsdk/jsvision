@@ -414,5 +414,5 @@ test('resume repaints the host last buffer and standalone theme/reveal/origin st
   expect(rr.buffer().get(5, 0)).toBeDefined();
   rr.setRevealAccelerators(true);
   rr.flush();
-  expect(rr.serialize().length).toBeGreaterThanOrEqual(0);
+  expect(rr.serialize()).toBe('');
 });

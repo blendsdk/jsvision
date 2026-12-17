@@ -386,6 +386,7 @@ class RenderRootImpl implements RenderRoot, ViewHost {
     this.disposeRoot = null;
     this.rootView = null;
     this.baselineInvalid = true;
+    this.pendingPaintBytes = '';
   }
 
   resize(size: Size2D): void {
@@ -479,7 +480,11 @@ class RenderRootImpl implements RenderRoot, ViewHost {
     this.pendingPaintBytes = '';
   }
 
-  /** Package-internal: latest unconsumed non-empty paint bytes without flushing or committing. */
+  /**
+   * Package-internal: latest unconsumed dirty-flush paint output without flushing or committing.
+   * A dirty flush replaces the pending output with its serialized string (which may be `''`); only
+   * a no-op flush preserves previously pending bytes.
+   */
   peekPaintBytes(): string {
     return this.pendingPaintBytes;
   }
