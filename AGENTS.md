@@ -121,6 +121,8 @@
 > a shipped-code contract: per the documentation directive above, **no TV/C++ provenance is recorded
 > in JSDoc or code comments.** New components, and any deliberate divergence from TV, carry no
 > fidelity obligation. Detailed checklist: [`codeops/tv-fidelity-gate.md`](codeops/tv-fidelity-gate.md).
+> Phase reviews for drawing, sizing, text-measurement, clipping, or frame/shadow changes include
+> the terminal-cell review checklist in that gate.
 
 - **Source of truth (for the decode, at porting time):** the original Turbo Vision (magiblot/tvision)
   checked out at `/home/gevik/workdir/github/tvision` — `source/tvision/t*.cpp` (drawing/sizing),
@@ -205,6 +207,25 @@ build(ctx) }`) + one line in `stories/index.ts`. `build(ctx)` returns a `Group` 
 - `npm audit` is **not** wired into `verify` (it runs in CI and is locally runnable) so audit
   advisories don't block local typecheck/test loops.
 - Prettier is scoped to code: `codeops/` is in `.prettierignore` (CodeOps process docs, not code).
+
+## Internationalization review
+
+When a change touches locale catalogs, accelerator manifests, locale overlays, translated labels,
+layout measurement, or locale tooling, phase review includes the i18n checklist:
+
+- Preserve canonical BCP-47 tags, the English no-config fallback, and explicit
+  `@jsvision/*/locales/<locale>` subpaths; keep official locale families synchronized across
+  packages and generated guidance.
+- Enforce strict validation with one unique ASCII accelerator per required key in each scope,
+  safe malformed-override recovery, and immutable public accelerator manifests.
+- Measure and clip translated text in terminal display cells at constrained viewports across
+  official locales; never let locale changes alter command semantics or stable modal IDs.
+- Keep caller-owned content out of catalogs and keep diagnostics free of translated values and
+  parameter content.
+
+Canonical detail: `packages/i18n/README.md`, `packages/docs-site/guide/i18n.md`, and locale tests
+under `packages/i18n/test/`. Official-catalog changes also require `yarn i18n:reviews:check`
+(outside `yarn verify`).
 
 ## Prime directive: docs-site `template1` (NON-NEGOTIABLE)
 
