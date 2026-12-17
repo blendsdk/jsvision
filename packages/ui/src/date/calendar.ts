@@ -38,7 +38,6 @@ import {
   dayFieldX,
   fitCalendarMetrics,
   headerLine,
-  metricsFor,
   weekdayLabelX,
   weekdayLabels,
   weekRowY,
@@ -134,8 +133,6 @@ export class Calendar extends View {
   protected readonly metricsByMode = new Map<WidthMode, CalendarMetrics>();
   /** Chosen density (kept to recompute metrics for the active width mode). */
   protected readonly density: CalendarDensity;
-  /** Localized `Today` button label shared by metrics and drawing. */
-  protected readonly todayLabel: string;
   /** Width mode of the most recent draw, used by mouse hit-testing against the drawn geometry. */
   protected lastWidthMode: WidthMode = 'wcwidth';
   /** Service used for framework-owned labels. */
@@ -169,7 +166,6 @@ export class Calendar extends View {
     this.monthNames = localizedMonthNames(this.i18n);
     this.weekdayNames = localizedWeekdayNames(this.i18n);
     this.density = opts.density ?? 'comfortable';
-    this.todayLabel = this.i18n.t('ui.calendar.today', { defaultMessage: 'Today' });
     this.metrics = localizedCalendarMetrics(
       this.i18n,
       this.density,
@@ -201,10 +197,10 @@ export class Calendar extends View {
   protected metricsFor(widthMode: WidthMode): CalendarMetrics {
     let metrics = this.metricsByMode.get(widthMode);
     if (metrics === undefined) {
-      metrics = metricsFor(
+      metrics = localizedCalendarMetrics(
+        this.i18n,
         this.density,
         this.showWeekNumbers,
-        this.todayLabel,
         this.monthNames,
         this.weekdayNames,
         widthMode,
