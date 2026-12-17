@@ -93,7 +93,7 @@ export function localizedWeekdayNames(i18n: I18n): LocalizedWeekdayNames {
  * @param showWeekNumbers Whether to reserve the ISO week-number column.
  * @param monthNames Pre-resolved localized month names shared with drawing.
  * @param weekdayNames Pre-resolved localized weekday labels shared with drawing.
- * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'`.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'` with emoji `'unknown'`.
  * @returns One display-cell metric used for measurement, drawing, hit-testing, and popup allocation.
  */
 export function localizedCalendarMetrics(

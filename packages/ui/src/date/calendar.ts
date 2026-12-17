@@ -93,11 +93,6 @@ export interface CalendarOptions {
   onChange?: (date: CalendarDate) => void;
 }
 
-/** Stable cache key for a normalized calendar measurement policy. */
-function calendarPolicyKey(policy: ResolvedTextWidthPolicy): string {
-  return `${policy.widthMode}:${policy.emoji}`;
-}
-
 /**
  * A focusable month-grid day picker. Navigates a day cursor by keyboard and commits a day on
  * Enter/Space or a single click.
@@ -133,11 +128,11 @@ export class Calendar extends View {
   protected readonly firstDayOfWeek: 0 | 1;
   protected readonly showWeekNumbers: boolean;
   protected readonly onChange?: (date: CalendarDate) => void;
-  /** Resolved layout geometry for the chosen density + week-number flag under the default width mode. */
+  /** Resolved layout geometry for the chosen density + week-number flag under the default policy. */
   protected readonly metrics: CalendarMetrics;
-  /** Cached metrics per normalized width policy, since measurement depends on widthMode and emoji. */
-  protected readonly metricsByPolicy = new Map<string, CalendarMetrics>();
-  /** Chosen density (kept to recompute metrics for the active width mode). */
+  /** Cached metrics per canonical width policy identity, keyed without per-call allocations. */
+  protected readonly metricsByPolicy = new Map<ResolvedTextWidthPolicy, CalendarMetrics>();
+  /** Chosen density (kept to recompute metrics for the active width policy). */
   protected readonly density: CalendarDensity;
   /** Width policy of the most recent draw, used by mouse hit-testing against the drawn geometry. */
   protected lastTextWidthPolicy: ResolvedTextWidthPolicy = resolveTextWidthPolicy();
@@ -179,7 +174,7 @@ export class Calendar extends View {
       this.monthNames,
       this.weekdayNames,
     );
-    this.metricsByPolicy.set(calendarPolicyKey(resolveTextWidthPolicy()), this.metrics);
+    this.metricsByPolicy.set(resolveTextWidthPolicy(), this.metrics);
 
     const initial = this.clampBounds(this.value() ?? this.todayDate);
     this.visibleYear = signal(initial.year);
@@ -202,8 +197,7 @@ export class Calendar extends View {
   /** Resolve (and cache) localized metrics for one normalized width policy. */
   protected metricsFor(policy: WidthMode | TextWidthPolicy = 'wcwidth'): CalendarMetrics {
     const resolved = resolveTextWidthPolicy(policy);
-    const key = calendarPolicyKey(resolved);
-    let metrics = this.metricsByPolicy.get(key);
+    let metrics = this.metricsByPolicy.get(resolved);
     if (metrics === undefined) {
       metrics = localizedCalendarMetrics(
         this.i18n,
@@ -213,14 +207,14 @@ export class Calendar extends View {
         this.weekdayNames,
         resolved,
       );
-      this.metricsByPolicy.set(key, metrics);
+      this.metricsByPolicy.set(resolved, metrics);
     }
     return metrics;
   }
 
   /**
    * Advertise the density's intrinsic size (width × height) for `auto` sizing under the active
-   * measurement context's width mode (default `'wcwidth'`).
+   * measurement context's width mode and emoji policy (default `'wcwidth'`/`'unknown'`).
    */
   override measure(_available?: Size2D, context?: LayoutMeasureContext): Size2D {
     const metrics = this.metricsFor(context ?? 'wcwidth');

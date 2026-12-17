@@ -8,7 +8,9 @@ import { resolveCapabilities } from '@jsvision/core';
 import type { CapabilityProfile, EmojiWidthMode, Style, WidthMode } from '@jsvision/core';
 import { createI18n, defineCatalog } from '@jsvision/i18n';
 import {
+  Button,
   Calendar,
+  Editor,
   GridRows,
   Group,
   Input,
@@ -21,16 +23,12 @@ import {
   wrapText,
 } from '../src/index.js';
 import type { DrawContext, GridRowsConfig, LayoutMeasureContext, Size2D } from '../src/index.js';
-import {
-  canScrollRight,
-  displayScrollStops,
-  displayedPos,
-  glyphAt,
-} from '../src/controls/input-render.js';
+import { canScrollRight, displayScrollStops, displayedPos, glyphAt } from '../src/controls/input-render.js';
 import { mousePos } from '../src/controls/input-selection.js';
 import { charPos, charPtr } from '../src/editor/buffer/navigate.js';
 import { GapBuffer } from '../src/editor/buffer/index.js';
 import { metricsFor } from '../src/date/calendar-metrics.js';
+import { frameworkDialogGeometry } from '../src/dialog/message-box.js';
 
 const STYLE: Style = { fg: 'default', bg: 'default' };
 const FAMILY = '👨‍👩‍👧';
@@ -157,9 +155,10 @@ describe('UI policy cache reuse and caps edges', () => {
     const cfg: GridRowsConfig<{ v: string }> = {
       display: () => [{ v: '😀😀' }],
       columns: [{ title: 'E', accessor: (r) => r.v, width: 'auto' }],
-      autoWidths: (policy) => {
-        seen.push(policy);
-        return [stringWidth('😀😀', policy ?? 'wcwidth')];
+      autoWidths: (widthMode, policy) => {
+        const resolved = policy ?? widthMode ?? 'wcwidth';
+        seen.push(resolved);
+        return [stringWidth('😀😀', resolved)];
       },
       indent: signal(0),
       focused: signal(0),
@@ -223,6 +222,44 @@ describe('Input/editor/Surface policy edges', () => {
     expect(Number.isFinite(stringWidth(hostile, { emoji: 'narrow' }))).toBe(true);
     const rr = createRenderRoot({ width: 4, height: 1 }, { caps: caps('narrow') });
     rr.mount(new Text(hostile));
-    expect(rr.buffer().rows()[0].some((cell) => cell.char.includes('\x1b'))).toBe(false);
+    expect(
+      rr
+        .buffer()
+        .rows()[0]
+        .some((cell) => cell.char.includes('\x1b')),
+    ).toBe(false);
+  });
+
+  test('frameworkDialogGeometry reads the host textWidthPolicy for emoji button sizing', () => {
+    const desktop = {
+      bounds: { x: 0, y: 0, width: 80, height: 24 },
+      addWindow: () => undefined,
+      removeWindow: () => undefined,
+    };
+    const host = (emoji: EmojiWidthMode) => ({
+      i18n: createI18n(),
+      loop: { execView: () => Promise.reject(new Error('geometry only')) },
+      desktop,
+      textWidthPolicy: { widthMode: 'wcwidth' as const, emoji },
+    });
+    const label = '😀'.repeat(8);
+    const narrow = frameworkDialogGeometry(host('narrow'), { width: 10, height: 6 }, [1], [new Button(label)]);
+    const wide = frameworkDialogGeometry(host('wide'), { width: 10, height: 6 }, [1], [new Button(label)]);
+    expect(narrow.width).toBe(18);
+    expect(wide.width).toBe(26);
+  });
+
+  test('editor policy change recomputes caret column from the cursor line, not the scroll anchor', () => {
+    const editor = new Editor();
+    const rr = createRenderRoot({ width: 10, height: 2 }, { caps: caps('wide'), schedule: () => {} });
+    rr.mount(editor);
+    editor.setText('top line\n😀abc');
+    editor.execute('lineDown');
+    editor.execute('charRight');
+    expect(editor.curX).toBe(2);
+    rr.setCaps(caps('narrow'));
+    rr.flush();
+    expect(editor.curX).toBe(1);
+    expect(editor.curPos()).toEqual({ line: 2, col: 2 });
   });
 });

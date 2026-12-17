@@ -14,13 +14,7 @@ import {
   resolveTextWidthPolicy,
   stringWidth,
 } from '../src/engine/index.js';
-import type {
-  DeepPartial,
-  CapabilityProfile,
-  Style,
-  TextWidthPolicy,
-  WidthMode,
-} from '../src/engine/index.js';
+import type { DeepPartial, CapabilityProfile, Style, TextWidthPolicy, WidthMode } from '../src/engine/index.js';
 
 const STYLE: Style = { fg: 'default', bg: 'default' };
 const FAMILY = '👨‍👩‍👧';
@@ -34,9 +28,7 @@ function capsWith(override: DeepPartial<CapabilityProfile> = {}): CapabilityProf
 }
 
 function buffer(width = 10, height = 2, policy?: WidthMode | TextWidthPolicy): ScreenBuffer {
-  return policy === undefined
-    ? new ScreenBuffer(width, height, STYLE)
-    : new ScreenBuffer(width, height, STYLE, policy);
+  return policy === undefined ? new ScreenBuffer(width, height, STYLE) : new ScreenBuffer(width, height, STYLE, policy);
 }
 
 // ---------------------------------------------------------------------------
@@ -209,9 +201,7 @@ test('ST-5: policy mutation does not poison cached results and hostile strings s
   expect(stringWidth(FAMILY, { emoji: 'narrow' })).toBe(1);
 
   const hostile = `a\ud83d${FAMILY}\u0301b\x1b`;
-  expect(stringWidth(hostile, { emoji: 'narrow' })).toBe(
-    stringWidth(hostile, { emoji: 'narrow' }),
-  );
+  expect(stringWidth(hostile, { emoji: 'narrow' })).toBe(stringWidth(hostile, { emoji: 'narrow' }));
   expect(Number.isFinite(stringWidth(hostile, { emoji: 'narrow' }))).toBe(true);
   expect(stringWidth('a\ud83db', { emoji: 'narrow' })).toBe(3);
   expect(stringWidth('a\u0301', { emoji: 'narrow' })).toBe(1);

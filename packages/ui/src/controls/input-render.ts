@@ -4,13 +4,7 @@
  * arrows appear and which clusters belong in each visible cell. No instance state, so they are easy
  * to test in isolation.
  */
-import {
-  graphemeSegments,
-  graphemeWidth,
-  resolveTextWidthPolicy,
-  sanitize,
-  stringWidth,
-} from '@jsvision/core';
+import { graphemeSegments, graphemeWidth, resolveTextWidthPolicy, sanitize, stringWidth } from '@jsvision/core';
 import type { Style, TextWidthPolicy, WidthMode } from '@jsvision/core';
 import type { DrawContext } from '../view/index.js';
 import { chromeOpsOf } from '../view/draw-context.js';
@@ -67,11 +61,7 @@ export function canScrollRight(
  * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'`.
  * @returns The display column offset from the start of the value.
  */
-export function displayedPos(
-  value: string,
-  pos: number,
-  policy: WidthMode | TextWidthPolicy = 'wcwidth',
-): number {
+export function displayedPos(value: string, pos: number, policy: WidthMode | TextWidthPolicy = 'wcwidth'): number {
   const clamped = clampBoundary(value, pos);
   return stringWidth(value.slice(0, clamped), policy);
 }
@@ -84,10 +74,7 @@ export function displayedPos(
  * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'`.
  * @returns Ascending display-column boundaries.
  */
-export function displayScrollStops(
-  value: string,
-  policy: WidthMode | TextWidthPolicy = 'wcwidth',
-): number[] {
+export function displayScrollStops(value: string, policy: WidthMode | TextWidthPolicy = 'wcwidth'): number[] {
   const resolved = resolveTextWidthPolicy(policy);
   const stops = [0];
   let display = 0;
@@ -226,7 +213,7 @@ export function resolvePlaceholder(p: string | (() => string) | undefined): stri
  * Paint a single-line input field: the scrolled value at column 1, the ◄/► edge arrows, the visible
  * part of any selection band, and a visible caret drawn by reversing the edit cell (so the caret
  * shows even on terminals that hide the hardware cursor, and in headless rendering). Rendering uses
- * whole grapheme clusters and the active caps width mode; wide clusters never split across cells.
+ * whole grapheme clusters and the active caps width policy; wide clusters never split across cells.
  *
  * @param ctx The clipped, view-local paint context.
  * @param s   The render-relevant field state (value, focus, selection, caret, scroll offset).

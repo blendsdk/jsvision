@@ -96,8 +96,8 @@ export class Surface {
 
   /**
    * Build a `Surface` from an array of text rows. Sizes to `max(displayWidth(row)) × rows.length`
-   * (wide glyphs count as 2; at least 1×1) and writes each row through the sanitizing text writer, so
-   * no control byte becomes a cell.
+   * using the cap policy (wide CJK counts as 2; narrow emoji policy counts emoji as 1; at least 1×1)
+   * and writes each row through the sanitizing text writer, so no control byte becomes a cell.
    *
    * @param rows The text rows (top to bottom).
    * @param opts Optional `theme`/`caps`/`fill` (size is derived from `rows`).

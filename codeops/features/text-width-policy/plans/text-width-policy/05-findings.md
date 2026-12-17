@@ -15,6 +15,15 @@
 | PE-002 | 1 | MAJOR | `src/engine/render/buffer.ts` | fixed — buffer uses graphemeWidthResolved with stored canonical policy; no per-cell policy allocations |
 | PE-003 | 1 | MINOR | `src/engine/text/segment.ts` | fixed — graphemeSegments streams lazily and caches only fully consumed strings; boundary helpers stream unless a cache hit exists |
 | PE-004 | 1 | MINOR | `src/engine/text/width.ts` | fixed — measurement cache keys on canonical policy identity; no per-call policy-key string allocation |
+| RV-001 | 2 | MAJOR | `packages/ui/src/**`, `packages/ui/test/**` | fixed — Prettier formatting applied across changed UI/core files via `yarn lint:fix` |
+| RV-002 | 2 | MINOR | `dialog/message-box.ts`, `editor/dialogs.ts`, `date/date-picker.ts`, `app/application.ts` | fixed — optional `textWidthPolicy` host seam on `Application`/`ModalDialogHost`; modal/editor dialog geometry and DatePicker popup sizing read active policy |
+| RV-003 | 2 | MINOR | `editor/editor-draw.ts` | fixed — policy-change caret column recomputed from `lineStart(curPtr)`, indicator refreshed, horizontal scroll re-tracked |
+| RV-004 | 2 | MINOR | `table/grid-rows.ts`, `table/data-grid.ts`, `controls/input.ts`, `date/calendar.ts` | fixed — `autoWidths` keeps legacy `WidthMode` first argument and adds optional resolved policy second argument; protected slot renames are internal-only |
+| RV-005 | 2 | MINOR | UI JSDoc/comments | fixed — stale width-mode/emoji-width comments updated in measure/input-render/format/reflow/button-group/surface/calendar/calendar-localization |
+| RV-006 | 2 | MINOR | UI tests | fixed — added Label/StatusItem/Window/DataGrid policy render + switch coverage, modal host policy geometry, and editor policy-change caret anchor coverage |
+| PE-001 | 2 | MINOR | `table/data-grid.ts` | fixed — auto-width cache keyed by canonical resolved policy identity (no string key) |
+| PE-002 | 2 | MINOR | `date/calendar.ts` | fixed — metrics cache keyed by canonical resolved policy identity (no string key) |
+| PE-003 | 2 | INFO | UI draw call sites | accepted — canonical resolution is allocation-free; hoisting in remaining draw loops is non-blocking |
 
 ## Review evidence
 

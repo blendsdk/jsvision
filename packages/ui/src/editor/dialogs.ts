@@ -71,6 +71,7 @@ function fieldRow(field: Input): Group {
  */
 export async function findDialog(host: EditorDialogHost, initial?: FindRec): Promise<FindRec | null> {
   const title = host.i18n.t('ui.editor.find.title', { defaultMessage: 'Find' });
+  const policy = host.textWidthPolicy ?? 'wcwidth';
   const find = signal(initial?.find ?? '');
   const flags = signal([initial?.options.caseSensitive ?? false, initial?.options.wholeWords ?? false]);
 
@@ -84,7 +85,11 @@ export async function findDialog(host: EditorDialogHost, initial?: FindRec): Pro
   const geometry = frameworkDialogGeometry(
     host,
     { width: 38, height: 12 },
-    [frameTitleMinimumWidth(title) - 6, stringWidth(fieldLabel), ...labels.map((label) => stringWidth(label))],
+    [
+      frameTitleMinimumWidth(title, false, policy) - 6,
+      stringWidth(fieldLabel, policy),
+      ...labels.map((label) => stringWidth(label, policy)),
+    ],
     buttons,
   );
   const dlg = new Dialog({
@@ -139,6 +144,7 @@ export async function findDialog(host: EditorDialogHost, initial?: FindRec): Pro
  */
 export async function replaceDialog(host: EditorDialogHost, initial?: ReplaceRec): Promise<ReplaceRec | null> {
   const title = host.i18n.t('ui.editor.replace.title', { defaultMessage: 'Replace' });
+  const policy = host.textWidthPolicy ?? 'wcwidth';
   const find = signal(initial?.find ?? '');
   const replace = signal(initial?.replace ?? '');
   const flags = signal([
@@ -163,10 +169,10 @@ export async function replaceDialog(host: EditorDialogHost, initial?: ReplaceRec
     host,
     { width: 40, height: 16 },
     [
-      frameTitleMinimumWidth(title) - 6,
-      stringWidth(findLabel),
-      stringWidth(replaceLabel),
-      ...labels.map((label) => stringWidth(label)),
+      frameTitleMinimumWidth(title, false, policy) - 6,
+      stringWidth(findLabel, policy),
+      stringWidth(replaceLabel, policy),
+      ...labels.map((label) => stringWidth(label, policy)),
     ],
     buttons,
   );
@@ -222,8 +228,9 @@ export async function replaceDialog(host: EditorDialogHost, initial?: ReplaceRec
  * if (answer === 'yes') await save();
  */
 export async function confirmBox(host: EditorDialogHost, message: string): Promise<'yes' | 'no' | 'cancel'> {
+  const policy = host.textWidthPolicy ?? 'wcwidth';
   const buttons = [yesButton(host.i18n), noButton(host.i18n), cancelButton(host.i18n)];
-  const geometry = frameworkDialogGeometry(host, { width: 40, height: 9 }, [stringWidth(message)], buttons);
+  const geometry = frameworkDialogGeometry(host, { width: 40, height: 9 }, [stringWidth(message, policy)], buttons);
   const dlg = new Dialog({ width: geometry.width, height: geometry.height, centered: true });
   dlg.add(
     cover(
@@ -282,8 +289,9 @@ export async function replacePrompt(host: EditorDialogHost, cursor: Point): Prom
   const message = host.i18n.t('ui.editor.replace-occurrence', {
     defaultMessage: 'Replace this occurence?',
   });
+  const policy = host.textWidthPolicy ?? 'wcwidth';
   const buttons = [yesButton(host.i18n), noButton(host.i18n), cancelButton(host.i18n)];
-  const geometry = frameworkDialogGeometry(host, { width: 40, height: 7 }, [stringWidth(message)], buttons);
+  const geometry = frameworkDialogGeometry(host, { width: 40, height: 7 }, [stringWidth(message, policy)], buttons);
   const x = Math.max(0, Math.trunc((desk.width - geometry.width) / 2));
   let y = 1;
   if (cursor.y <= desk.y + geometry.height + 2) y = Math.max(0, desk.height - geometry.height - 2);

@@ -28,7 +28,7 @@ export interface FormatCell {
   ch: string;
   /** `true` when this cell falls within the selection (paint it in the selected colour). */
   selected: boolean;
-  /** Display width in columns (a wide CJK/emoji cluster is 2). */
+  /** Display width in columns (wide CJK is 2; emoji follows the active width policy). */
   width: 1 | 2;
 }
 

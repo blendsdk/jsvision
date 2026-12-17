@@ -89,7 +89,7 @@ function resolveOptions(options: ButtonGroupOptions): ResolvedButtonGroupOptions
  *
  * @param buttons Buttons that belong to the logical action group.
  * @param options Minimum width, gaps, and optional wrapping column limit.
- * @param context Optional measurement context selecting the active width mode for child buttons.
+ * @param context Optional measurement context selecting the active width mode and emoji policy for child buttons.
  * @returns The group's smallest unclipped terminal-cell rectangle.
  * @example
  * import { Button, measureButtonGroup } from '@jsvision/ui';

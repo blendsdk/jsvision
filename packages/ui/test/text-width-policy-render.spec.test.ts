@@ -7,16 +7,20 @@ import { ScreenBuffer, defaultTheme, resolveCapabilities } from '@jsvision/core'
 import type { CapabilityProfile, EmojiWidthMode, Style, WidthMode } from '@jsvision/core';
 import {
   Button,
+  DataGrid,
   Group,
   GroupBox,
   GridRows,
   Input,
+  Label,
   ProgressBar,
   Surface,
   Text,
+  Window,
   createRenderRoot,
   frameTitleMinimumWidth,
   signal,
+  statusItem,
   stringWidth,
   at,
 } from '../src/index.js';
@@ -124,13 +128,21 @@ test('ST-12: Button, GroupBox, window frame, and ProgressBar use the active emoj
   const button = new Button('😀');
   const br = createRenderRoot({ width: 6, height: 2 }, { caps: caps('narrow') });
   br.mount(at(button, 0, 0, 6, 2));
-  const emojiCell = br.buffer().rows()[0].find((cell) => cell.char === '😀');
+  const emojiCell = br
+    .buffer()
+    .rows()[0]
+    .find((cell) => cell.char === '😀');
   expect(emojiCell?.width).toBe(1);
 
   const box = new GroupBox({ title: '😀' });
   const boxRoot = createRenderRoot({ width: 10, height: 3 }, { caps: caps('narrow') });
   boxRoot.mount(box);
-  expect(boxRoot.buffer().rows()[0].some((cell) => cell.char === '😀' && cell.width === 1)).toBe(true);
+  expect(
+    boxRoot
+      .buffer()
+      .rows()[0]
+      .some((cell) => cell.char === '😀' && cell.width === 1),
+  ).toBe(true);
 
   expect(frameTitleMinimumWidth(FAMILY, false, { emoji: 'narrow' })).toBe(
     frameTitleMinimumWidth(FAMILY, false, { emoji: 'wide' }) - 1,
@@ -185,9 +197,10 @@ test('ST-12: Calendar metrics, tabs, Input, grid rows, and editor geometry use t
   const rowsCfg: GridRowsConfig<{ v: string }> = {
     display: () => [{ v: '😀😀' }],
     columns: [{ title: 'E', accessor: (r) => r.v, width: 'auto' }],
-    autoWidths: (policy) => {
-      seen.push(policy);
-      return [stringWidth('😀😀', policy ?? 'wcwidth')];
+    autoWidths: (widthMode, policy) => {
+      const resolved = policy ?? widthMode ?? 'wcwidth';
+      seen.push(resolved);
+      return [stringWidth('😀😀', resolved)];
     },
     indent: signal(0),
     focused: signal(0),
@@ -208,4 +221,62 @@ test('ST-12: RenderRoot group composition with narrow caps keeps auto-sized text
   rr.mount(root);
   expect(rr.buffer().get(0, 0)?.width).toBe(1);
   expect(rr.buffer().get(1, 0)?.char).toBe('l');
+});
+
+test('ST-12: Label, StatusItem, Window, and DataGrid render narrow emoji and switch policies', () => {
+  const label = new Label('~L~abel 😀', new Input({ value: signal('') }));
+  const lr = createRenderRoot({ width: 12, height: 1 }, { caps: caps('narrow') });
+  lr.mount(label);
+  expect(
+    lr
+      .buffer()
+      .rows()[0]
+      .some((cell) => cell.char === '😀' && cell.width === 1),
+  ).toBe(true);
+
+  const item = statusItem('😀 ok');
+  const sr = createRenderRoot({ width: 8, height: 1 }, { caps: caps('narrow') });
+  sr.mount(item);
+  expect(sr.buffer().get(1, 0)?.char).toBe('😀');
+  expect(sr.buffer().get(1, 0)?.width).toBe(1);
+
+  const win = new Window('😀');
+  win.setLayout({ rect: { x: 0, y: 0, width: 24, height: 4 } });
+  const wr = createRenderRoot({ width: 24, height: 4 }, { caps: caps('narrow') });
+  wr.mount(win);
+  expect(
+    wr
+      .buffer()
+      .rows()[0]
+      .some((cell) => cell.char === '😀' && cell.width === 1),
+  ).toBe(true);
+
+  const grid = new DataGrid<{ v: string }>({
+    rows: signal([{ v: '😀😀' }]),
+    columns: [{ title: 'E', accessor: (r) => r.v, width: 'auto' }],
+  });
+  const gr = createRenderRoot({ width: 12, height: 4 }, { caps: caps('narrow'), schedule: () => {} });
+  gr.mount(at(grid, 0, 0, 12, 4));
+  expect(
+    gr
+      .buffer()
+      .rows()
+      .some((row) => row.some((cell) => cell.char === '😀' && cell.width === 1)),
+  ).toBe(true);
+  gr.setCaps(caps('wide'));
+  gr.flush();
+  expect(
+    gr
+      .buffer()
+      .rows()
+      .some((row) => row.some((cell) => cell.char === '😀' && cell.width === 2)),
+  ).toBe(true);
+  gr.setCaps(caps('narrow'));
+  gr.flush();
+  expect(
+    gr
+      .buffer()
+      .rows()
+      .some((row) => row.some((cell) => cell.char === '😀' && cell.width === 1)),
+  ).toBe(true);
 });

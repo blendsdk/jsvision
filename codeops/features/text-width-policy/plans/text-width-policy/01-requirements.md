@@ -37,7 +37,7 @@
 |---|---|---|
 | Core policy API names | `EmojiWidthMode`, `TextWidthPolicy`, `ResolvedTextWidthPolicy`, `resolveTextWidthPolicy`; helpers accept `WidthMode \| TextWidthPolicy` | Plan AR-02 |
 | Emoji width rules | Emoji-presentation clusters 1 under `narrow`, 2 under `wide`/`unknown`; CJK/ambiguous/zero-width rules unchanged | Plan AR-03 |
-| Cache bounds/keys | Segmentation LRU 256 entries/1024 code units; measurement LRU 512 entries/1024 code units keyed by text + normalized policy; non-ASCII only retained | Plan AR-04 |
+| Cache bounds/keys | Segmentation LRU 256 entries/1024 code units; measurement LRU 512 entries/4096 code units keyed by text + canonical policy; non-ASCII only retained | Plan AR-04 |
 | Validation | Non-string text throws `TypeError`; invalid policy fields normalize to defaults; mutation-safe normalized keys | Plan AR-05 |
 | Buffer contract | `ScreenBuffer` constructor/`set`/`text` accept policy; add `setTextWidthPolicy`; `setWidthMode` preserves emoji policy; `clone`/`copyFrom` policy semantics | Plan AR-06 |
 | UI propagation | `LayoutMeasureContext.emoji?`; full `caps.unicode` policy through `RenderRoot`/`DrawContext`/`Surface`/controls/geometry; `setCaps` reflow on widthMode or emoji change | Plan AR-07 |

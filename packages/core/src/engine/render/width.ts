@@ -94,9 +94,7 @@ const CANONICAL_POLICY_SET = new WeakSet<object>([
 
 /** True when a code point belongs to the emoji-presentation or emoji-modifier width family. */
 function isEmojiPresentationCodePoint(cp: number): boolean {
-  return (
-    inRanges(cp, EMOJI_PRESENTATION_RANGES) || (cp >= EMOJI_MODIFIER_START && cp <= EMOJI_MODIFIER_END)
-  );
+  return inRanges(cp, EMOJI_PRESENTATION_RANGES) || (cp >= EMOJI_MODIFIER_START && cp <= EMOJI_MODIFIER_END);
 }
 
 /**
@@ -114,9 +112,7 @@ function isEmojiPresentationCodePoint(cp: number): boolean {
  * resolveTextWidthPolicy('ambiguous-wide');         // { widthMode: 'ambiguous-wide', emoji: 'unknown' }
  * resolveTextWidthPolicy({ emoji: 'narrow' });      // { widthMode: 'wcwidth', emoji: 'narrow' }
  */
-export function resolveTextWidthPolicy(
-  policy?: WidthMode | TextWidthPolicy | null,
-): ResolvedTextWidthPolicy {
+export function resolveTextWidthPolicy(policy?: WidthMode | TextWidthPolicy | null): ResolvedTextWidthPolicy {
   if (typeof policy === 'object' && policy !== null && CANONICAL_POLICY_SET.has(policy)) {
     return policy as ResolvedTextWidthPolicy;
   }
@@ -201,9 +197,6 @@ export function charWidthResolved(codepoint: number, policy: ResolvedTextWidthPo
  * charWidth(0x2605, 'ambiguous-wide');          // 2 — widened under ambiguous-wide
  * charWidth(0x1f600, { emoji: 'narrow' });      // 1 — narrow emoji policy
  */
-export function charWidth(
-  codepoint: number,
-  policy: WidthMode | TextWidthPolicy = 'wcwidth',
-): 0 | 1 | 2 {
+export function charWidth(codepoint: number, policy: WidthMode | TextWidthPolicy = 'wcwidth'): 0 | 1 | 2 {
   return charWidthResolved(codepoint, resolveTextWidthPolicy(policy));
 }

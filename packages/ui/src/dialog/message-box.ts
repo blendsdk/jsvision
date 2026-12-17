@@ -32,6 +32,8 @@ export interface ModalDialogHost {
   loop: Pick<EventLoop, 'execView'>;
   /** The desktop the modal mounts into (and whose extent bounds it). */
   desktop: Pick<Desktop, 'addWindow' | 'removeWindow' | 'bounds'>;
+  /** Optional active text-width policy for capability-consistent modal geometry. */
+  readonly textWidthPolicy?: WidthMode | TextWidthPolicy;
 }
 
 /** Options for {@link messageBox}. */
@@ -128,8 +130,8 @@ export interface FrameworkDialogGeometry {
  * @param textWidths Display-cell widths of titles, captions, and caller text.
  * @param buttons Complete framework-owned action group.
  * @param maximumTextDialogWidth Optional compatibility cap applied only to text-driven expansion.
- * @param policy Legacy width mode or text width policy for button measurement; defaults to
- *   `'wcwidth'` with emoji `'unknown'`.
+ * @param policy Legacy width mode or text width policy for button measurement; defaults to the
+ *   host's active policy or `'wcwidth'` with emoji `'unknown'`.
  * @returns Resolved surface size and wrapping column count.
  */
 export function frameworkDialogGeometry(
@@ -138,9 +140,9 @@ export function frameworkDialogGeometry(
   textWidths: readonly number[],
   buttons: readonly Button[],
   maximumTextDialogWidth = Number.MAX_SAFE_INTEGER,
-  policy: WidthMode | TextWidthPolicy = 'wcwidth',
+  policy?: WidthMode | TextWidthPolicy,
 ): FrameworkDialogGeometry {
-  const context = resolveTextWidthPolicy(policy);
+  const context = resolveTextWidthPolicy(policy ?? host.textWidthPolicy ?? 'wcwidth');
   const unwrapped = measureButtonGroup(
     buttons,
     {
@@ -224,11 +226,12 @@ export async function runDialog(host: ModalDialogHost, dlg: Dialog): Promise<str
  */
 export async function messageBox(host: ModalDialogHost, o: MessageBoxOptions): Promise<'ok' | 'cancel'> {
   const hasCancel = o.buttons === 'okCancel';
+  const policy = host.textWidthPolicy ?? 'wcwidth';
   const buttons = hasCancel ? [okButton(host.i18n), cancelButton(host.i18n)] : [okButton(host.i18n)];
   const geometry = frameworkDialogGeometry(
     host,
     { width: hasCancel ? 40 : 24, height: hasCancel ? 9 : 7 },
-    [frameTitleMinimumWidth(o.title) - DIALOG_HORIZONTAL_CHROME, stringWidth(o.text)],
+    [frameTitleMinimumWidth(o.title, false, policy) - DIALOG_HORIZONTAL_CHROME, stringWidth(o.text, policy)],
     buttons,
     60,
   );
@@ -266,11 +269,12 @@ export async function messageBox(host: ModalDialogHost, o: MessageBoxOptions): P
  */
 export async function confirm(host: ModalDialogHost, text: string): Promise<boolean> {
   const title = host.i18n.t('ui.dialog.confirm.title', { defaultMessage: 'Confirm' });
+  const policy = host.textWidthPolicy ?? 'wcwidth';
   const buttons = [yesButton(host.i18n), noButton(host.i18n)];
   const geometry = frameworkDialogGeometry(
     host,
     { width: 40, height: 9 },
-    [frameTitleMinimumWidth(title) - DIALOG_HORIZONTAL_CHROME, stringWidth(text)],
+    [frameTitleMinimumWidth(title, false, policy) - DIALOG_HORIZONTAL_CHROME, stringWidth(text, policy)],
     buttons,
     60,
   );
@@ -313,11 +317,12 @@ export async function confirm(host: ModalDialogHost, text: string): Promise<bool
 export async function inputBox(host: ModalDialogHost, o: InputBoxOptions): Promise<string | null> {
   const input = new Input({ value: o.value, validator: o.validator, placeholder: o.placeholder });
   const [ok, cancel] = okCancelButtons(host.i18n);
+  const policy = host.textWidthPolicy ?? 'wcwidth';
   const buttons = [ok, cancel];
   const geometry = frameworkDialogGeometry(
     host,
     { width: 40, height: 9 },
-    [frameTitleMinimumWidth(o.title) - DIALOG_HORIZONTAL_CHROME, stringWidth(o.label)],
+    [frameTitleMinimumWidth(o.title, false, policy) - DIALOG_HORIZONTAL_CHROME, stringWidth(o.label, policy)],
     buttons,
     60,
   );

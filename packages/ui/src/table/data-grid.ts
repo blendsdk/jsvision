@@ -10,7 +10,7 @@
  * corner) so all three resolve to the same data width and their columns line up exactly.
  */
 import { resolveTextWidthPolicy } from '@jsvision/core';
-import type { TextWidthPolicy, WidthMode } from '@jsvision/core';
+import type { ResolvedTextWidthPolicy, WidthMode } from '@jsvision/core';
 import { Group } from '../view/index.js';
 import { col, row, grow, fixed } from '../view/dsl/index.js';
 import { signal } from '../reactive/index.js';
@@ -126,17 +126,14 @@ export class DataGrid<T> extends Group {
     const columns = opts.columns;
 
     // The O(rows) auto-width measure re-runs when data changes; measurements are cached lazily per
-    // normalized width policy (widthMode + emoji) so the active caps policy picks matching widths.
-    const autoWidthsByPolicy = new Map<string, () => (number | null)[]>();
-    const autoWidths = (policy?: WidthMode | TextWidthPolicy): (number | null)[] => {
-      const resolved = resolveTextWidthPolicy(policy);
-      const key = `${resolved.widthMode}:${resolved.emoji}`;
-      let accessor = autoWidthsByPolicy.get(key);
+    // canonical width policy object identity so the active caps policy picks matching widths.
+    const autoWidthsByPolicy = new Map<ResolvedTextWidthPolicy, () => (number | null)[]>();
+    const autoWidths = (widthMode?: WidthMode, policy?: ResolvedTextWidthPolicy): (number | null)[] => {
+      const resolved = policy ?? resolveTextWidthPolicy(widthMode);
+      let accessor = autoWidthsByPolicy.get(resolved);
       if (accessor === undefined) {
-        accessor = this.derived(() =>
-          measureAutoWidths(columns, opts.rows(), (s) => stringWidth(s, resolved)),
-        );
-        autoWidthsByPolicy.set(key, accessor);
+        accessor = this.derived(() => measureAutoWidths(columns, opts.rows(), (s) => stringWidth(s, resolved)));
+        autoWidthsByPolicy.set(resolved, accessor);
       }
       return accessor();
     };

@@ -95,7 +95,7 @@ export interface ResolvedTextWidthPolicy {
   - Empty → 0; printable-ASCII scan fast path returns `text.length` without caching/policy work.
   - Non-ASCII: normalize policy, look up bounded measurement cache by `(text, normalized policy key)`;
     compute by iterating cached segments and summing internal policy-aware cluster width; store when
-    `text.length <= 1024`, else compute uncached. Results must equal uncached computation exactly.
+    `text.length <= 4096`, else compute uncached. Results must equal uncached computation exactly.
     *(AR-04)*
 
 ### Bounded caches
@@ -108,8 +108,8 @@ export interface ResolvedTextWidthPolicy {
   - `graphemeSegments` yields cached segments; `nextGraphemeBoundary`/`prevGraphemeBoundary` iterate
     the same cached/segment path rather than calling the segmenter directly twice.
 - **Measurement cache** (`text/width.ts`), package-private:
-  - Key: outer `text` (only non-ASCII, length ≤1024), inner policy key
-    `${widthMode}:${emoji}` → width number; max 512 text entries; deterministic LRU on text access.
+  - Key: outer `text` (only non-ASCII, length ≤4096), inner canonical resolved policy identity →
+    width number; max 512 text entries; deterministic LRU on text access.
   - ASCII and overlong text skip retention; different policies never collide; mutation of a caller
     policy object cannot affect stored keys/results because keys contain normalized primitive values.
 - **Invalidation**: no external state exists—strings are immutable and policies normalize to

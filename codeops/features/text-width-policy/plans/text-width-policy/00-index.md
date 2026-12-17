@@ -86,7 +86,7 @@ buf.text(0, 0, '😀A', { fg: 'default', bg: 'default' }); // advances 2 columns
 | Policy API | `EmojiWidthMode`, `TextWidthPolicy { widthMode?; emoji? }`, `ResolvedTextWidthPolicy`, `resolveTextWidthPolicy`; helpers accept legacy `WidthMode` or policy; `caps.unicode` structurally assignable (AR-02) |
 | Emoji semantics | `narrow` = 1 for emoji-presentation clusters; `wide`/`unknown` = 2; CJK still 2; ambiguous still follows `widthMode`; zero-width stays 0 (AR-03) |
 | Emoji resolution | Caller/override/table-driven; no new probe/env var; `unknown` is documented as wide-compatible fallback (AR-03) |
-| Caching | Two bounded deterministic LRU caches (segmentation 256/1024; measurement 512/1024 per normalized policy); ASCII/overlong bypass; frozen cached segments; internal reset helpers (AR-04) |
+| Caching | Two bounded deterministic LRU caches (segmentation 256/1024; measurement 512/4096 per canonical policy); ASCII/overlong bypass; frozen cached segments; internal reset helpers (AR-04) |
 | Validation | Non-string text throws `TypeError` before cache access; invalid policy fields normalize to defaults; caller mutation cannot poison keys (AR-05) |
 | Buffer policy | Policy-aware constructor/`set`/`text`; additive `setTextWidthPolicy`; `setWidthMode` preserves active emoji policy; `clone` preserves policy, `copyFrom` leaves target policy; single-cell chrome unchanged (AR-06) |
 | UI propagation | `LayoutMeasureContext.emoji?`; `RenderRoot` full caps policy to reflow/buffers/DrawContext; `setCaps` reflows on widthMode or emoji change; `Surface`/controls/geometry use full policy (AR-07) |

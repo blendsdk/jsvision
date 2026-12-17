@@ -133,9 +133,9 @@ buf.text(x, y, str, style, policy?: WidthMode | TextWidthPolicy): number;
 - Segmentation cache: keyed by immutable string, bounded entries (256) and max text length (1024
   UTF-16 code units), deterministic LRU; only non-ASCII strings are cached. Over-length strings
   segment without retention.
-- Measurement cache: keyed by immutable string and normalized `widthMode:emoji` policy key, bounded
-  entries (512) and max text length (1024 UTF-16 code units), deterministic LRU; ASCII and
-  over-length strings compute without retention.
+- Measurement cache: keyed by immutable string and canonical normalized policy, bounded entries
+  (512) and max text length (4096 UTF-16 code units), deterministic LRU; ASCII and over-length
+  strings compute without retention.
 - Results are identical with or without cache hits. No external invalidation is required because
   keys are immutable primitives and policy values are normalized to primitives; caches are
   package-internal and resettable for tests.

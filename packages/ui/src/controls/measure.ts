@@ -35,8 +35,8 @@ export function glyphWidth(ch: string, policy: WidthPolicyInput = WIDTH_MODE): n
  * Display width of a string in whole grapheme clusters. Use this to measure text the way the screen
  * buffer draws it — feed it to a grid's column-width / alignment math so auto-sized and CJK columns
  * line up with what actually renders (a naive `s.length` counts a wide glyph as one column and
- * drifts). Emoji ZWJ/skin-tone/VS16/flag clusters count as one 2-column cluster rather than their
- * separate code points.
+ * drifts). Emoji ZWJ/skin-tone/VS16/flag clusters count as one cluster rather than their separate
+ * code points: 2 columns under the default wide-compatible policy and 1 under `emoji: 'narrow'`.
  *
  * @param s The string to measure.
  * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'` with emoji

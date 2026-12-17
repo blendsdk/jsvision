@@ -3,12 +3,7 @@
  * and cache/uncached parity for text width measurement.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import {
-  graphemeSegments,
-  graphemeWidth,
-  resolveTextWidthPolicy,
-  stringWidth,
-} from '../src/engine/index.js';
+import { graphemeSegments, graphemeWidth, resolveTextWidthPolicy, stringWidth } from '../src/engine/index.js';
 import type { TextWidthPolicy } from '../src/engine/index.js';
 import {
   MEASURE_CACHE_MAX_ENTRIES,
@@ -146,14 +141,7 @@ describe('text width measurement cache', () => {
   });
 
   test('cached results equal direct uncached computation for hostile strings', () => {
-    const samples = [
-      `a\ud83d${FAMILY}\u0301b\x1b`,
-      'e\u0301 नमस्ते',
-      '\u0301\u200d',
-      '1\ufe0f\u20e3',
-      '🇳🇱🇳🇱',
-      '界😀',
-    ];
+    const samples = [`a\ud83d${FAMILY}\u0301b\x1b`, 'e\u0301 नमस्ते', '\u0301\u200d', '1\ufe0f\u20e3', '🇳🇱🇳🇱', '界😀'];
     for (const sample of samples) {
       for (const emoji of ['narrow', 'wide', 'unknown'] as const) {
         const policy: TextWidthPolicy = { widthMode: 'wcwidth', emoji };

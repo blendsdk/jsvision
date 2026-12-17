@@ -9,7 +9,7 @@
  */
 import type { DrawContext, ThemeRoleName } from '../view/index.js';
 import { Commands } from '../status/index.js';
-import { charPos, nextLine } from './buffer/index.js';
+import { charPos, lineStart, nextLine } from './buffer/index.js';
 import { formatLine } from './format.js';
 import { lineMove } from './buffer/index.js';
 import { EditorCommands } from './editor-actions.js';
@@ -28,7 +28,9 @@ export function drawEditor(ed: Editor, ctx: DrawContext, normalRole: ThemeRoleNa
   const active = editorWidthMode(ed);
   if (policy.widthMode !== active.widthMode || policy.emoji !== active.emoji) {
     setEditorWidthMode(ed, policy);
-    ed.curX = charPos(ed.buf, ed.drawPtrP, ed.curPtr, policy);
+    ed.curX = charPos(ed.buf, lineStart(ed.buf, ed.curPtr), ed.curPtr, policy);
+    ed.curPos.set({ line: ed.curY + 1, col: ed.curX + 1 });
+    ed.trackCursor(false);
   }
   const dy = ed.delta.y();
   if (ed.drawLine !== dy) {

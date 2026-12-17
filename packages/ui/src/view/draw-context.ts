@@ -16,14 +16,7 @@ import {
   sanitize,
   stringWidth as coreStringWidth,
 } from '@jsvision/core';
-import type {
-  Cell,
-  Style,
-  Theme,
-  ScreenBuffer,
-  CapabilityProfile,
-  ResolvedTextWidthPolicy,
-} from '@jsvision/core';
+import type { Cell, Style, Theme, ScreenBuffer, CapabilityProfile, ResolvedTextWidthPolicy } from '@jsvision/core';
 import type { Rect, Size2D } from '../layout/index.js';
 import type { DrawContext, ThemeRoleName } from './types.js';
 import { themeRoleToStyle } from './theme-style.js';
@@ -325,13 +318,7 @@ function buildDrawContext(
   }
 
   /** Write one glyph through either the direct buffer or the configured cell-write mask. */
-  function writeGlyph(
-    absX: number,
-    absY: number,
-    glyph: string,
-    style: Style,
-    policy: ResolvedTextWidthPolicy,
-  ): void {
+  function writeGlyph(absX: number, absY: number, glyph: string, style: Style, policy: ResolvedTextWidthPolicy): void {
     if (mask === null) buffer.set(absX, absY, glyph, style, policy);
     else maskedSet(buffer, absX, absY, glyph, style, policy, mask, onBoundaryCross);
   }

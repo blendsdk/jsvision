@@ -9,11 +9,7 @@
  */
 
 import { charWidthResolved, inRanges, resolveTextWidthPolicy } from '../render/width.js';
-import type {
-  ResolvedTextWidthPolicy,
-  TextWidthPolicy,
-  WidthMode,
-} from '../render/width.js';
+import type { ResolvedTextWidthPolicy, TextWidthPolicy, WidthMode } from '../render/width.js';
 import { graphemeSegments } from './segment.js';
 import { EMOJI_PRESENTATION_RANGES } from './tables.js';
 
@@ -26,7 +22,7 @@ const REGIONAL_INDICATOR_END = 0x1f1ff;
 /** Maximum number of non-ASCII strings retained in the width-measurement cache. */
 export const MEASURE_CACHE_MAX_ENTRIES = 512;
 /** Maximum UTF-16 length of a string retained in the width-measurement cache. */
-export const MEASURE_CACHE_MAX_LENGTH = 1024;
+export const MEASURE_CACHE_MAX_LENGTH = 4096;
 
 /** Validate that a public text helper received a primitive string. */
 function assertText(value: unknown, name: string): asserts value is string {
@@ -112,10 +108,7 @@ export function graphemeWidthResolved(cluster: string, policy: ResolvedTextWidth
  * graphemeWidth('¡', 'ambiguous-wide');            // 2 — East-Asian Ambiguous
  * graphemeWidth('👨‍👩‍👧', { emoji: 'narrow' });      // 1 — narrow emoji policy
  */
-export function graphemeWidth(
-  cluster: string,
-  policy: WidthMode | TextWidthPolicy = 'wcwidth',
-): 0 | 1 | 2 {
+export function graphemeWidth(cluster: string, policy: WidthMode | TextWidthPolicy = 'wcwidth'): 0 | 1 | 2 {
   assertText(cluster, 'graphemeWidth');
   if (cluster.length === 0) return 0;
   if (cluster.length === 1) {
@@ -131,7 +124,7 @@ export function graphemeWidth(
  * Empty strings measure 0. Plain printable ASCII takes a fast path that avoids segmentation.
  * Control code points keep their zero width from `charWidth`; a string of emoji/ZWJ/flag clusters
  * measures as the terminal renders it rather than as its UTF-16 length. Non-ASCII measurements of
- * the same text and normalized policy reuse a bounded deterministic cache (up to 1024 UTF-16 code
+ * the same text and normalized policy reuse a bounded deterministic cache (up to 4096 UTF-16 code
  * units) so repeated label/widget measurements avoid re-segmenting; results are identical with or
  * without a cache hit. Non-string input throws `TypeError`.
  *
@@ -150,10 +143,7 @@ export function graphemeWidth(
  * stringWidth('¡', 'ambiguous-wide'); // 2
  * stringWidth('👨‍👩‍👧', { emoji: 'narrow' }); // 1
  */
-export function stringWidth(
-  text: string,
-  policy: WidthMode | TextWidthPolicy = 'wcwidth',
-): number {
+export function stringWidth(text: string, policy: WidthMode | TextWidthPolicy = 'wcwidth'): number {
   assertText(text, 'stringWidth');
   if (text.length === 0) return 0;
   let asciiOnly = true;

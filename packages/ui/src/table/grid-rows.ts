@@ -58,8 +58,12 @@ export interface GridRowsConfig<T> {
   display: () => T[];
   /** The heterogeneous columns. */
   columns: Column<T>[];
-  /** Memoized `auto`-width measurement for the requested (or default) width policy. */
-  autoWidths: (policy?: WidthMode | TextWidthPolicy) => (number | null)[];
+  /**
+   * Memoized `auto`-width measurement for the requested width mode and optional resolved policy.
+   * The legacy first argument stays a `WidthMode` string; new callbacks can read the canonical
+   * policy from the second argument for emoji-aware geometry.
+   */
+  autoWidths: (widthMode?: WidthMode, policy?: ResolvedTextWidthPolicy) => (number | null)[];
   /** The horizontal cell offset (shared with the owned horizontal scroll bar's value). */
   indent: Signal<number>;
   /** The focused (highlighted) display index (shared with the vertical scroll bar's value). */
@@ -96,7 +100,7 @@ export class GridRows<T> extends View {
   override focusable = true;
   protected readonly display: () => T[];
   protected readonly columns: Column<T>[];
-  protected readonly autoWidths: (policy?: WidthMode | TextWidthPolicy) => (number | null)[];
+  protected readonly autoWidths: (widthMode?: WidthMode, policy?: ResolvedTextWidthPolicy) => (number | null)[];
   protected readonly indent: Signal<number>;
   protected readonly focused: Signal<number>;
   protected readonly selected: Signal<number>;
@@ -163,7 +167,7 @@ export class GridRows<T> extends View {
   /** The column geometry for the current viewport width + memoized auto widths (O(cols), per call). */
   protected geometry(width: number, policy: WidthMode | TextWidthPolicy = this.textWidthPolicy): ColumnGeometry {
     const resolved = resolveTextWidthPolicy(policy);
-    return apportionColumns(this.columns, this.autoWidths(resolved), width);
+    return apportionColumns(this.columns, this.autoWidths(resolved.widthMode, resolved), width);
   }
 
   /** Recompute `topItem` to keep the (clamped) focused item visible. */
@@ -354,8 +358,12 @@ export class GridRows<T> extends View {
 export interface GridHeaderConfig<T> {
   /** The heterogeneous columns. */
   columns: Column<T>[];
-  /** Memoized `auto`-width measurement for the requested (or default) width policy. */
-  autoWidths: (policy?: WidthMode | TextWidthPolicy) => (number | null)[];
+  /**
+   * Memoized `auto`-width measurement for the requested width mode and optional resolved policy.
+   * The legacy first argument stays a `WidthMode` string; new callbacks can read the canonical
+   * policy from the second argument for emoji-aware geometry.
+   */
+  autoWidths: (widthMode?: WidthMode, policy?: ResolvedTextWidthPolicy) => (number | null)[];
   /** The horizontal cell offset (shared with the rows — the header pans in lockstep). */
   indent: Signal<number>;
   /** The active sort (this view draws its `▲`/`▼` indicator + a header click toggles it). */
@@ -388,7 +396,7 @@ export interface GridHeaderConfig<T> {
 export class GridHeader<T> extends View {
   override focusable = false; // passive chrome — the rows renderer owns the keys
   protected readonly columns: Column<T>[];
-  protected readonly autoWidths: (policy?: WidthMode | TextWidthPolicy) => (number | null)[];
+  protected readonly autoWidths: (widthMode?: WidthMode, policy?: ResolvedTextWidthPolicy) => (number | null)[];
   protected readonly indent: Signal<number>;
   protected readonly sort: Signal<SortState>;
   /** Width policy of the most recent draw, used by click-to-column hit-testing. */
@@ -418,7 +426,7 @@ export class GridHeader<T> extends View {
   /** The column geometry for the current viewport width (identical inputs to {@link GridRows}). */
   protected geometry(width: number, policy: WidthMode | TextWidthPolicy = this.textWidthPolicy): ColumnGeometry {
     const resolved = resolveTextWidthPolicy(policy);
-    return apportionColumns(this.columns, this.autoWidths(resolved), width);
+    return apportionColumns(this.columns, this.autoWidths(resolved.widthMode, resolved), width);
   }
 
   /**
