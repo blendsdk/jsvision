@@ -1,0 +1,28 @@
+{
+  "checkedAt": "2026-12-17T01:48:13Z",
+  "plans": [
+    "codeops/features/_maintenance/plans/clipboard-consistency",
+    "codeops/features/_maintenance/plans/host-stdin-release",
+    "codeops/features/_maintenance/plans/release-preflight",
+    "codeops/features/_maintenance/plans/serial-performance-gate",
+    "codeops/features/clipboard-native/plans/native-clipboard",
+    "codeops/features/code-editor/plans/code-editor",
+    "codeops/features/code-editor/plans/code-editor-folding-and-demo-coverage",
+    "codeops/features/code-editor/plans/code-editor-functional-completion",
+    "codeops/features/code-editor/plans/code-editor-i18n",
+    "codeops/features/code-editor/plans/code-editor-viewport-and-mouse-interaction",
+    "codeops/features/code-editor/plans/modern-keyboard-editing",
+    "codeops/features/datagrid-row-revert/plans/escape-to-revert",
+    "codeops/features/docs-website/plans/api-reference",
+    "codeops/features/docs-website/plans/component-documentation-system",
+    "codeops/features/docs-website/plans/guide-course-system",
+    "codeops/features/docs-website/plans/live-example-remediation",
+    "codeops/features/docs-website/plans/live-example-system",
+    "codeops/features/docs-website/plans/site-foundation",
+    "codeops/features/docs-website/plans/web-runtime",
+    "codeops/features/function-keys/plans/cross-platform-function-keys",
+    "codeops/features/group-box/plans/group-box",
+    "codeops/features/i18n/plans/i18n",
+    "codeops/features/i18n/plans/translated-layout-qa"
+  ]
+}

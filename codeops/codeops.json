@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "mode": "strict",
+  "artifacts": {
+    "layout": "nested",
+    "root": "codeops"
+  },
+  "quality": {
+    "independentReview": true,
+    "minimumReviewers": 1,
+    "stopOnMajorFinding": true
+  },
+  "routing": {
+    "maxConcurrentAgents": 4,
+    "roles": {
+      "explorer": { "effort": "medium" },
+      "executor": { "effort": "medium" },
+      "demanding-executor": { "effort": "high" },
+      "spec-test-author": { "effort": "high" },
+      "preflight-auditor": { "effort": "high", "sandbox": "read-only" },
+      "correctness-reviewer": { "effort": "high", "sandbox": "read-only" },
+      "semantics-reviewer": { "effort": "high", "sandbox": "read-only" },
+      "concurrency-auditor": { "effort": "high", "sandbox": "read-only" },
+      "performance-auditor": { "effort": "high", "sandbox": "read-only" },
+      "security-auditor": { "effort": "high", "sandbox": "read-only" },
+      "design-challenger": { "effort": "high", "sandbox": "read-only" }
+    }
+  },
+  "metrics": {
+    "enabled": false
+  }
+}
