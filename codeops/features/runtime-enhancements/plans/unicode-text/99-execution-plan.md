@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 12:40
-> **Progress**: 0/15 tasks (0%)
+> **Last Updated**: 2026-12-17 12:54
+> **Progress**: 5/15 tasks (33%)
 > **Preflight**: Refined 2026-12-17 — see [00-preflight-report.md](00-preflight-report.md)
 > **CodeOps Artifact Schema**: 1
 
@@ -31,7 +31,7 @@ recorded in Phase 3 (RD-02 R2.10), with existing component spec expectations int
 
 ## Phase 1: Core grapheme, width, and cell engine
 
-> **Phase baseline tree**: recorded by exec-plan at phase start
+> **Phase baseline tree**: ac428d676196d38054477b07ae4840b2ccdfdff4
 > **Reasoning**: high — Unicode data generation, width rules, and shared cell semantics
 > **Expected modification set**: new `packages/core/src/engine/text/`, dev generator under
 > `packages/core/scripts/`, `render/width.ts`, `render/buffer.ts`, `render/serialize.ts`,
@@ -42,23 +42,23 @@ AR-03, AR-06
 
 ### Step 1.1: Specification tests
 
-- [ ] 1.1.1 `[spec-author]` Add `packages/core/test/unicode-text.spec.test.ts` covering ST-1–ST-4
+- [x] 1.1.1 `[spec-author]` Add `packages/core/test/unicode-text.spec.test.ts` covering ST-1–ST-4 ✅ (completed: 2026-12-17 12:44; core unicode spec test added)
   plus core `stringWidth` contracts and core `ScreenBuffer.box` title clipping: boundaries/
   segmentation, strict-table `charWidth` + default mode, `graphemeWidth` table examples,
   ScreenBuffer cluster/wide/clip/fallback, direct `set()` multi-code-point clusters and width-0
   no-op, active policy/per-call overrides/clone/copyFrom, and core `stringWidth` widths/modes (no UI
   `wrapText`/`DrawContext` cases in core).
-- [ ] 1.1.2 Run focused core unicode specs and record expected red failures before production
+- [x] 1.1.2 Run focused core unicode specs and record expected red failures before production ✅ (completed: 2026-12-17 12:44; red: 17 failed, 3 passed)
   changes.
 
 ### Step 1.2: Implementation
 
-- [ ] 1.2.1 Add the dev-only Unicode 15.1 table generator emitting strict sorted/merged W/F/A +
+- [x] 1.2.1 Add the dev-only Unicode 15.1 table generator emitting strict sorted/merged W/F/A + ✅ (completed: 2026-12-17 12:45; focused core unicode spec green)
   zero-width/emoji tables (no coarse overrides) and checked-in tables plus the core text module
   (`graphemeSegments`, boundary helpers, `graphemeWidth`, `stringWidth`,
   `charWidth(codepoint, widthMode = 'wcwidth')`) with fast paths for simple ASCII and
   malformed-input safety.
-- [ ] 1.2.2 Integrate cluster-aware writes, width-0 `set()` no-op, `ScreenBuffer` constructor/
+- [x] 1.2.2 Integrate cluster-aware writes, width-0 `set()` no-op, `ScreenBuffer` constructor/ ✅ (completed: 2026-12-17 12:45; focused core unicode spec green)
   `setWidthMode` policy governing `set`/`text`/`fillRect`/`box`/titles with per-call `set`/`text`
   overrides and documented `clone`/`copyFrom` policy behavior, box/clip math in `ScreenBuffer`, and
   verify/extend wide-cluster fallback padding in `serialize`/`glyphs`; export new core helpers with
@@ -66,7 +66,7 @@ AR-03, AR-06
 
 ### Step 1.3: Green, implementation tests, and verification
 
-- [ ] 1.3.1 Turn Phase 1 specs green; add `packages/core/test/unicode-text.impl.test.ts` for lone
+- [x] 1.3.1 Turn Phase 1 specs green; add `packages/core/test/unicode-text.impl.test.ts` for lone ✅ (completed: 2026-12-17 12:54; 842 core tests, typecheck, docs, verify:local pass)
   surrogates, controls, generator/strict-table invariants, width-0/direct-set edges, clone/copyFrom
   policy, fallback edges, and fast-path equivalence (no wrap tests); run core
   typecheck/test/check:docs and `yarn verify:local`.

@@ -15,10 +15,11 @@
 
 import { Attr } from './types.js';
 import type { Cell, Style } from './types.js';
-import { charWidth } from './width.js';
 import type { WidthMode } from './width.js';
 import { sanitize } from '../safety/sanitize.js';
 import { TuiError } from '../safety/errors.js';
+import { graphemeSegments } from '../text/segment.js';
+import { graphemeWidth, stringWidth } from '../text/width.js';
 
 /**
  * Package-internal cell storage lookup used by the serializer to read rows without copying them.
@@ -53,26 +54,29 @@ const BOX = {
  */
 const DEFAULT_WIDTH_MODE: WidthMode = 'wcwidth';
 
-/** Sum of the display widths of a string's code points (combining marks count 0). */
-function displayWidth(str: string): number {
-  let total = 0;
-  for (const glyph of str) total += charWidth(glyph.codePointAt(0) ?? 0x20, DEFAULT_WIDTH_MODE);
-  return total;
+/** Display width of a string in whole grapheme clusters under `widthMode`. */
+function displayWidth(str: string, widthMode: WidthMode): number {
+  return stringWidth(str, widthMode);
 }
 
 /**
- * Clip a string to at most `maxWidth` display columns without splitting a wide glyph: a width-2
- * glyph that would straddle the limit is dropped whole rather than leaving a half cell.
+ * Clip a string to at most `maxWidth` display columns without splitting a grapheme cluster: a
+ * cluster that would straddle the limit is dropped whole rather than leaving a half cell. A
+ * zero-width cluster is kept only after a visible base cluster has already been emitted.
  */
-function clipToWidth(str: string, maxWidth: number): string {
+function clipToWidth(str: string, maxWidth: number, widthMode: WidthMode): string {
   if (maxWidth <= 0) return '';
   let out = '';
   let used = 0;
-  for (const glyph of str) {
-    const w = charWidth(glyph.codePointAt(0) ?? 0x20, DEFAULT_WIDTH_MODE);
-    if (used + w > maxWidth) break;
-    out += glyph;
-    used += w;
+  for (const { segment } of graphemeSegments(str)) {
+    const width = graphemeWidth(segment, widthMode);
+    if (width === 0) {
+      if (out.length > 0) out += segment;
+      continue;
+    }
+    if (used + width > maxWidth) break;
+    out += segment;
+    used += width;
   }
   return out;
 }
@@ -101,6 +105,8 @@ export class ScreenBuffer {
   public readonly height: number;
   /** Row-major cell storage; index `y * width + x`. */
   protected readonly cells: Cell[];
+  /** Active width-mode policy applied to writes that do not pass an explicit override. */
+  protected activeWidthMode: WidthMode;
 
   /**
    * Create a buffer with every cell pre-filled with a background style.
@@ -109,10 +115,23 @@ export class ScreenBuffer {
    * @param height Buffer height in rows (clamped to at least 1).
    * @param fill   The style (and optional single narrow glyph, default space)
    *   every cell starts with.
+   * @param widthMode Active width-resolution policy for writes and box/fill geometry; defaults
+   *   to `'wcwidth'`. Per-call `set`/`text` overrides still win.
+   * @example
+   * import { ScreenBuffer } from '@jsvision/core';
+   *
+   * const wide = new ScreenBuffer(10, 1, { fg: 'default', bg: 'default' }, 'ambiguous-wide');
+   * wide.set(0, 0, '¡', { fg: 'default', bg: 'default' }); // width 2 under the active policy
    */
-  constructor(width: number, height: number, fill: Style & { char?: string }) {
+  constructor(
+    width: number,
+    height: number,
+    fill: Style & { char?: string },
+    widthMode: WidthMode = DEFAULT_WIDTH_MODE,
+  ) {
     this.width = Math.max(1, Math.floor(width));
     this.height = Math.max(1, Math.floor(height));
+    this.activeWidthMode = widthMode;
     const char = fill.char ?? ' ';
     const attrs = fill.attrs ?? Attr.none;
     this.cells = new Array(this.width * this.height);
@@ -120,6 +139,22 @@ export class ScreenBuffer {
       this.cells[i] = { char, fg: fill.fg, bg: fill.bg, attrs, width: 1 };
     }
     cellStorage.set(this, this.cells);
+  }
+
+  /**
+   * Update this buffer's active width-resolution policy for subsequent writes and box/fill
+   * geometry. Existing cell contents are left unchanged.
+   *
+   * @param widthMode New active width-resolution mode.
+   * @example
+   * import { ScreenBuffer } from '@jsvision/core';
+   *
+   * const buf = new ScreenBuffer(10, 1, { fg: 'default', bg: 'default' });
+   * buf.setWidthMode('ambiguous-wide');
+   * buf.text(0, 0, '¡', { fg: 'default', bg: 'default' }); // advances 2 columns
+   */
+  public setWidthMode(widthMode: WidthMode): void {
+    this.activeWidthMode = widthMode;
   }
 
   /** True when (x, y) lies inside the buffer bounds. */
@@ -164,25 +199,33 @@ export class ScreenBuffer {
   }
 
   /**
-   * Write a single glyph at (x, y); out-of-bounds writes are silently clipped.
-   * A wide glyph (display width 2) occupies (x, y) as a `width: 2` lead and
-   * (x+1, y) as a `width: 0` continuation; a wide glyph in the last column has
-   * no room for its continuation and clips to a space (never a half glyph).
+   * Write one grapheme cluster (or glyph) at (x, y); out-of-bounds writes are silently clipped.
    *
-   * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
+   * A width-2 cluster occupies (x, y) as a `width: 2` lead storing the full cluster and (x+1, y) as
+   * a `width: 0` continuation with an empty glyph; a width-2 cluster in the last column has no room
+   * for its continuation and clips to a space (never a half glyph). A width-0 cluster (a standalone
+   * combining mark, variation selector, ZWJ, control, …) is a no-op that leaves the cell and its
+   * neighbours untouched. A C0 control or DEL becomes a single space cell so column math holds and
+   * no raw control byte reaches the serializer.
+   *
+   * @param widthMode Per-call width-resolution override; defaults to this buffer's active policy.
    */
-  public set(x: number, y: number, char: string, style: Style, widthMode: WidthMode = DEFAULT_WIDTH_MODE): void {
+  public set(x: number, y: number, char: string, style: Style, widthMode: WidthMode = this.activeWidthMode): void {
     if (!this.inBounds(x, y)) return;
-    this.clearOrphan(x, y);
     const cp = char.codePointAt(0) ?? 0x20;
     // A C0 control (including \t/\n) or DEL becomes a single space cell. One input char = one cell,
     // so your column math holds and no raw control byte can reach the serializer and desync the
     // terminal's column addressing.
     if (cp < 0x20 || cp === 0x7f) {
+      this.clearOrphan(x, y);
       this.write(this.cellAt(x, y), ' ', style, 1);
       return;
     }
-    const w = charWidth(cp, widthMode);
+    const w = graphemeWidth(char, widthMode);
+    // A width-0 cluster has no cell of its own: leave the existing cell and any wide orphan
+    // untouched before doing any repair or write.
+    if (w === 0) return;
+    this.clearOrphan(x, y);
     if (w === 2) {
       if (this.inBounds(x + 1, y)) {
         this.clearOrphan(x + 1, y);
@@ -193,8 +236,6 @@ export class ScreenBuffer {
         this.write(this.cellAt(x, y), ' ', style, 1);
       }
     } else {
-      // Normal and zero-width inputs both occupy one cell here; a standalone
-      // zero-width glyph via set() is degenerate, so store it as a width-1 cell.
       this.write(this.cellAt(x, y), char, style, 1);
     }
   }
@@ -205,53 +246,83 @@ export class ScreenBuffer {
     return this.cellAt(x, y);
   }
 
-  /** Fill a rectangle with a single glyph and style (width-correct via `set`). */
+  /**
+   * Fill a rectangle with a single glyph and style under this buffer's active width mode.
+   *
+   * A width-1 glyph fills every cell. A width-2 cluster tiles across adjacent lead + continuation
+   * pairs; if the rectangle leaves a single trailing column where the cluster cannot fit, that cell
+   * is clipped to a space instead of spilling a continuation outside the rectangle. A width-0 glyph
+   * is a no-op, matching {@link set}.
+   */
   public fillRect(x: number, y: number, w: number, h: number, char: string, style: Style): void {
+    if (w <= 0 || h <= 0) return;
+    const cp = char.codePointAt(0) ?? 0x20;
+    const width = cp < 0x20 || cp === 0x7f ? 1 : graphemeWidth(char, this.activeWidthMode);
+    if (width === 0) return;
     for (let row = 0; row < h; row += 1) {
-      for (let col = 0; col < w; col += 1) {
-        this.set(x + col, y + row, char, style);
+      for (let col = 0; col < w;) {
+        if (width === 2 && col + 1 >= w) {
+          // A wide cluster cannot straddle the rectangle's right edge: clip to a space cell.
+          this.set(x + col, y + row, ' ', style);
+          col += 1;
+        } else {
+          this.set(x + col, y + row, char, style);
+          col += width;
+        }
       }
     }
   }
 
   /**
-   * Draw a left-aligned string starting at (x, y), advancing by each glyph's
-   * **display width** (wide glyphs advance 2 columns). Glyphs outside the buffer
-   * are clipped.
-   *
-   * The string is sanitized first: control bytes never become cells, so untrusted
-   * text cannot inject an escape sequence at serialize time.
-   *
-   * @param widthMode Width-resolution mode; defaults to `'wcwidth'`.
-   * @returns The column just past the written text (display columns, not
-   *   code-point count).
+   * Write one layout-chrome glyph (box borders/corners) into exactly one cell. Box-drawing symbols
+   * are East-Asian Ambiguous, so a width mode could classify them as double-width; a frame's cell
+   * geometry still allocates one glyph per column, so chrome writes must not expand into neighbours.
    */
-  public text(x: number, y: number, str: string, style: Style, widthMode: WidthMode = DEFAULT_WIDTH_MODE): number {
+  protected writeChrome(x: number, y: number, glyph: string, style: Style): void {
+    if (!this.inBounds(x, y)) return;
+    this.clearOrphan(x, y);
+    this.write(this.cellAt(x, y), glyph, style, 1);
+  }
+
+  /**
+   * Draw a left-aligned string starting at (x, y), advancing by whole grapheme clusters'
+   * **display widths** (width-2 clusters advance 2 columns). Clusters outside the buffer are
+   * clipped.
+   *
+   * The string is sanitized first: control bytes never become cells, so untrusted text cannot
+   * inject an escape sequence at serialize time. Tab/newline that survive sanitize store as one
+   * space cell. Leading zero-width clusters with no base are dropped; a zero-width cluster after a
+   * written base composes onto that base cell.
+   *
+   * @param widthMode Per-call width-resolution override; defaults to this buffer's active policy.
+   * @returns The column just past the written text (display columns, not code-point count).
+   */
+  public text(x: number, y: number, str: string, style: Style, widthMode: WidthMode = this.activeWidthMode): number {
     let col = x;
-    // The lead column of the most recently written cell, so a following combining mark can compose
-    // onto it. -1 until the first base glyph of this write is stored.
+    // The lead column of the most recently written cell, so a following zero-width cluster can
+    // compose onto it. -1 until the first visible base cluster of this write is stored.
     let lastLeadCol = -1;
-    for (const glyph of sanitize(str)) {
-      const cp = glyph.codePointAt(0) ?? 0x20;
+    for (const { segment } of graphemeSegments(sanitize(str))) {
+      const cp = segment.codePointAt(0) ?? 0x20;
       // A C0 control / DEL that survived sanitize (\t, \n) stores as one space cell and advances
       // exactly one column, mirroring set()'s replacement.
-      const isControl = cp < 0x20 || cp === 0x7f;
-      if (isControl) {
+      if (cp < 0x20 || cp === 0x7f) {
         this.set(col, y, ' ', style, widthMode);
         lastLeadCol = col;
         col += 1;
         continue;
       }
-      // A zero-width combining mark composes onto the preceding cell's glyph (the cluster stays one
-      // cell, width unchanged) — e.g. `e` + U+0301 → an `é` cell. A mark with no preceding cell in
-      // this write (at the row start) is dropped: there is nothing to compose onto.
-      if (charWidth(cp, widthMode) === 0) {
-        if (lastLeadCol >= 0) this.appendCombining(lastLeadCol, y, glyph);
+      const width = graphemeWidth(segment, widthMode);
+      // A zero-width-only cluster composes onto the preceding cell's glyph (the cluster stays one
+      // cell, width unchanged). With no preceding cell in this write it is dropped: there is
+      // nothing to compose onto.
+      if (width === 0) {
+        if (lastLeadCol >= 0) this.appendCombining(lastLeadCol, y, segment);
         continue;
       }
-      this.set(col, y, glyph, style, widthMode);
+      this.set(col, y, segment, style, widthMode);
       lastLeadCol = col;
-      col += charWidth(cp, widthMode);
+      col += width;
     }
     return col;
   }
@@ -272,9 +343,10 @@ export class ScreenBuffer {
   }
 
   /**
-   * Draw a framed box with an opaque interior fill and an optional centered
-   * title. The real Unicode box glyphs are stored; the serializer substitutes
-   * ASCII (`+`, `-`, `|`) when the terminal lacks box-drawing support.
+   * Draw a framed box with an opaque interior fill and an optional centered title. The real
+   * Unicode box glyphs are stored; the serializer substitutes ASCII (`+`, `-`, `|`) when the
+   * terminal lacks box-drawing support. The title is measured, centered, and clipped by whole
+   * grapheme clusters under this buffer's active width mode.
    *
    * @param variant `'double'` for ╔═╗ frames or `'single'` for ┌─┐.
    */
@@ -290,26 +362,26 @@ export class ScreenBuffer {
     if (w < 2 || h < 2) return;
     const g = BOX[variant];
     this.fillRect(x, y, w, h, ' ', style);
-    this.set(x, y, g.tl, style);
-    this.set(x + w - 1, y, g.tr, style);
-    this.set(x, y + h - 1, g.bl, style);
-    this.set(x + w - 1, y + h - 1, g.br, style);
+    this.writeChrome(x, y, g.tl, style);
+    this.writeChrome(x + w - 1, y, g.tr, style);
+    this.writeChrome(x, y + h - 1, g.bl, style);
+    this.writeChrome(x + w - 1, y + h - 1, g.br, style);
     for (let col = 1; col < w - 1; col += 1) {
-      this.set(x + col, y, g.h, style);
-      this.set(x + col, y + h - 1, g.h, style);
+      this.writeChrome(x + col, y, g.h, style);
+      this.writeChrome(x + col, y + h - 1, g.h, style);
     }
     for (let row = 1; row < h - 1; row += 1) {
-      this.set(x, y + row, g.v, style);
-      this.set(x + w - 1, y + row, g.v, style);
+      this.writeChrome(x, y + row, g.v, style);
+      this.writeChrome(x + w - 1, y + row, g.v, style);
     }
     if (title) {
       // Center by DISPLAY width (not code-point count) and clip to the box interior, so a CJK/emoji
       // title stays centered and never overflows the border.
       const interior = w - 2; // columns between the two vertical borders
-      const label = clipToWidth(` ${title} `, interior);
-      const labelWidth = displayWidth(label);
+      const label = clipToWidth(` ${title} `, interior, this.activeWidthMode);
+      const labelWidth = displayWidth(label, this.activeWidthMode);
       const tx = x + 1 + Math.max(0, Math.floor((interior - labelWidth) / 2));
-      this.text(tx, y, label, style);
+      this.text(tx, y, label, style, this.activeWidthMode);
     }
   }
 
@@ -349,7 +421,7 @@ export class ScreenBuffer {
   /**
    * Copy every cell's contents from another buffer of the same dimensions into this buffer's
    * existing cell objects, preserving this buffer's cell identities and avoiding per-cell
-   * allocation.
+   * allocation. Only cells are copied: this buffer's active width-mode policy is left unchanged.
    *
    * @param other Source buffer; must have identical `width` and `height`.
    * @throws TuiError when the source dimensions differ; this buffer is left unchanged.
@@ -381,10 +453,10 @@ export class ScreenBuffer {
   }
 
   /**
-   * Create a deep, independent copy of this buffer: same `width`/`height` and an element-wise
-   * copy of every cell — `char`, `fg`/`bg`/`attrs`, and `width` (0/1/2, so wide-lead and
-   * continuation cells are reproduced exactly). The copy shares no cell objects with the
-   * original, so mutating either one never affects the other.
+   * Create a deep, independent copy of this buffer: same `width`/`height`, the same active
+   * width-mode policy, and an element-wise copy of every cell — `char`, `fg`/`bg`/`attrs`, and
+   * `width` (0/1/2, so wide-lead and continuation cells are reproduced exactly). The copy shares no
+   * cell objects with the original, so mutating either one never affects the other.
    *
    * Use it to snapshot the previous frame before drawing the next, then pass both to
    * `serialize(current, previous, …)` for a minimal damage diff. An exact clone is required here
@@ -404,7 +476,7 @@ export class ScreenBuffer {
    * previous = next; // snapshot becomes the baseline for the following frame
    */
   public clone(): ScreenBuffer {
-    const copy = new ScreenBuffer(this.width, this.height, { fg: 'default', bg: 'default' });
+    const copy = new ScreenBuffer(this.width, this.height, { fg: 'default', bg: 'default' }, this.activeWidthMode);
     const target = internalCells(copy);
     for (let i = 0; i < this.cells.length; i += 1) {
       const sourceCell = this.cells[i];

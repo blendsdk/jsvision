@@ -17,6 +17,7 @@ import { internalCells } from './buffer.js';
 import type { ScreenBuffer } from './buffer.js';
 import type { CapabilityProfile } from '../capability/index.js';
 import { encodeStyle } from '../color/index.js';
+import { stringWidth } from '../text/width.js';
 
 /**
  * Encodes a cell's foreground/background/attributes to an SGR escape sequence for
@@ -126,7 +127,9 @@ export function serialize(current: ScreenBuffer, previous: ScreenBuffer | null, 
         body.push(cursorTo(y + 1, x)); // the lead column (x-1) → 1-based x
         body.push(encodeRun(cont.fg, cont.bg, cont.attrs));
         body.push(g);
-        if (g.length === 1 && g !== lead.char) body.push(' '); // pad: a wide glyph fell back to one narrow char
+        // Pad when a width-2 cluster fell back to a narrower substitute so its two-column footprint
+        // (and the column math) still holds.
+        if (g !== lead.char && stringWidth(g) < 2) body.push(' ');
         body.push(SGR_RESET);
         x += 1;
         continue;
@@ -150,7 +153,7 @@ export function serialize(current: ScreenBuffer, previous: ScreenBuffer | null, 
         } else {
           const g = fallbackGlyph(runCell.char, caps);
           glyphs += g;
-          padWide = runCell.width === 2 && g.length === 1 && g !== runCell.char;
+          padWide = runCell.width === 2 && g !== runCell.char && stringWidth(g) < 2;
         }
         x += 1;
       }

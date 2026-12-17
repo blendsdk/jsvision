@@ -50,6 +50,16 @@ export type {
 } from './input/index.js';
 export { ESC_TIMEOUT_MS, PASTE_CAP_BYTES, KEY_NAMES } from './input/index.js';
 
+// Grapheme text — Unicode segmentation, cluster boundaries, cluster widths, and string measurement.
+export {
+  graphemeSegments,
+  nextGraphemeBoundary,
+  prevGraphemeBoundary,
+  graphemeWidth,
+  stringWidth,
+} from './text/index.js';
+export type { GraphemeSegment } from './text/index.js';
+
 // Rendering engine — width-correct ScreenBuffer, damage-diff serialize, glyph fallback, OSC, and cursor.
 export {
   ScreenBuffer,
