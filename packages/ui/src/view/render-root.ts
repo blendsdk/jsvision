@@ -6,23 +6,22 @@
  * tree into the buffer, and produces a damage diff (the minimal escape-sequence output) between the
  * new frame and the previous one.
  *
- * Composing walks the tree: it draws each view through a clipped `DrawContext`, recurses into a
- * group's children back-to-front, and isolates a throwing `draw()` — logging it and skipping that
- * subtree, so one crashing widget never blanks the whole screen. It repaints only what changed where
- * it safely can, and falls back to a full z-ordered recompose when overlapping views make a partial
- * repaint unsafe.
+ * Full compose walks the tree: it draws each view through a clipped `DrawContext`, recurses into a
+ * group's children back-to-front, records paint order, and isolates a throwing `draw()` — logging
+ * it and skipping that subtree, so one crashing widget never blanks the whole screen. Dirty frames
+ * replay only the paint operations intersecting the dirty regions through a cell-write mask, so
+ * overlapping windows, shadows, and overlays stay z-ordered without recomposing unrelated views.
+ * Reflow, theme, capability, reveal, and visibility changes still fall back to a full recompose.
  */
-import { ScreenBuffer, serialize, defaultTheme, createLogger, Attr } from '@jsvision/core';
+import { ScreenBuffer, serialize, defaultTheme, createLogger } from '@jsvision/core';
 import type { Theme, CapabilityProfile, Logger, WidthMode } from '@jsvision/core';
 import { createRoot, getOwner } from '../reactive/index.js';
-import type { Rect, Size2D } from '../layout/index.js';
+import type { Size2D } from '../layout/index.js';
 import { View } from './view.js';
 import type { ViewHost } from './view.js';
-import { Group } from './group.js';
 import type { Point } from './geometry.js';
-import { intersect } from './geometry.js';
-import { themeRoleToStyle } from './theme-style.js';
-import { makeDrawContext } from './draw-context.js';
+import { composeFull, replayDirtyFrame } from './compose.js';
+import type { ComposeContext, PaintItem, RevealState } from './compose.js';
 import { capsEqual } from './caps-equal.js';
 import { reflow } from './reflow.js';
 import type { RenderRootOptions } from './types.js';
@@ -144,135 +143,6 @@ export interface RenderRoot {
 }
 
 /**
- * Per-view compose record cached on a full compose and reused by a partial repaint. `order` is the
- * depth-first paint index (back-to-front) — used to detect when a view is occluded by a later-painted
- * one, which decides whether a partial repaint is safe.
- */
-type ComposeContext = { origin: Point; clip: Rect; order: number };
-
-/**
- * The hotkey-overlay reveal state threaded through the compose walk. `on` is the root flag; `scope`
- * limits the reveal to a subtree — `null` reveals the whole tree. The walk tracks whether it is
- * inside `scope` yet, and the value handed to each `DrawContext` is `on && (scope === null || inside)`.
- */
-type RevealState = { readonly on: boolean; readonly scope: View | null };
-
-/**
- * Paint a drop shadow on the cells just below and to the right of `rect` (absolute), clipped to
- * `clip`. Only the cell colors change — the glyph and its width are preserved. Drawn in paint order,
- * so a front window's shadow lands correctly over the windows behind it.
- *
- * @param buffer The shared compose buffer.
- * @param rect   The shadow-caster's absolute rect.
- * @param clip   The parent's absolute clip (the shadow never escapes the caster's container).
- * @param theme  The active theme (for the `shadow` role colors).
- */
-function drawDropShadow(buffer: ScreenBuffer, rect: Rect, clip: Rect, theme: Theme): void {
-  const style = themeRoleToStyle(theme.shadow);
-  const attrs = style.attrs ?? Attr.none;
-  const clipRight = clip.x + clip.width;
-  const clipBottom = clip.y + clip.height;
-  const darken = (absX: number, absY: number): void => {
-    if (absX < clip.x || absX >= clipRight || absY < clip.y || absY >= clipBottom) return;
-    const cell = buffer.get(absX, absY);
-    if (cell) {
-      cell.fg = style.fg;
-      cell.bg = style.bg;
-      cell.attrs = attrs;
-    }
-  };
-  // The drop shadow is an L shape: a 2-column band on the right (rows offset down by 1) plus a 1-row
-  // band along the bottom (columns offset right by 1). It is deeper on the right than the bottom, as
-  // if lit from the upper-left. Matches the DrawContext.shadow geometry.
-  for (let row = 0; row < rect.height; row += 1) {
-    darken(rect.x + rect.width, rect.y + row + 1);
-    darken(rect.x + rect.width + 1, rect.y + row + 1);
-  }
-  for (let col = 0; col < rect.width; col += 1) darken(rect.x + col + 1, rect.y + rect.height);
-}
-
-/** How far a drop shadow extends past its caster: +2 columns right, +1 row bottom. */
-const SHADOW_MARGIN = { width: 2, height: 1 } as const;
-
-function composeView(
-  buffer: ScreenBuffer,
-  view: View,
-  absOrigin: Point,
-  clip: Rect,
-  theme: Theme,
-  caps: CapabilityProfile,
-  reveal: RevealState,
-  insideScope: boolean,
-  logger: Logger,
-  cache: Map<View, ComposeContext>,
-  counter: { n: number } | null,
-): void {
-  if (!view.state.visible) return;
-  // Assign a fresh paint index on a full compose (`counter` set); preserve the existing one on a
-  // partial recompose (`counter` null) so the cross-frame occlusion test stays stable — z-order only
-  // changes via reflow, which always does a full compose.
-  const order = counter !== null ? counter.n++ : (cache.get(view)?.order ?? 0);
-  cache.set(view, { origin: absOrigin, clip, order }); // where + when this view composed
-
-  const viewRect: Rect = {
-    x: absOrigin.x,
-    y: absOrigin.y,
-    width: view.bounds.width,
-    height: view.bounds.height,
-  };
-  // Reveal is scope-limited: `insideScope` flips true once the walk reaches the scope root, so a
-  // background view (outside the modal subtree) composes with reveal off and never underlines.
-  const nowInside = insideScope || view === reveal.scope;
-  const revealHere = reveal.on && (reveal.scope === null || nowInside);
-  const ctx = makeDrawContext(buffer, viewRect, clip, theme, caps, revealHere);
-  try {
-    view.draw(ctx);
-  } catch (error) {
-    logger.error('view', 'draw() threw', { error: String(error) });
-    return; // isolate the failure: skip this subtree so one bad widget can't blank the screen
-  }
-
-  if (view instanceof Group) {
-    for (const child of view.children) {
-      if (!child.state.visible) continue; // skipped entirely, like display:none
-      const childOrigin: Point = { x: absOrigin.x + child.bounds.x, y: absOrigin.y + child.bounds.y };
-      const childRect: Rect = {
-        x: childOrigin.x,
-        y: childOrigin.y,
-        width: child.bounds.width,
-        height: child.bounds.height,
-      };
-      // Cast the child's shadow (in z-order, under the parent's clip) before painting the child, so a
-      // later (front) sibling's shadow falls over the earlier (back) siblings already composed.
-      if (child.castsShadow) drawDropShadow(buffer, childRect, clip, theme);
-      composeView(
-        buffer,
-        child,
-        childOrigin,
-        intersect(clip, childRect),
-        theme,
-        caps,
-        reveal,
-        nowInside,
-        logger,
-        cache,
-        counter,
-      );
-    }
-  }
-}
-
-/** Whether `ancestor` is `node` itself or an ancestor of it (walks the parent chain). */
-function isAncestor(ancestor: View, node: View): boolean {
-  let cursor: View | null = node;
-  while (cursor !== null) {
-    if (cursor === ancestor) return true;
-    cursor = cursor.parent;
-  }
-  return false;
-}
-
-/**
  * The dirty views with no dirty ancestor — an ancestor's subtree recompose already covers its
  * dirty descendants, so they are dropped to avoid redundant work.
  */
@@ -319,6 +189,9 @@ class RenderRootImpl implements RenderRoot, ViewHost {
   private lastFrame = '';
   private readonly dirty = new Set<View>();
   private readonly cache = new Map<View, ComposeContext>();
+  private readonly timeline: PaintItem[] = [];
+  /** Whether cache/timeline/buffer are synchronized (no draw threw since a clean full compose). */
+  private timelineComplete = false;
   /** Accelerator-overlay reveal flag (mutable, unlike `caps`) — a change forces a full recompose. */
   private revealAccelerators = false;
   /** The dispatch-scope subtree reveal is clamped to (a modal), or `null` for the whole tree. */
@@ -508,36 +381,25 @@ class RenderRootImpl implements RenderRoot, ViewHost {
       this.fullCompose();
     } else if (wasRecompose) {
       this.fullCompose();
-    } else {
-      // Repaint only the changed subtrees from their cached positions — but a partial repaint draws a
-      // subtree in isolation, which is only correct when nothing paints over it. If a changed view is
-      // overlapped by a later-painted view outside its own subtree (overlapping windows), repainting
-      // just that subtree would bleed it over the thing in front, so fall back to a full z-ordered
-      // recompose for this frame. The fast path holds for non-overlapping UIs.
-      if (this.anyOccluded(dirtyViews)) {
+    } else if (dirtyViews.length > 0) {
+      const reveal: RevealState = { on: this.revealAccelerators, scope: this.revealScope };
+      if (!this.timelineComplete) {
         this.fullCompose();
       } else {
-        const reveal: RevealState = { on: this.revealAccelerators, scope: this.revealScope };
-        for (const view of dirtyViews) {
-          const ctx = this.cache.get(view);
-          if (ctx !== undefined) {
-            // A partial repaint starts mid-tree, so seed `insideScope` from whether this view is at or
-            // below the reveal scope; the recursion flips it for any descendant that crosses the scope.
-            const insideScope = reveal.scope !== null && isAncestor(reveal.scope, view);
-            composeView(
-              this.current,
-              view,
-              ctx.origin,
-              ctx.clip,
-              this.theme,
-              this.caps,
-              reveal,
-              insideScope,
-              this.logger,
-              this.cache,
-              null,
-            );
-          }
+        const result = replayDirtyFrame(
+          this.current,
+          dirtyViews,
+          this.cache,
+          this.timeline,
+          this.theme,
+          this.caps,
+          reveal,
+          this.logger,
+        );
+        if (result === 'inconsistent') {
+          this.fullCompose();
+        } else if (result === 'draw-failed' || result === 'geometry-changed') {
+          this.timelineComplete = false;
         }
       }
     }
@@ -551,54 +413,19 @@ class RenderRootImpl implements RenderRoot, ViewHost {
     }
   }
 
-  /** Compose the whole tree from the root in z-order, refreshing the per-view context cache. */
+  /** Compose the whole tree from the root in z-order, refreshing the cache and paint timeline. */
   private fullCompose(): void {
     if (this.rootView === null) return;
-    this.cache.clear();
-    const origin: Point = { x: this.rootView.bounds.x, y: this.rootView.bounds.y };
-    composeView(
-      this.current,
+    this.timelineComplete = composeFull(
       this.rootView,
-      origin,
-      { ...this.rootView.bounds },
+      this.current,
       this.theme,
       this.caps,
       { on: this.revealAccelerators, scope: this.revealScope },
-      false, // the root is outside any modal scope until the walk reaches `revealScope`
       this.logger,
       this.cache,
-      { n: 0 },
+      this.timeline,
     );
-  }
-
-  /**
-   * Whether any dirty view is overlapped by a view painted after it (and outside its own subtree) —
-   * an occluder a partial recompose would wrongly draw under. Uses the cached paint order + origins
-   * from the last full compose; geometry and z-order are stable between reflows.
-   */
-  private anyOccluded(dirtyViews: View[]): boolean {
-    for (const view of dirtyViews) {
-      const cv = this.cache.get(view);
-      if (cv === undefined) continue;
-      const rv: Rect = { x: cv.origin.x, y: cv.origin.y, width: view.bounds.width, height: view.bounds.height };
-      for (const [other, co] of this.cache) {
-        if (other === view || co.order <= cv.order) continue; // same view, or painted before it
-        if (isAncestor(view, other)) continue; // inside the dirty subtree — recomposing `view` covers it
-        // A shadow-caster occludes not just its own rect but the cells its drop shadow overhangs
-        // (+2 cols right, +1 row bottom). Expand the occluder's footprint by that margin so a back
-        // view overlapped only by a front view's SHADOW still forces a full recompose, preserving the
-        // shadow a partial repaint would otherwise wipe.
-        const ro: Rect = {
-          x: co.origin.x,
-          y: co.origin.y,
-          width: other.bounds.width + (other.castsShadow ? SHADOW_MARGIN.width : 0),
-          height: other.bounds.height + (other.castsShadow ? SHADOW_MARGIN.height : 0),
-        };
-        const overlap = intersect(rv, ro);
-        if (overlap.width > 0 && overlap.height > 0) return true;
-      }
-    }
-    return false;
   }
 
   serialize(): string {

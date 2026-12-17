@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 16:39
-> **Progress**: 2/11 tasks (18%)
+> **Last Updated**: 2026-12-17 16:51
+> **Progress**: 8/11 tasks (73%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -68,18 +68,18 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Reference**: `03-01-occluded-damage.md` §Data Structures and Signatures/§Full Compose and Timeline Recording/§Dirty-Frame Replay Algorithm/§Masked DrawContext Write Contract · AR-02–AR-06
 **Objective**: Implement the internal timeline/mask replay behind the existing public surface.
 
-- [ ] 1.2.1 Extract the compose walker, paint timeline recording, shadow painter, and dirty-frame replay into package-internal `packages/ui/src/view/compose.ts`; keep `render-root.ts` public APIs, cache, scheduler, and full-compose fallbacks. (gh:215)
-- [ ] 1.2.2 Add the internal masked DrawContext builder and masked cell-write/fill/shadow helpers in `packages/ui/src/view/draw-context.ts`, preserving public `makeDrawContext` signature and ScreenBuffer sanitize/width/orphan/tiling/shadow semantics. (gh:215)
-- [ ] 1.2.3 Wire whole-stack timeline replay into `RenderRoot.flush()`'s dirty branch, remove `anyOccluded()`, track timeline completeness after a full-compose throw, and preserve cache/origin/order, reveal scope, exception isolation, reentrancy, and host-managed byte behavior. (gh:215)
+- [x] 1.2.1 Extract the compose walker, paint timeline recording, shadow painter, and dirty-frame replay into package-internal `packages/ui/src/view/compose.ts`; keep `render-root.ts` public APIs, cache, scheduler, and full-compose fallbacks. (gh:215) ✅ (completed: 2026-12-17 16:51; verified with UI 360 files/2150 tests)
+- [x] 1.2.2 Add the internal masked DrawContext builder and masked cell-write/fill/shadow helpers in `packages/ui/src/view/draw-context.ts`, preserving public `makeDrawContext` signature and ScreenBuffer sanitize/width/orphan/tiling/shadow semantics. (gh:215) ✅ (completed: 2026-12-17 16:51; verified with UI 360 files/2150 tests)
+- [x] 1.2.3 Wire whole-stack timeline replay into `RenderRoot.flush()`'s dirty branch, remove `anyOccluded()`, track timeline completeness after a full-compose throw, and preserve cache/origin/order, reveal scope, exception isolation, reentrancy, and host-managed byte behavior. (gh:215) ✅ (completed: 2026-12-17 16:51; verified with UI 360 files/2150 tests)
 
 ### Step 1.3: Green, implementation tests, verification
 
 **Reference**: `07-testing-strategy.md` §Implementation Tests/§Verification Checklist · AR-08, AR-09
 **Objective**: Turn spec oracles green, add edge/security implementation coverage, and run focused checks.
 
-- [ ] 1.3.1 Turn all specification tests green by fixing the implementation only; never edit spec expectations to match behavior. (gh:215)
-- [ ] 1.3.2 Add `packages/ui/test/view.occluded-damage.impl.test.ts` covering timeline/shadow order, union masks, masked wide/combining/orphan/fill-phase semantics (including both damage-edge orphan directions), cache/order preservation, failed-ancestor skip, full-compose throw recovery, zero-clip dirty draw, reentrant scheduling, and hostile-text parity. (gh:215)
-- [ ] 1.3.3 Run `yarn workspace @jsvision/ui test`, `yarn workspace @jsvision/ui typecheck`, `yarn workspace @jsvision/ui check:docs`, and `yarn verify:local`; record results. (gh:215)
+- [x] 1.3.1 Turn all specification tests green by fixing the implementation only; never edit spec expectations to match behavior. (gh:215) ✅ (completed: 2026-12-17 16:45; focused 9 files / 48 tests green)
+- [x] 1.3.2 Add `packages/ui/test/view.occluded-damage.impl.test.ts` covering timeline/shadow order, union masks, masked wide/combining/orphan/fill-phase semantics (including both damage-edge orphan directions), cache/order preservation, failed-ancestor skip, full-compose throw recovery, zero-clip dirty draw, reentrant scheduling, and hostile-text parity. (gh:215) ✅ (completed: 2026-12-17 16:45; focused 9 files / 48 tests green)
+- [x] 1.3.3 Run `yarn workspace @jsvision/ui test`, `yarn workspace @jsvision/ui typecheck`, `yarn workspace @jsvision/ui check:docs`, and `yarn verify:local`; record results. (gh:215) ✅ (completed: 2026-12-17 16:51; UI 360 files/2150 tests, typecheck, check:docs, verify:local green)
 
 **Deliverables**:
 - Internal `view/compose.ts` + masked `draw-context.ts` helpers wired into `render-root.ts`

@@ -83,16 +83,18 @@ export function composeFull(
 ): boolean; // true when every visited draw() completed without throwing
 
 /** Returns false only on cache/timeline inconsistency so the caller can full-compose. */
+export type ReplayResult = 'ok' | 'draw-failed' | 'geometry-changed' | 'inconsistent';
+
 export function replayDirtyFrame(
   buffer: ScreenBuffer,
   dirtyRoots: readonly View[],
-  cache: ReadonlyMap<View, ComposeContext>,
+  cache: Map<View, ComposeContext>,
   timeline: readonly PaintItem[],
   theme: Theme,
   caps: CapabilityProfile,
   reveal: RevealState,
   logger: Logger,
-): boolean;
+): ReplayResult;
 
 export function isAncestor(ancestor: View, node: View): boolean;
 export function drawDropShadow(
@@ -151,34 +153,50 @@ covered by a dirty ancestor), the current buffer, cache, timeline, theme, caps, 
    - Keep dirty roots that have a cache entry. If none, return `true` (nothing to paint; preserves
      the existing missing-cache skip behavior).
    - Verify each kept root has a matching `view` item in the timeline at `cache.order`; if a cached
-     root cannot be located (inconsistent timeline), return `false` so `flush()` falls back to
-     `fullCompose()`. The render root also calls `fullCompose()` directly when its timeline
-     completeness flag is false (a prior full compose had a throwing draw). *(AR-14)*
+     root cannot be located (inconsistent timeline), return `inconsistent` so `flush()` falls back
+     to `fullCompose()`. The render root also calls `fullCompose()` directly when its
+     cache/timeline/buffer synchronization flag is false (a prior full compose or replay draw
+     threw). *(AR-14)*
    - Build `regions`: the unique cached `clip` rects of the kept dirty roots, in ascending
-     `order`, only for positive-area clips (`width > 0 && height > 0`), each expanded horizontally
-     by one column on both sides and clamped to the buffer (`[max(0, x-1), min(buffer.width,
-     x+width+1))`; vertical bounds unchanged). The one-column expansion covers wide-pair/orphan
-     repair mutations that a clipped `ScreenBuffer.set` can make in the adjacent outside column.
-     A dirty root with a zero-area clip still replays its own `view` item (draw invocation contract)
-     with an empty write mask. *(AR-13)*
+     `order`, only for positive-area clips (`width > 0 && height > 0`). For each clip, expand its
+     left edge by one column when the live buffer has a crossing wide pair at that left boundary
+     over the clip rows (cell `clip.x` is a width-0 continuation whose `clip.x-1` neighbor is a
+     width-2 lead) and `clip.x - 1 >= 0`; expand its right edge by one column when cell
+     `clip.x + clip.width - 1` is a width-2 lead whose `clip.x + clip.width` neighbor is a width-0
+     continuation and that neighbor is in buffer bounds. Vertical bounds are unchanged. Without a
+     crossing pair, the region stays exactly the cached clip so adjacent narrow siblings are not
+     selected or drawn (preserving existing partial-repaint sibling expectations). A dirty root with
+     a zero-area clip still replays its own `view` item (draw invocation contract) with an empty
+     write mask. *(AR-13)*
 2. **Single timeline scan in paint order.** Maintain `failed: Set<View>` and
    `rootSet = new Set(kept dirty roots)`. For each timeline item in index order:
    - **Failed-ancestor skip.** If `failed` is non-empty and any ancestor of the item's view (for a
      `view` item) or caster (for a `shadow` item) is in `failed`, skip the item. This mirrors full
      compose skipping a throwing view's subtree.
-   - **View item.**
+   - **Dirty-root view item (`item.view` in `rootSet`).**
+     - Replay the dirty root recursively like the existing partial recompose: draw the root from its
+       cached `origin`/`clip` with an unmasked context, then after its draw iterate visible children
+       using their **live** bounds to compute each child's origin/clip (a group such as `Scroller`
+       may reposition children in `draw()`), drawing child shadows before children as usual.
+     - Update each visited view's cache entry in place, preserving its existing `order`; if any
+       origin/clip differs from the previous cache entry (or a previously uncached descendant
+       appears), set `geometryChanged`. Skip the following timeline items belonging to the dirty
+       root's subtree span for this frame.
+     - A zero-area dirty clip still replays the root item (draw invocation contract) with an empty
+       mask concept because its draw context clip is empty. *(AR-05, AR-15)*
+   - **Other view item.**
      - Read `ctx = cache.get(item.view)`; if absent, skip (an item from a previously throwing
        parent cannot occur in a consistent timeline; defensive).
-     - Selection uses the view's cached clip expanded horizontally by one column (a view writing at
-       its clip boundary can orphan-repair the adjacent column): `masks = regions.filter(r =>
-       intersect(expandHorizontal(ctx.clip, 1), r) has positive area)`. Keep the unexpanded
-       `ctx.clip` for drawing.
-     - If `item.view` is in `rootSet`, replay it even when `masks` is empty (zero-area dirty clip)
-       using an empty mask `[]`. Otherwise skip when `masks` is empty.
+     - Select the item when its cached clip intersects a damage region: `masks = regions.filter(r
+       => intersect(ctx.clip, r) has positive area)`. Keep the unexpanded `ctx.clip` for drawing;
+       when a crossing wide pair forced a region to include the adjacent column, the owner of that
+       pair intersects the region through its painted inside cell. Skip when `masks` is empty.
      - Compute `insideScope = reveal.scope !== null && isAncestor(reveal.scope, item.view)` and call
        `paintView()` with the cached `ctx.origin`, `ctx.clip`, reveal state, and `masks`. Pass
-       `mask = null` only for full compose; replay always passes a mask array (`[]` writes nothing).
-     - If `paintView()` returns `false` (draw threw), add `item.view` to `failed`.
+       `mask = null` only for full compose; replay always passes a mask array. If
+       `paintView()` returns `false` (draw threw), add `item.view` to `failed`; the replay
+       returns `draw-failed` at the end so the next dirty frame full-composes from a clean state
+       (a previously failed view may paint cells outside the next frame's damage). *(AR-14)*
    - **Shadow item.**
      - `masks = regions.filter(r => shadowIntersects(item.rect, item.clip, r))`, where
        `shadowIntersects` checks the positive-area intersection of `r` with each of the two L bands
@@ -186,9 +204,12 @@ covered by a dirty ancestor), the current buffer, cache, timeline, theme, caps, 
        propagation).
      - Skip when `masks` is empty; otherwise call `drawDropShadow(current, item.rect, item.clip,
        theme, masks)`.
-3. **No cache/timeline mutation.** Replay reads `cache` geometry and never rewrites `origin`,
-   `clip`, `order`, or timeline entries. `originOf()`, caret translation, and the next frame's
-   geometry are unchanged. `timeline` stays the full-compose snapshot until the next full compose.
+3. **Cache/timeline stability.** Clean items replay from cached geometry; only a dirty root's
+   recursive subtree replay updates cache entries to live child bounds (preserving `order`) and
+   reports `geometry-changed` when they moved, causing the next dirty frame to full-compose and
+   rebuild the timeline. Timeline entries themselves are never mutated during replay. Stable-geometry
+   partial frames leave `originOf()`, caret translation, and cache/timeline unchanged. *(AR-03,
+   AR-15)*
 4. **Union masks and ordering.** Every intersecting item replays once per frame with the list of
    regions it intersects, in timeline order. Replaying earlier and later items covers transparent
    or shrinking dirty draws and interleaved multiple dirty roots without special cases: for every
@@ -261,12 +282,14 @@ AR-12)*
   `markRelayout()` → full compose. *(AR-11)*
 - **Exceptions:** `paintView()` catches/logs per attempt and returns `false`; a failed view's
   subtree items are skipped for the remainder of that replay via `failed`. A throwing dirty root
-  still logs once per attempted frame and does not corrupt cache/timeline. If a full compose throws,
-  the timeline is marked incomplete and dirty flushes stay on full compose until a clean full
-  compose rebuilds complete cache/timeline entries. *(AR-03, AR-11, AR-14)*
+  still logs once per attempted frame and does not corrupt cache/timeline. If a full compose or a
+  replay draw throws, the render root marks cache/timeline/buffer synchronization false and dirty
+  flushes stay on full compose until a clean full compose restores complete entries and a clean
+  buffer. *(AR-03, AR-11, AR-14)*
 - **Reentrancy:** `flush()` still clears `dirty` before composing; invalidations during replay are
-  added to the next frame's dirty set and scheduled normally. Timeline/cache are not mutated during
-  replay. *(AR-11)*
+  added to the next frame's dirty set and scheduled normally. Stable-geometry timeline/cache entries
+  are not mutated during replay; dirty-root subtree cache updates trigger the next-frame refresh
+  described in AR-15. *(AR-11, AR-15)*
 - **Host-managed frame consumption / caret:** `flush()` still serializes `current` against the
   committed baseline and preserves `pendingPaintBytes`, `consumePaintBytes()`, `originOf()`, and
   `onFrame`/`onCaret` sequencing. *(AR-11)*
@@ -276,10 +299,11 @@ AR-12)*
 | Error Case | Handling Strategy | AR Ref |
 |---|---|---|
 | Dirty view missing from cache (never composed/hidden) | Skip it as today; no full compose forced | AR-03 |
-| Cached dirty root missing from timeline (inconsistent state) | `replayDirtyFrame` returns `false`; `flush()` runs `fullCompose()` | AR-02 |
-| Full-compose `draw()` throws | Log once per attempt; skip that view's descendants; mark timeline incomplete; keep full compose until a clean full compose | AR-11, AR-14 |
-| Replay-time `draw()` throws | Log once per attempt; skip failed view's timeline descendants for that replay; siblings/later items continue; next frame can replay normally | AR-11, AR-14 |
-| Mask cuts through a wide glyph lead/continuation or orphan repair | Original clip decides placement; masked cell write updates only masked cells, repairs orphans into masked neighbors even from a boundary write, and expands dirty regions/selection by one column to include reachable neighbors | AR-04, AR-13 |
+| Cached dirty root missing from timeline (inconsistent state) | `replayDirtyFrame` returns `inconsistent`; `flush()` runs `fullCompose()` | AR-02 |
+| Full-compose `draw()` throws | Log once per attempt; skip that view's descendants; mark cache/timeline/buffer incomplete; keep full compose until a clean full compose | AR-11, AR-14 |
+| Replay-time `draw()` throws | Log once per attempt; skip failed view's timeline descendants for that replay; siblings/later items continue; mark timeline incomplete so the next dirty frame full-composes (failed views may repaint outside future damage) | AR-11, AR-14 |
+| Dirty root moves child bounds during draw | Recursively replay its subtree with live bounds, update cache order-preserving, return `geometry-changed` so the next dirty frame rebuilds timeline geometry | AR-15 |
+| Mask cuts through a wide glyph lead/continuation or orphan repair | Original clip decides placement; masked cell write updates only masked cells, repairs orphans into masked neighbors even from a boundary write; dirty regions include the adjacent column only when a crossing wide pair exists (otherwise adjacent narrow siblings stay untouched) | AR-04, AR-13 |
 | Combining mark after a masked-out base | Do not append; mask contains no base cell change | AR-04 |
 | Shadow-only overlap or transparent full-viewport catcher | Replay exact shadow L bands / empty draw item masked to dirty regions; no full compose | AR-03, AR-07 |
 | Runtime `castsShadow`/`Desktop.shadow` toggle | Outside this change; next full recompose refreshes timeline entries | AR-07 |
@@ -296,10 +320,20 @@ this.timelineComplete = composeFull(root, current, theme, caps, reveal, logger, 
 
 // dirty flush (no reflow / pendingRecompose)
 const dirtyRoots = topmostDirty(this.dirty);
-if (
-  dirtyRoots.length > 0 &&
-  (!this.timelineComplete ||
-    !replayDirtyFrame(
+if (dirtyRoots.length > 0) {
+  if (!this.timelineComplete) {
+    this.timelineComplete = composeFull(
+      this.rootView!,
+      this.current,
+      this.theme,
+      this.caps,
+      reveal,
+      this.logger,
+      this.cache,
+      this.timeline,
+    );
+  } else {
+    const result = replayDirtyFrame(
       this.current,
       dirtyRoots,
       this.cache,
@@ -308,18 +342,22 @@ if (
       this.caps,
       reveal,
       this.logger,
-    ))
-) {
-  this.timelineComplete = composeFull(
-    this.rootView!,
-    this.current,
-    this.theme,
-    this.caps,
-    reveal,
-    this.logger,
-    this.cache,
-    this.timeline,
-  );
+    );
+    if (result === 'inconsistent') {
+      this.timelineComplete = composeFull(
+        this.rootView!,
+        this.current,
+        this.theme,
+        this.caps,
+        reveal,
+        this.logger,
+        this.cache,
+        this.timeline,
+      );
+    } else if (result === 'draw-failed' || result === 'geometry-changed') {
+      this.timelineComplete = false;
+    }
+  }
 }
 ```
 

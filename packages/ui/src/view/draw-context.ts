@@ -9,7 +9,7 @@
  * can be injected. Widgets never emit raw escape sequences.
  */
 import { Attr, graphemeSegments, graphemeWidth, sanitize, stringWidth as coreStringWidth } from '@jsvision/core';
-import type { Style, Theme, ScreenBuffer, CapabilityProfile, WidthMode } from '@jsvision/core';
+import type { Cell, Style, Theme, ScreenBuffer, CapabilityProfile, WidthMode } from '@jsvision/core';
 import type { Rect, Size2D } from '../layout/index.js';
 import type { DrawContext, ThemeRoleName } from './types.js';
 import { themeRoleToStyle } from './theme-style.js';
@@ -97,6 +97,96 @@ export function inheritChromeOps(source: DrawContext, target: DrawContext, onMut
  */
 const BOX_SINGLE = { tl: '\u250C', tr: '\u2510', bl: '\u2514', br: '\u2518', h: '\u2500', v: '\u2502' } as const; // ┌┐└┘─│
 
+/** A list of absolute rect regions whose cells may be mutated by masked painting. */
+export type WriteMask = readonly Rect[];
+
+/**
+ * Whether `(x, y)` lies inside the write mask. A `null` mask allows every cell.
+ *
+ * @param mask The mask rect list, or `null` for an unmasked context.
+ * @param x Absolute column.
+ * @param y Absolute row.
+ * @returns `true` when the cell may be written.
+ */
+export function maskContains(mask: WriteMask | null, x: number, y: number): boolean {
+  if (mask === null) return true;
+  for (const rect of mask) {
+    if (x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height) return true;
+  }
+  return false;
+}
+
+/** Overwrite one live cell's fields, mirroring `ScreenBuffer.write`. */
+function writeMaskedCell(cell: Cell, char: string, style: Style, width: 0 | 1 | 2): void {
+  cell.char = char;
+  cell.fg = style.fg;
+  cell.bg = style.bg;
+  cell.attrs = style.attrs ?? Attr.none;
+  cell.width = width;
+}
+
+/**
+ * Clear wide-glyph orphans around `(x, y)`, mutating only cells inside the mask. Reads the live
+ * buffer cells so a write at the mask/clip boundary can still blank an adjacent masked cell.
+ */
+function clearOrphanMasked(buffer: ScreenBuffer, x: number, y: number, mask: WriteMask): void {
+  const cell = buffer.get(x, y);
+  if (cell === undefined) return;
+  if (cell.width === 2) {
+    const cont = buffer.get(x + 1, y);
+    if (cont !== undefined && cont.width === 0 && maskContains(mask, x + 1, y)) {
+      cont.char = ' ';
+      cont.width = 1;
+    }
+  } else if (cell.width === 0) {
+    const lead = buffer.get(x - 1, y);
+    if (lead !== undefined && lead.width === 2 && maskContains(mask, x - 1, y)) {
+      lead.char = ' ';
+      lead.width = 1;
+    }
+  }
+}
+
+/**
+ * Write one glyph through a write mask, reproducing `ScreenBuffer.set` cell semantics for the
+ * cells inside the mask: sanitize controls to spaces, drop width-0 clusters, split width-2 pairs
+ * across mask edges, and repair orphans only in masked cells.
+ */
+function maskedSet(
+  buffer: ScreenBuffer,
+  x: number,
+  y: number,
+  char: string,
+  style: Style,
+  widthMode: WidthMode,
+  mask: WriteMask,
+): void {
+  if (mask.length === 0) return;
+  const cell = buffer.get(x, y);
+  if (cell === undefined) return;
+  const cp = char.codePointAt(0) ?? 0x20;
+  if (cp < 0x20 || cp === 0x7f) {
+    clearOrphanMasked(buffer, x, y, mask);
+    if (maskContains(mask, x, y)) writeMaskedCell(cell, ' ', style, 1);
+    return;
+  }
+  const width = graphemeWidth(char, widthMode);
+  if (width === 0) return;
+  clearOrphanMasked(buffer, x, y, mask);
+  if (width === 2) {
+    const cont = buffer.get(x + 1, y);
+    if (cont !== undefined) {
+      clearOrphanMasked(buffer, x + 1, y, mask);
+      if (maskContains(mask, x, y)) writeMaskedCell(cell, char, style, 2);
+      if (maskContains(mask, x + 1, y)) writeMaskedCell(cont, '', style, 0);
+    } else if (maskContains(mask, x, y)) {
+      writeMaskedCell(cell, ' ', style, 1);
+    }
+  } else if (maskContains(mask, x, y)) {
+    writeMaskedCell(cell, char, style, 1);
+  }
+}
+
 /**
  * Build a clipped, view-local `DrawContext` over the shared buffer for one view's compose pass.
  *
@@ -112,6 +202,15 @@ const BOX_SINGLE = { tl: '\u250C', tr: '\u2510', bl: '\u2514', br: '\u2518', h: 
  *                 Optional, default `false`, so callers that don't reveal accelerators (and bare
  *                 test-constructed contexts) are unaffected.
  * @returns A `DrawContext` whose writes are offset to `viewRect` and clipped to `clip`.
+ * @example
+ * import { makeDrawContext } from '@jsvision/ui';
+ * import { ScreenBuffer, defaultTheme, resolveCapabilities } from '@jsvision/core';
+ *
+ * const caps = resolveCapabilities({ env: {}, platform: 'linux' }).profile;
+ * const buffer = new ScreenBuffer(10, 2, { fg: 'default', bg: 'default' });
+ * const rect = { x: 0, y: 0, width: 10, height: 2 };
+ * const ctx = makeDrawContext(buffer, rect, rect, defaultTheme, caps);
+ * ctx.text(0, 0, 'hello');
  */
 export function makeDrawContext(
   buffer: ScreenBuffer,
@@ -121,16 +220,62 @@ export function makeDrawContext(
   caps: CapabilityProfile,
   revealAccelerators = false,
 ): DrawContext {
+  return buildDrawContext(buffer, viewRect, clip, theme, caps, revealAccelerators, null);
+}
+
+/**
+ * Package-internal builder shared by the public `makeDrawContext` and dirty-frame replay. Adds an
+ * optional write mask: clip/geometry decisions still use `clip`, while cell mutations are limited
+ * to masked cells (mask `null` is unmasked).
+ *
+ * @param buffer The compose target buffer.
+ * @param viewRect The view's absolute rect.
+ * @param clip The view's effective absolute clip.
+ * @param theme The active theme.
+ * @param caps The active capabilities.
+ * @param revealAccelerators Whether accelerators are revealed for this view.
+ * @param mask The write-mask rect list, or `null` for unmasked painting.
+ * @returns A clipped `DrawContext` honoring the optional write mask.
+ */
+export function makeMaskedDrawContext(
+  buffer: ScreenBuffer,
+  viewRect: Rect,
+  clip: Rect,
+  theme: Theme,
+  caps: CapabilityProfile,
+  revealAccelerators: boolean,
+  mask: WriteMask | null,
+): DrawContext {
+  return buildDrawContext(buffer, viewRect, clip, theme, caps, revealAccelerators, mask);
+}
+
+/** Build the clipped view-local draw context, optionally restricted by a write mask. */
+function buildDrawContext(
+  buffer: ScreenBuffer,
+  viewRect: Rect,
+  clip: Rect,
+  theme: Theme,
+  caps: CapabilityProfile,
+  revealAccelerators: boolean,
+  mask: WriteMask | null,
+): DrawContext {
   const ox = viewRect.x;
   const oy = viewRect.y;
   const size: Size2D = { width: viewRect.width, height: viewRect.height };
   const clipRight = clip.x + clip.width;
   const clipBottom = clip.y + clip.height;
   const widthMode = caps.unicode.widthMode;
+  const maskEmpty = mask !== null && mask.length === 0;
 
   /** True when an absolute cell lies inside the clip rect. */
   function inClip(absX: number, absY: number): boolean {
     return absX >= clip.x && absX < clipRight && absY >= clip.y && absY < clipBottom;
+  }
+
+  /** Write one glyph through either the direct buffer or the configured cell-write mask. */
+  function writeGlyph(absX: number, absY: number, glyph: string, style: Style, overrideWidthMode: WidthMode): void {
+    if (mask === null) buffer.set(absX, absY, glyph, style, overrideWidthMode);
+    else maskedSet(buffer, absX, absY, glyph, style, overrideWidthMode, mask);
   }
 
   /**
@@ -142,11 +287,12 @@ export function makeDrawContext(
     if (absY < clip.y || absY >= clipBottom) return false;
     if (absX < clip.x) return false;
     if (absX + Math.max(1, w) > clipRight) return false;
-    buffer.set(absX, absY, glyph, style, w === 1 ? 'wcwidth' : widthMode);
+    if (!maskEmpty) writeGlyph(absX, absY, glyph, style, w === 1 ? 'wcwidth' : widthMode);
     return true;
   }
 
   function text(x: number, y: number, str: string, style: Style = DEFAULT_STYLE): void {
+    if (maskEmpty) return;
     const absY = oy + y;
     let absX = ox + x;
     let lastLeadX = -1;
@@ -161,7 +307,7 @@ export function makeDrawContext(
       if (width === 0) {
         // A standalone zero-width cluster composes onto the preceding written base cell; with no
         // base before it (a leading mark) it is dropped.
-        if (lastLeadX >= 0) {
+        if (lastLeadX >= 0 && (mask === null || maskContains(mask, lastLeadX, absY))) {
           const cell = buffer.get(lastLeadX, absY);
           if (cell && cell.char !== '') cell.char += segment;
         }
@@ -176,10 +322,11 @@ export function makeDrawContext(
   function putChromeGlyph(absX: number, absY: number, glyph: string, style: Style): void {
     if (absY < clip.y || absY >= clipBottom) return;
     if (absX < clip.x || absX + 1 > clipRight) return;
-    buffer.set(absX, absY, glyph, style, 'wcwidth');
+    if (!maskEmpty) writeGlyph(absX, absY, glyph, style, 'wcwidth');
   }
 
   function chromeText(x: number, y: number, str: string, style: Style = DEFAULT_STYLE): void {
+    if (maskEmpty) return;
     const absY = oy + y;
     let absX = ox + x;
     for (const { segment } of graphemeSegments(sanitize(str))) {
@@ -197,6 +344,7 @@ export function makeDrawContext(
   }
 
   function fillRect(x: number, y: number, w: number, h: number, char: string, style: Style = DEFAULT_STYLE): void {
+    if (maskEmpty) return;
     const region = intersect({ x: ox + x, y: oy + y, width: w, height: h }, clip);
     if (region.width <= 0 || region.height <= 0) return;
     const cp = char.codePointAt(0) ?? 0x20;
@@ -205,10 +353,10 @@ export function makeDrawContext(
     for (let row = 0; row < region.height; row += 1) {
       for (let col = 0; col < region.width;) {
         if (width === 2 && col + 1 >= region.width) {
-          buffer.set(region.x + col, region.y + row, ' ', style, widthMode);
+          writeGlyph(region.x + col, region.y + row, ' ', style, widthMode);
           col += 1;
         } else {
-          buffer.set(region.x + col, region.y + row, char, style, widthMode);
+          writeGlyph(region.x + col, region.y + row, char, style, widthMode);
           col += width;
         }
       }
@@ -223,13 +371,14 @@ export function makeDrawContext(
     char: string,
     style: Style = DEFAULT_STYLE,
   ): void {
+    if (maskEmpty) return;
     const region = intersect({ x: ox + x, y: oy + y, width: w, height: h }, clip);
     if (region.width <= 0 || region.height <= 0) return;
     const cluster = [...graphemeSegments(sanitize(char))][0]?.segment ?? ' ';
     if (graphemeWidth(cluster, 'wcwidth') === 0) return;
     for (let row = 0; row < region.height; row += 1) {
       for (let col = 0; col < region.width; col += 1) {
-        buffer.set(region.x + col, region.y + row, cluster, style, 'wcwidth');
+        writeGlyph(region.x + col, region.y + row, cluster, style, 'wcwidth');
       }
     }
   }
@@ -239,7 +388,7 @@ export function makeDrawContext(
   }
 
   function box(x: number, y: number, w: number, h: number, style: Style = DEFAULT_STYLE, title?: string): void {
-    if (w < 2 || h < 2) return;
+    if (maskEmpty || w < 2 || h < 2) return;
     const ax = ox + x;
     const ay = oy + y;
     const g = BOX_SINGLE;
@@ -267,9 +416,11 @@ export function makeDrawContext(
   }
 
   function shadow(x: number, y: number, w: number, h: number, style: Style = DEFAULT_STYLE): void {
+    if (maskEmpty) return;
     const attrs = style.attrs ?? Attr.none;
     const darken = (absX: number, absY: number): void => {
       if (!inClip(absX, absY)) return;
+      if (mask !== null && !maskContains(mask, absX, absY)) return;
       const cell = buffer.get(absX, absY);
       if (cell) {
         // Keep the glyph (and its width) — only the colors change, like core's shadow.
