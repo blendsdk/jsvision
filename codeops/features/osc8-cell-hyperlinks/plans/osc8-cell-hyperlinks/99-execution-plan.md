@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 21:23
-> **Progress**: 8/18 tasks (44%)
+> **Last Updated**: 2026-12-17 21:24
+> **Progress**: 9/18 tasks (50%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -95,7 +95,7 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 
 ## Phase 2: UI propagation, Surface lifecycle, and kitchen-sink showcase
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill from a temporary-index snapshot of committed, staged, unstaged, and untracked phase-start state)_
+> **Phase baseline tree**: `43da80730b2cc032165507c2c7bb56f8193a08ef`
 > **Lenses**: correctness, security, maintainability, standards, api-surface
 > **Reasoning**: high — masked dirty replay/caps gating/Surface lifecycle and mandatory user-facing showcase
 > **Expected modification set**: `packages/ui/src/view/{draw-context,types}.ts`, `packages/ui/src/surface/surface.ts`, `packages/examples/kitchen-sink/stories/{hyperlinks.story.ts,index.ts}`, `packages/ui/test/osc8-hyperlinks.spec.test.ts` (new), `packages/ui/test/osc8-hyperlinks.impl.test.ts` (new), `packages/examples/test/hyperlinks-story.spec.test.ts` (new), `codeops/features/osc8-cell-hyperlinks/plans/osc8-cell-hyperlinks/{99-execution-plan.md,05-findings.md,06-execution-evidence.md}` (plan-local), `codeops/file-size-decisions.md`
@@ -105,8 +105,8 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Reference**: `03-02-ui-hyperlinks.md` §DrawContext and masked writes/§Surface preservation/§Kitchen-sink story · `07-testing-strategy.md` ST-8–ST-12 · AR-02, AR-04–AR-06
 **Objective**: Author UI and showcase specification oracles before UI/showcase implementation changes.
 
-- [ ] 2.1.1 `[spec-author]` Write `packages/ui/test/osc8-hyperlinks.spec.test.ts` covering ST-8–ST-11 (DrawContext linked text/fill/box/clip/wide, masked replay link writes/clears/orphan repair, RenderRoot dirty repaint/caps gating, Surface at/resize/clear/write/version lifecycle, hostile UI links) and `packages/examples/test/hyperlinks-story.spec.test.ts` covering ST-12 (story registration/metadata/rendered linked cells/OSC 8 gating/layout parity). (gh:214)
-- [ ] 2.1.2 Run new UI spec, examples story spec, and related baseline UI tests; record the expected red failures before implementation. (gh:214)
+- [~] 2.1.1 `[spec-author]` Write `packages/ui/test/osc8-hyperlinks.spec.test.ts` covering ST-8–ST-11 (DrawContext linked text/fill/box/clip/wide, masked replay link writes/clears/orphan repair, RenderRoot dirty repaint/caps gating, Surface at/resize/clear/write/version lifecycle, hostile UI links) and `packages/examples/test/hyperlinks-story.spec.test.ts` covering ST-12 (story registration/metadata/rendered linked cells/OSC 8 gating/layout parity). (gh:214) ⏳ (implemented: 2026-12-17 21:24)
+- [x] 2.1.2 Run new UI spec, examples story spec, and related baseline UI tests; record the expected red failures before implementation. (gh:214) ✅ (completed: 2026-12-17 21:24; red: UI 5 failed/5, examples story 3 failed/3)
 
 ### Step 2.2: Implementation
 
