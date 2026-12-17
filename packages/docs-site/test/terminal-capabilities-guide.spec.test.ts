@@ -306,6 +306,26 @@ describe('Terminal capabilities & portability course contract', () => {
     );
   });
 
+  test('should document bounded keyboard/sync probing, terminal caveats, and Unicode truth', () => {
+    expect(source).toMatch(/CSI \? u[\s\S]{0,400}CSI \? 4 m/);
+    expect(source).toMatch(/0[–-]65535[\s\S]{0,350}0[–-]3/);
+    expect(source).toMatch(/`0` means the protocol is supported but currently off/i);
+    expect(source).toMatch(/65535[\s\S]{0,250}(?:no hint|never create|passthrough|unavailable)/i);
+    expect(source).toMatch(/synchronous[\s\S]{0,300}(?:Application\.run|createApplication|default)/i);
+    expect(source).toMatch(/Application\.run\(\)[\s\S]{0,120}asynchronous/i);
+    expect(source).not.toMatch(/never start a probe automatically/i);
+    expect(source).toMatch(/WezTerm[\s\S]{0,300}enable_kitty_keyboard/);
+    expect(source).toMatch(/WezTerm[\s\S]{0,500}auto[\s\S]{0,250}prefers Kitty/i);
+    expect(source).toMatch(/kittyFlags: false[\s\S]{0,200}modifyOtherKeys/i);
+    expect(source).toMatch(/Windows Terminal[\s\S]{0,200}1\.25/);
+    expect(source).toMatch(/(?:VS Code|xterm\.js)[\s\S]{0,200}6\.0/);
+    expect(source).toMatch(/iTerm2[\s\S]{0,200}3\.5/);
+    expect(source).toMatch(/Alacritty[\s\S]{0,200}0\.13/);
+    expect(source).toMatch(/widthMode[\s\S]{0,300}(?:consumed|measurement|layout|render)/i);
+    expect(source).toMatch(/emoji[\s\S]{0,250}advisory/i);
+    expect(source).not.toMatch(/width models/i);
+  });
+
   test('should preserve prerequisite ownership and keep snippets concise and public', () => {
     expect(source).not.toMatch(
       /^## How do I (?:create a theme|choose semantic roles|design keyboard-complete interaction)/imu,

@@ -572,6 +572,7 @@ interface HostOptions {
   onBeforeExit?: (code: number) => void;   // Runs just before the host calls `process.exit` on a signal or crash path (receives the exit code).
   exitOnSignal?: boolean;   // When false, terminating signals restore the terminal but do not call `process.exit`. Default true.
   focus?: boolean;   // Enable focus reporting (the terminal reports when it gains/loses focus). No capability models this, so it is a host policy rather than caps-gated. Default `true`.
+  keyboardProtocol?: KeyboardProtocolMode;   // Opt-in enhanced keyboard protocol. Defaults to `'off'` (no protocol bytes). `'auto'` selects Kitty keyboard protocol when `caps.keyboard.kittyFlags` is true, otherwise xterm `modifyOtherKeys` when `caps.keyboard.modifyOtherKeys` is true, otherwise none. The selection is resolved once from `caps` and restored on stop, exit, signal, and suspend/resume paths; unknown runtime values fail safe to no protocol.
   warnAmbiguousWidth?: boolean;   // Probe the terminal at startup for double-width chrome glyphs — East-Asian *Ambiguous* code points (e.g. `▲◄■▒`) that a font fallback or CJK locale renders two cells wide, shifting box/scroll chrome — and warn via onWidthWarning when found. Real TTY only; runs after raw mode and before the alternate screen, so the probe and its erase stay off your UI. Default `false` (the higher-level app runner turns this on). Detection is best-effort — a silent or non-TTY terminal never warns.
   adaptAmbiguousWidth?: boolean;   // Automatically switch to ASCII-safe chrome when the startup width probe finds that box/scroll glyphs render two cells wide: wide arrows turn on the `ambiguousWide` glyph flag, wide box/shade glyphs turn `boxDrawing`/`halfBlocks` off — so every frame stays aligned instead of shearing. Downgrade-only; the original caps are still used for input decoding, mode setup, and restore. Real TTY only, and it shares the single probe run with warnAmbiguousWidth. Default `false` (the higher-level app runner turns this on).
   env?: NodeJS.ProcessEnv;   // Environment to read the `JSVISION_ASCII` force switch from (NO_COLOR-style: its mere presence, with any value, turns it on). When set, the host renders fully ASCII-safe chrome and skips the width probe entirely. Default `process.env`. Presence-checked only — the value is never parsed or logged.
@@ -718,13 +719,29 @@ interface KeyEvent {
 
 ## KeyboardCaps
 
-Keyboard-protocol capabilities.
+Detected enhanced-keyboard protocol support, not whether the host enabled a protocol.
 
 ```ts
 interface KeyboardCaps {
-  kittyFlags: boolean;
-  modifyOtherKeys: boolean;
+  kittyFlags: boolean;   // Whether Kitty keyboard protocol support is advertised (enable with `keyboardProtocol`).
+  modifyOtherKeys: boolean;   // Whether xterm `modifyOtherKeys` support is advertised (enable with `keyboardProtocol`).
 }
+```
+
+## KeyboardProtocolMode
+
+Enhanced keyboard protocol activation mode for createHost and applications. - `'off'` (default) emits no protocol bytes and keeps legacy key decoding. - `'auto'` selects Kitty keyboard protocol when `caps.keyboard.kittyFlags` is true, otherwise xterm `modifyOtherKeys` when `caps.keyboard.modifyOtherKeys` is true, otherwise none.
+
+```ts
+type KeyboardProtocolMode = 'off' | 'auto'
+```
+
+## KeyboardProtocolMode
+
+Enhanced keyboard protocol activation mode for createHost and applications. - `'off'` (default) emits no protocol bytes and keeps legacy key decoding. - `'auto'` selects Kitty keyboard protocol when `caps.keyboard.kittyFlags` is true, otherwise xterm `modifyOtherKeys` when `caps.keyboard.modifyOtherKeys` is true, otherwise none.
+
+```ts
+type KeyboardProtocolMode = 'off' | 'auto'
 ```
 
 ## Keymap
@@ -1034,7 +1051,7 @@ A recognised terminal query reply (device attributes, version, mode report), use
 ```ts
 interface QueryResponse {
   raw: Uint8Array;   // The raw recognised bytes, for the capability layer to parse further.
-  kind: 'da1' | 'da2' | 'xtversion' | 'decrpm' | 'unknown';   // The reply classification.
+  kind: 'da1' | 'da2' | 'xtversion' | 'decrpm' | 'kitty-flags' | 'xtqmodkeys' | 'unknown';   // The reply classification; keyboard reports use `kitty-flags` or `xtqmodkeys`.
 }
 ```
 
@@ -1535,9 +1552,9 @@ Unicode rendering capabilities.
 
 ```ts
 interface UnicodeCaps {
-  utf8: boolean;
-  widthMode: 'wcwidth' | 'ambiguous-wide';
-  emoji: 'narrow' | 'wide' | 'unknown';
+  utf8: boolean;   // Whether the terminal/process locale supports UTF-8 text output.
+  widthMode: 'wcwidth' | 'ambiguous-wide';   // Cluster-width policy consumed by JSVision's grapheme measurement, layout, cells, and rendering controls.
+  emoji: 'narrow' | 'wide' | 'unknown';   // Advisory detected emoji-width metadata. It is exposed for policy and diagnostics but is not consumed by the renderer, which measures clusters by grapheme width and `widthMode`.
 }
 ```
 

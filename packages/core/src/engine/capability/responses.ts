@@ -15,7 +15,15 @@
 
 /** The capability hints a recognised reply can contribute. */
 export interface RuntimeHint {
+  /** Whether synchronized output (mode 2026) is supported. */
   sync2026?: boolean;
+  /** Keyboard protocol hints reported by a live probe reply. */
+  keyboard?: {
+    /** Whether Kitty keyboard protocol is supported (`CSI ? u` reply, including flags value 0). */
+    kittyFlags?: boolean;
+    /** Whether xterm `modifyOtherKeys` is supported (`CSI > 4 ; <value> m` reply, values 0–3). */
+    modifyOtherKeys?: boolean;
+  };
 }
 
 /** A recognised query-response match: end index, classification, and capability hint. */
@@ -72,9 +80,10 @@ export function matchResponse(bytes: Uint8Array, start: number): ResponseScan {
 /**
  * Match a CSI response: `ESC [` then parameter bytes (0x30–0x3f), intermediate
  * bytes (0x20–0x2f), and a final byte (0x40–0x7e). Recognised grammars are the
- * primary/secondary DA (`…c`), the `?2026` DECRPM (`…$y`), and the bounded
- * Kitty keyboard flags report (`?<0–65535>u`); any other CSI returns `null`
- * (left for the caller to treat as input).
+ * primary/secondary DA (`…c`), the `?2026` DECRPM (`…$y`), the bounded Kitty
+ * keyboard flags report (`?<0–65535>u`), and the bounded xterm XTQMODKEYS
+ * report (`>4;<0–3>m`); any other CSI returns `null` (left for the caller to
+ * treat as input).
  */
 function matchCsi(bytes: Uint8Array, start: number): ResponseScan {
   let j = start + 2;
@@ -130,7 +139,12 @@ function matchCsi(bytes: Uint8Array, start: number): ResponseScan {
     /^[0-9]+$/.test(params.slice(1)) &&
     Number(params.slice(1)) <= 0xffff
   ) {
-    return { end, kind: 'kitty-flags', hint: {} };
+    return { end, kind: 'kitty-flags', hint: { keyboard: { kittyFlags: true } } };
+  }
+
+  // xterm XTQMODKEYS report: `ESC [ > 4 ; <value> m`, where value is 0–3 (0 supported/off).
+  if (final === 0x6d && intermediates.length === 0 && /^>4;[0-3]$/.test(params)) {
+    return { end, kind: 'xtqmodkeys', hint: { keyboard: { modifyOtherKeys: true } } };
   }
 
   return null;

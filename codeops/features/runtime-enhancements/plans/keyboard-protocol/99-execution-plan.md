@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 14:09
-> **Progress**: 9/14 tasks (64%)
+> **Last Updated**: 2026-12-17 14:39
+> **Progress**: 14/14 tasks (100%)
 > **Preflight**: Refined 2026-12-17 — see [00-preflight-report.md](00-preflight-report.md)
 > **CodeOps Artifact Schema**: 1
 
@@ -120,43 +120,45 @@ restore across host/application paths.
 
 ## Phase 3: Capability probe/table, docs truth, and closure
 
-> **Phase baseline tree**: recorded by exec-plan at phase start
+> **Phase baseline tree**: d9d471a192a7d28d750c5b122ca106646993e1f6
 > **Reasoning**: high — protocol reply parsing, terminal support claims, and public docs accuracy
 > **Precondition**: complete and verify the `unicode-text` plan (RD-02) before documenting
 > `unicode.widthMode` consumption / `unicode.emoji` advisory truth; describe shipped behavior only.
 > **Expected modification set**: core `capability/table.ts`, `query.ts`, `responses.ts`, `profile.ts`,
 > `index.ts`; `input/events.ts` (`QueryResponse.kind`); explicit requirements-driven amendment to
-> `packages/core/test/capability-detect.spec.test.ts` ST-11; docs-site guides + affected guide tests;
-> CHANGELOG; generated API/skill surfaces; capability specs/impl tests
+> `packages/core/test/capability-detect.spec.test.ts` ST-11; docs-site guides + affected guide
+> tests (`keyboard-and-clipboard-guide.*`, `terminal-capabilities-guide.*`); CHANGELOG; generated
+> API/skill surfaces (`packages/docs-site/api/**`, `tools/jsvision-skill/references/api/**`);
+> capability specs/impl tests; `codeops/file-size-decisions.md`; roadmap rows
 
 **Reference**: 03-03 · ST-6..ST-8 · Plan AR-05, AR-06
 
 ### Step 3.1: Specification tests
 
-- [ ] 3.1.1 `[spec-author]` Update the recorded `capability-detect.spec.test.ts` ST-11 iTerm
+- [x] 3.1.1 `[spec-author]` Update the recorded `capability-detect.spec.test.ts` ST-11 iTerm ✅ (completed: 2026-12-17 14:12; capability specs added; ST-11 oracle amended)
   `reasons.keyboard` expectation to `'table'`, then add
   `packages/core/test/keyboard-capability.spec.test.ts` covering ST-6–ST-8: query requests
   `CSI ? u`/`CSI ? 4 m`, bounded reply parsing/kinds (`kitty-flags`/`xtqmodkeys`)/hint merge with
   sync2026 (including value 0 supported, 65535/out-of-range/malformed rejected),
   timeout/cap/passthrough/security, verified table entries/caveats/precedence, and narrow contract
   assertions for docs/API availability updated in Step 3.2.
-- [ ] 3.1.2 Run focused capability specs and record expected red failures before production
+- [x] 3.1.2 Run focused capability specs and record expected red failures before production ✅ (completed: 2026-12-17 14:13; capability red: 7 failed, 15 passed)
   changes.
 
 ### Step 3.2: Implementation and documentation
 
-- [ ] 3.2.1 Add keyboard query sequences and exact bounded reply grammars/kinds/hints merge in
+- [x] 3.2.1 Add keyboard query sequences and exact bounded reply grammars/kinds/hints merge in ✅ (completed: 2026-12-17 14:14; queries/hints/table/profile docs implemented; focused 54/55 pending docs step)
   `capability/query.ts`/`responses.ts`/`input/events.ts`; add evidence-backed
   WezTerm/Ghostty/Windows Terminal/VS Code/iTerm2/Alacritty table updates/caveats and precedence;
   update `KeyboardCaps`/`UnicodeCaps` JSDoc truth per the verified RD-02 state (no width-model
   override claim).
-- [ ] 3.2.2 Update `keyboard-and-clipboard.md`/`terminal-capabilities.md` (+ affected guide tests),
+- [x] 3.2.2 Update `keyboard-and-clipboard.md`/`terminal-capabilities.md` (+ affected guide tests), ✅ (completed: 2026-12-17 14:27; guides/tests/CHANGELOG/API+skill surfaces updated; docs guide tests 74/74, skill:check pass)
   public JSDoc/examples, CHANGELOG, and regenerate API/skill surfaces (`yarn docs:api`,
   `yarn skill:api`).
 
 ### Step 3.3: Green, implementation tests, and verification
 
-- [ ] 3.3.1 Turn Phase 3 specs green; add `packages/core/test/keyboard-capability.impl.test.ts` for
+- [x] 3.3.1 Turn Phase 3 specs green; add `packages/core/test/keyboard-capability.impl.test.ts` for ✅ (completed: 2026-12-17 14:39; core 891/891, capability 29/29, docs guides 74/74, skill/checkdocs/verify:local; review clean)
   malformed/duplicate/mixed reply, value-bound/query-kind, and table-precedence edges; run focused
   core/ui/docs/skill checks and `yarn verify:local`; revise and complete quality review.
 

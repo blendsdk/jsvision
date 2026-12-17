@@ -29,6 +29,8 @@ const QUERY_REQUESTS: readonly string[] = [
   '\x1b[>c', // Secondary DA
   '\x1b[>q', // XTVERSION
   '\x1b[?2026$p', // Synchronized-output mode (DECRQM ?2026)
+  '\x1b[?u', // Kitty keyboard protocol flags
+  '\x1b[?4m', // xterm modifyOtherKeys level
 ];
 
 /** The result of a probe: parsed capabilities + bytes to forward as input. */
@@ -138,11 +140,19 @@ function parseResponses(bytes: Uint8Array): QueryResult {
       i += 1;
       continue;
     }
-    if (match.hint.sync2026 !== undefined) {
-      parsed.sync2026 = match.hint.sync2026;
-    }
+    mergeRuntimeHint(parsed, match.hint);
     i = match.end; // consume the recognised sequence
   }
 
   return { parsed, passthrough: Uint8Array.from(passthrough) };
+}
+
+/** Deep-merge one recognised reply's hints into the accumulated runtime partial. */
+function mergeRuntimeHint(parsed: RuntimeHint, hint: RuntimeHint): void {
+  if (hint.sync2026 !== undefined) {
+    parsed.sync2026 = hint.sync2026;
+  }
+  if (hint.keyboard !== undefined) {
+    parsed.keyboard = { ...parsed.keyboard, ...hint.keyboard };
+  }
 }

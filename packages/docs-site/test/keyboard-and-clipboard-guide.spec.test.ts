@@ -335,6 +335,20 @@ describe('Keyboard & clipboard guide course contract', () => {
       'virtual host framing',
     );
   });
+  test('teaches opt-in keyboard protocol activation, support vs activation, and restore', () => {
+    const protocolIndex = source.indexOf('keyboardProtocol');
+    const protocolBlock = source.slice(protocolIndex, protocolIndex + 1200);
+    expectCourseText(/keyboardProtocol/, 'keyboardProtocol option');
+    expect(protocolBlock).toMatch(/(?:'off'|`off`)/);
+    expect(protocolBlock).toMatch(/(?:'auto'|`auto`)/);
+    expectCourseText(
+      /(?:support|advertised)[\s\S]{0,350}(?:not|versus|vs\.?)[\s\S]{0,250}(?:activation|enabled)/i,
+      'support vs activation',
+    );
+    expectCourseText(/restor(?:e|es|ed|ation)[\s\S]{0,350}(?:stop|exit|signal|suspend)/i, 'restore paths');
+    expectCourseText(/WezTerm[\s\S]{0,300}enable_kitty_keyboard/, 'WezTerm config caveat');
+    expectCourseText(/(?:unknown runtime|unknown option)[\s\S]{0,250}(?:fail safe|no protocol)/i, 'unknown fail-safe');
+  });
   test('includes diagnosis, best practices, practice, and ownership-aware related links', () => {
     expectCourseText(
       /symptom[\s\S]{0,250}cause[\s\S]{0,250}(?:correction|fix)[\s\S]{0,250}evidence/i,

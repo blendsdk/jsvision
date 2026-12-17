@@ -385,6 +385,27 @@ diagnostic; redact host error detail rather than copying it into a warning. A st
 as “host clipboard read failed” is enough to identify the boundary without exposing user content,
 helper paths, or permission internals.
 
+### Opt-in enhanced keyboard protocol
+
+Terminals can report more key combinations (for example Shift+Enter or Ctrl+Shift+letter) when an
+enhanced keyboard protocol is enabled. JSVision keeps this opt-in: `keyboardProtocol` defaults to
+`'off'`, which emits no protocol bytes and preserves legacy decoding. Set it to `'auto'` to select
+Kitty keyboard protocol when `caps.keyboard.kittyFlags` is advertised, otherwise xterm
+`modifyOtherKeys` when `caps.keyboard.modifyOtherKeys` is advertised, otherwise no protocol.
+
+```ts
+import { createApplication } from '@jsvision/ui';
+
+const app = createApplication({ keyboardProtocol: 'auto' });
+```
+
+Support is not activation: `caps.keyboard` facts only describe what the terminal advertises, and a
+static environment hint can depend on terminal configuration or version (for example WezTerm
+requires `enable_kitty_keyboard=true`, while Windows Terminal requires 1.25+ and iTerm2 about 3.5+).
+The live probe can refine these hints; see [Terminal capabilities & portability](/guide/terminal-capabilities).
+When activated, the host emits the exact enable sequence on start and restores it on stop, exit,
+signal, and suspend/resume paths. Unknown runtime option values fail safe to no protocol.
+
 ## Failure modes and diagnosis
 
 Use observable route evidence to separate similar symptoms.

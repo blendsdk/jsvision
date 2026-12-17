@@ -12,6 +12,9 @@
  * OSC notifications) stay at their defaults here and can be refined by a live
  * probe. `colorDepth` is intentionally omitted for the `xterm` family so the
  * env signal (`COLORTERM`/`TERM`) drives it; richer terminals assert their known depth.
+ * Keyboard booleans describe advertised support only; activation is the host option, and some
+ * entries depend on terminal configuration/version (WezTerm default-off Kitty config, Windows
+ * Terminal 1.25+, VS Code xterm.js 6.0+ for synchronized output, iTerm2 ~3.5+, Alacritty 0.13+).
  */
 import type { CapabilityProfile, DeepPartial, MouseCaps } from './profile.js';
 
@@ -20,10 +23,12 @@ const FULL_MOUSE: MouseCaps = { sgr: true, drag: true, wheel: true };
 
 /** Known capabilities for terminals identified by `TERM_PROGRAM`. */
 const BY_TERM_PROGRAM: Readonly<Record<string, DeepPartial<CapabilityProfile>>> = {
-  // iTerm2 — full modern feature set incl. synchronized output (per 03-02).
+  // iTerm2 — full modern feature set incl. synchronized output and Kitty keyboard (~3.5+; older
+  // builds ignore the sequences and safely decode legacy keys).
   'iTerm.app': {
     colorDepth: 'truecolor',
     mouse: FULL_MOUSE,
+    keyboard: { kittyFlags: true },
     osc: { hyperlink8: true, clipboard52: true, title: true, notify9: true },
     sync2026: true,
     altScreen: true,
@@ -37,11 +42,36 @@ const BY_TERM_PROGRAM: Readonly<Record<string, DeepPartial<CapabilityProfile>>> 
     altScreen: true,
     bracketedPaste: true,
   },
-  // VS Code integrated terminal (xterm.js).
+  // VS Code integrated terminal (xterm.js): synchronized output requires xterm.js 6.0+; older
+  // builds ignore the markers safely. No Kitty keyboard claim for xterm.js.
   vscode: {
     colorDepth: 'truecolor',
     mouse: FULL_MOUSE,
     osc: { hyperlink8: true, title: true },
+    sync2026: true,
+    altScreen: true,
+    bracketedPaste: true,
+  },
+  // WezTerm — static hints advertise Kitty keyboard and modifyOtherKeys (since 20221119), but Kitty
+  // requires enable_kitty_keyboard=true (default off). Default config ignores Kitty pushes and
+  // decodes legacy keys; auto still prefers Kitty, so callers may override kittyFlags to false to
+  // select modifyOtherKeys. The live probe only adds positive hints when the terminal replies.
+  WezTerm: {
+    colorDepth: 'truecolor',
+    mouse: FULL_MOUSE,
+    keyboard: { kittyFlags: true, modifyOtherKeys: true },
+    osc: { hyperlink8: true, clipboard52: true, title: true },
+    sync2026: true,
+    altScreen: true,
+    bracketedPaste: true,
+  },
+  // Ghostty — Kitty keyboard, synchronized output, and OSC 8/52/title/9/777.
+  ghostty: {
+    colorDepth: 'truecolor',
+    mouse: FULL_MOUSE,
+    keyboard: { kittyFlags: true },
+    osc: { hyperlink8: true, clipboard52: true, title: true, notify9: true, notify777: true },
+    sync2026: true,
     altScreen: true,
     bracketedPaste: true,
   },
@@ -65,12 +95,26 @@ const BY_TERM_PREFIX: ReadonlyArray<{
       bracketedPaste: true,
     },
   },
-  // Alacritty.
+  // Ghostty — use the xterm-ghostty prefix before the generic xterm family.
+  {
+    prefix: 'xterm-ghostty',
+    caps: {
+      colorDepth: 'truecolor',
+      mouse: FULL_MOUSE,
+      keyboard: { kittyFlags: true },
+      osc: { hyperlink8: true, clipboard52: true, title: true, notify9: true, notify777: true },
+      sync2026: true,
+      altScreen: true,
+      bracketedPaste: true,
+    },
+  },
+  // Alacritty — Kitty keyboard protocol since 0.13; older builds ignore it safely.
   {
     prefix: 'alacritty',
     caps: {
       colorDepth: 'truecolor',
       mouse: FULL_MOUSE,
+      keyboard: { kittyFlags: true },
       osc: { clipboard52: true, title: true },
       altScreen: true,
       bracketedPaste: true,
@@ -144,12 +188,16 @@ export function lookupTable(env: NodeJS.ProcessEnv): DeepPartial<CapabilityProfi
   // there; Windows Terminal is fully UTF-8 capable, so its entry asserts Unicode +
   // box-drawing/half-block glyphs itself — otherwise box drawing degrades to ASCII.
   if (env.WT_SESSION !== undefined) {
+    // Kitty keyboard support landed in Windows Terminal 1.25+ and synchronized output is available
+    // in current builds; WT_SESSION carries no version, so older builds ignore these markers safely.
     return {
       colorDepth: 'truecolor',
       mouse: FULL_MOUSE,
       unicode: { utf8: true },
       glyphs: { boxDrawing: true, halfBlocks: true },
       osc: { hyperlink8: true, title: true },
+      keyboard: { kittyFlags: true },
+      sync2026: true,
       altScreen: true,
       bracketedPaste: true,
     };

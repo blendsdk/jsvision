@@ -96,6 +96,8 @@ The important groups answer separate questions:
 | `unicode`     | UTF-8, width mode, and emoji-width evidence             |
 | `glyphs`      | box drawing, half blocks, and ambiguous-width policy    |
 | `osc`         | title, hyperlink, clipboard, and notification sequences |
+| `keyboard`    | Kitty/modifyOtherKeys support hints (not activation)    |
+| `sync2026`    | synchronized-output support                             |
 | `altScreen`   | alternate-screen versus inline presentation             |
 | `platform`    | host baseline and platform-specific policy              |
 | `multiplexer` | whether an intermediary such as tmux was observed       |
@@ -188,6 +190,33 @@ try {
 Close the query on success, failure, cancellation, and shutdown so its listener is detached. Restore
 the raw and flowing modes in the surrounding host scope that acquired them. Pair acquisition and
 cleanup in the same scope. Timers and other host listeners need the same discipline.
+
+### Bounded keyboard and synchronized-output probes
+
+The live probe also asks for Kitty keyboard flags (`CSI ? u`) and xterm XTQMODKEYS (`CSI ? 4 m`).
+It accepts only exact bounded replies: Kitty flags values `0–65535` and XTQMODKEYS values `0–3`,
+where `0` means the protocol is supported but currently off. Malformed replies, values above those
+bounds, XTQMODKEYS `65535` (unavailable), and unrelated input never create a keyboard hint;
+unmatched bytes remain in `passthrough`. The 1024-byte response cap and single timeout still apply,
+so silent, oversized, or garbage probes fall back to environment and table detection.
+Synchronized-output probing (`DECRQM ?2026`) and these keyboard limits share that one flow.
+Capability resolution remains synchronous by default: `createApplication()` uses
+`resolveCapabilities()` and does not call `resolveCapabilitiesAsync()` automatically, while
+`Application.run()` itself is asynchronous and the host runs its own startup width-glyph probe.
+
+Static keyboard facts (`caps.keyboard.kittyFlags` and `caps.keyboard.modifyOtherKeys`) describe
+advertised support, not activation; activate the protocol with the host or application
+`keyboardProtocol` option. Some terminal entries depend on configuration or version, so treat them
+as scoped hints and remember that older builds ignore unsupported markers:
+
+| Terminal / signal                                        | Support hint and caveat                                                                                                                                                                                                                                                          |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WezTerm (`TERM_PROGRAM=WezTerm`)                         | Static hints advertise Kitty and `modifyOtherKeys`, but Kitty requires `enable_kitty_keyboard=true` (default off); `'auto'` prefers Kitty, so override `keyboard: { kittyFlags: false }` to select `modifyOtherKeys` on default config; the live probe only adds positive hints. |
+| Ghostty (`TERM_PROGRAM=ghostty` or `TERM=xterm-ghostty`) | Kitty keyboard, synchronized output, and OSC 8/52/title/9/777.                                                                                                                                                                                                                   |
+| Windows Terminal (`WT_SESSION`)                          | Kitty keyboard requires 1.25+; older builds ignore the markers and decode legacy keys.                                                                                                                                                                                           |
+| VS Code (`TERM_PROGRAM=vscode`)                          | Synchronized output requires xterm.js 6.0+; older builds ignore DEC 2026. No Kitty claim.                                                                                                                                                                                        |
+| iTerm2 (`TERM_PROGRAM=iTerm.app`)                        | Kitty keyboard support since about 3.5; older builds ignore the sequences.                                                                                                                                                                                                       |
+| Alacritty (`TERM=alacritty`)                             | Kitty keyboard support since 0.13; older builds ignore the sequences.                                                                                                                                                                                                            |
 
 ## When is an explicit override honest?
 
@@ -324,9 +353,12 @@ const arrow = fallbackGlyph('►', caps);
 without disabling interaction. `mouse.sgr` controls pointer reporting, but keyboard commands must
 always remain as the fallback for required actions.
 
-`unicode.utf8`, `unicode.widthMode`, and the emoji-width fact control encoding and cell-width
-judgment. “Unknown” emoji width is evidence to avoid fragile wide glyphs or measure in a supported
-host, not permission to guess.
+`unicode.utf8` controls encoding support. `unicode.widthMode` is consumed by JSVision's grapheme
+measurement, layout, cells, and rendering controls: `'wcwidth'` treats East-Asian Ambiguous
+characters as one cell, while `'ambiguous-wide'` treats them as two. `unicode.emoji` is advisory
+metadata (`'narrow'`, `'wide'`, or `'unknown'`) that the renderer does not consume; width behavior
+comes from `unicode.widthMode` and grapheme segmentation evidence. “Unknown” emoji width is
+evidence to avoid fragile wide glyphs or measure in a supported host, not permission to guess.
 
 `fallbackGlyph()` maps supported box, block, and fallback-prone chrome glyphs such as `►` to an
 ASCII-safe alternative when the profile does not support them. It does not rewrite arbitrary

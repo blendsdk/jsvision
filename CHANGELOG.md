@@ -11,6 +11,16 @@ the deprecation policy.
 
 ### Added
 
+- **Opt-in enhanced keyboard protocol and truthful capability detection (`@jsvision/core` + `@jsvision/ui`).**
+  `KeyboardProtocolMode` (`'off'` default or `'auto'`) and `keyboardProtocol` activate Kitty keyboard
+  protocol (`CSI > 1 u` / `CSI < u`) or xterm modifyOtherKeys (`CSI > 4 ; 2 m` / `CSI > 4 ; 0 m`)
+  based on detected support, with guaranteed restoration on stop, exit, signal, and suspend/resume
+  paths. The decoder adds strict Kitty CSI-u and xterm modified-key parsing, whole-drop
+  parameterized-SS3 hardening, bounded query-response kinds, live keyboard/sync capability queries,
+  evidence-backed WezTerm/Ghostty/Windows Terminal/VS Code/iTerm2/Alacritty table updates, and
+  truthful capability guides plus regenerated API/skill surfaces for `unicode.widthMode` consumption
+  and advisory `unicode.emoji` metadata.
+
 - **Unicode grapheme text, width-mode propagation, and grapheme-aware Input (`@jsvision/core` + `@jsvision/ui`).**
   `@jsvision/core` adds `graphemeSegments`, `nextGraphemeBoundary`, `prevGraphemeBoundary`,
   `graphemeWidth`, and `stringWidth`, backed by strict generated Unicode 15.1 width/property tables and
