@@ -71,8 +71,8 @@ The stateless, view-local, auto-clipped paint API handed to `View.draw(ctx)`.
 
 ```ts
 interface DrawContext {
-  text(x: number, y: number, str: string, style?: Style): void;
-  fillRect(x: number, y: number, w: number, h: number, char: string, style?: Style): void;
+  text(x: number, y: number, str: string, style?: Style): void;   // Draw one line of clipped text at view-local `(x, y)`. The optional `style` may carry a `link` URL; it is validated/sanitized and serialized as OSC 8 only when the terminal supports hyperlinks.
+  fillRect(x: number, y: number, w: number, h: number, char: string, style?: Style): void;   // Fill a rectangle with one glyph and style. `Style.link` applies to every written cell; a width-2 glyph that cannot fit its two-column footprint in the trailing column clips to a plain space. Out-of-clip writes drop.
   fill(char: string, style?: Style): void;   // Fill the whole view rect.
   box(x: number, y: number, w: number, h: number, style?: Style, title?: string): void;
   shadow(x: number, y: number, w: number, h: number, style?: Style): void;

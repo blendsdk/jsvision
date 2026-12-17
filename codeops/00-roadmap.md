@@ -19,7 +19,7 @@
 | width-mode-propagation | [→](features/width-mode-propagation/00-roadmap.md) | GH #213 ✅ Done (datagrid + code-editor active width-mode propagation) | 1/1 issue | ✅ | 2026-12-17 |
 | occluded-damage-tracking | [→](features/occluded-damage-tracking/00-roadmap.md) | T-01 ✅ Done (gh:215 occluded-window damage tracking) | 1/1 issue | ✅ | 2026-12-17 |
 | text-width-policy | [→](features/text-width-policy/00-roadmap.md) | RD-01 ✅ Done (gh:212 emoji width policy + bounded text measurement cache) | 1/1 RDs | ✅ | 2026-12-17 |
-| osc8-cell-hyperlinks | [→](features/osc8-cell-hyperlinks/00-roadmap.md) | T-01 🔄 executing (14/18 tasks; gh:214 OSC 8 cell hyperlinks) | 0/1 issues | 🔄 | 2026-12-17 |
+| osc8-cell-hyperlinks | [→](features/osc8-cell-hyperlinks/00-roadmap.md) | T-01 ✅ Done (gh:214 OSC 8 cell hyperlinks) | 1/1 issues | ✅ | 2026-12-17 |
 
 ## Archived
 

@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 21:28
-> **Progress**: 14/18 tasks (78%)
+> **Last Updated**: 2026-12-17 21:40
+> **Progress**: 18/18 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -105,7 +105,7 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Reference**: `03-02-ui-hyperlinks.md` §DrawContext and masked writes/§Surface preservation/§Kitchen-sink story · `07-testing-strategy.md` ST-8–ST-12 · AR-02, AR-04–AR-06
 **Objective**: Author UI and showcase specification oracles before UI/showcase implementation changes.
 
-- [~] 2.1.1 `[spec-author]` Write `packages/ui/test/osc8-hyperlinks.spec.test.ts` covering ST-8–ST-11 (DrawContext linked text/fill/box/clip/wide, masked replay link writes/clears/orphan repair, RenderRoot dirty repaint/caps gating, Surface at/resize/clear/write/version lifecycle, hostile UI links) and `packages/examples/test/hyperlinks-story.spec.test.ts` covering ST-12 (story registration/metadata/rendered linked cells/OSC 8 gating/layout parity). (gh:214) ⏳ (implemented: 2026-12-17 21:24)
+- [x] 2.1.1 `[spec-author]` Write `packages/ui/test/osc8-hyperlinks.spec.test.ts` covering ST-8–ST-11 (DrawContext linked text/fill/box/clip/wide, masked replay link writes/clears/orphan repair, RenderRoot dirty repaint/caps gating, Surface at/resize/clear/write/version lifecycle, hostile UI links) and `packages/examples/test/hyperlinks-story.spec.test.ts` covering ST-12 (story registration/metadata/rendered linked cells/OSC 8 gating/layout parity). (gh:214) ✅ (completed: 2026-12-17 21:40; UI and example story spec oracles authored; red state recorded in 2.1.2)
 - [x] 2.1.2 Run new UI spec, examples story spec, and related baseline UI tests; record the expected red failures before implementation. (gh:214) ✅ (completed: 2026-12-17 21:24; red: UI 5 failed/5, examples story 3 failed/3)
 
 ### Step 2.2: Implementation
@@ -148,9 +148,9 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Reference**: `01-requirements.md` R1.6/R1.7 · `03-01-core-hyperlinks.md` §URL validation/§Serializer contract · `03-02-ui-hyperlinks.md` §Kitchen-sink story · AR-06–AR-08
 **Objective**: Document the capability truthfully, refresh generated surfaces, and run final verification.
 
-- [ ] 3.1.1 Update `packages/docs-site/guide/text-unicode-and-cells.md` with a concise public OSC 8 cell-link section/snippet, update `guide/terminal-capabilities.md` and `guide/untrusted-text.md` notes for capability gating/URL validation, update `CHANGELOG.md` Unreleased entry, and run focused docs-site guide tests. (gh:214)
-- [ ] 3.1.2 Refresh generated public API/skill surfaces for changed exports/JSDoc (`yarn skill:api` and docs-site API generation as needed), run focused core/UI/examples/docs checks and `yarn verify:local`, and review the diff for dead code/plan-reference leaks/unintended API changes. (gh:214)
-- [ ] 3.1.3 Record final verification evidence, file-size check outcomes, and findings/review notes in `06-execution-evidence.md` and `05-findings.md`; sync feature and portfolio roadmap statuses; confirm issue #214 acceptance criteria evidence. (gh:214)
+- [x] 3.1.1 Update `packages/docs-site/guide/text-unicode-and-cells.md` with a concise public OSC 8 cell-link section/snippet, update `guide/terminal-capabilities.md` and `guide/untrusted-text.md` notes for capability gating/URL validation, update `CHANGELOG.md` Unreleased entry, and run focused docs-site guide tests. (gh:214) ✅ (completed: 2026-12-17 21:29; guides/changelog updated; docs focused 51 tests pass)
+- [x] 3.1.2 Refresh generated public API/skill surfaces for changed exports/JSDoc (`yarn skill:api` and docs-site API generation as needed), run focused core/UI/examples/docs checks and `yarn verify:local`, and review the diff for dead code/plan-reference leaks/unintended API changes. (gh:214) ✅ (completed: 2026-12-17 21:40; generated API/skill refreshed; full package + focused checks and verify:local pass)
+- [x] 3.1.3 Record final verification evidence, file-size check outcomes, and findings/review notes in `06-execution-evidence.md` and `05-findings.md`; sync feature and portfolio roadmap statuses; confirm issue #214 acceptance criteria evidence. (gh:214) ✅ (completed: 2026-12-17 21:40; evidence, findings, file-size and roadmap recorded; issue #214 acceptance evidenced)
 
 **Deliverables**:
 - Updated guides/changelog with OSC 8 cell-link guidance and URL/capability boundaries

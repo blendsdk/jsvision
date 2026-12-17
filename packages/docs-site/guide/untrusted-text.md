@@ -231,6 +231,11 @@ hyperlink('docs', 'https://example.invalid', caps);
 Their sanitization prevents an embedded text field from breaking out into a second terminal
 command. Capability checks still decide whether a helper emits a supported protocol.
 
+Cell hyperlinks apply the stricter `sanitizeHyperlinkUrl()` boundary: controls are stripped,
+remaining whitespace/control characters and non-`http:`/`https:`/`mailto:` URLs are rejected, and
+invalid or non-string links degrade to plain text. The serializer validates cell links again before
+emitting OSC 8 frames, and unsupported terminals receive plain text only.
+
 Automatic drawing safety is defense at the terminal-cell boundary, not permission to retain an
 unbounded or sensitive raw value elsewhere.
 

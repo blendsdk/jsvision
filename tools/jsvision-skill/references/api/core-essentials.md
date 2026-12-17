@@ -151,6 +151,7 @@ interface Cell {
   bg: Color;
   attrs: AttrMask;
   width: 0 | 1 | 2;   // Display width: 1 = normal, 2 = lead of a wide glyph, 0 = trailing continuation.
+  link?: string;   // Optional sanitized OSC 8 target URL; absent or `undefined` means no hyperlink.
 }
 ```
 
@@ -1000,6 +1001,7 @@ interface Style {
   fg: Color;
   bg: Color;
   attrs?: AttrMask;   // Attribute bitmask; defaults to `Attr.none`.
+  link?: string;   // Optional OSC 8 hyperlink target for written cells. URLs are validated and sanitized at the write boundary; empty, invalid, or unsupported values clear the link and render plain text.
 }
 ```
 
@@ -1804,6 +1806,14 @@ Remove escape and other terminal-control bytes from untrusted text, returning a 
 
 ```ts
 sanitize(text: string): string
+```
+
+## sanitizeHyperlinkUrl
+
+Validate and sanitize a candidate OSC 8 hyperlink URL at a trust boundary.
+
+```ts
+sanitizeHyperlinkUrl(url: unknown): string | undefined
 ```
 
 ## serialize

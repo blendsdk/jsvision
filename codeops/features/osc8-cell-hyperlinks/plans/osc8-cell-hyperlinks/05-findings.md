@@ -22,3 +22,10 @@
 
 - Phase 1 independent correctness/security review (general reviewer on commit `af2fae893` vs baseline `c7472a6729552dccd592e4cc856315bfc4c6dc8a`): no critical/major findings; three minor findings fixed/recorded above. Security/serialization checks clean (URL allowlist/control rejection, capability-gated coalesced transitions, closes before resets/frame end, link-free byte parity, check:docs clean).
 - Phase 2 independent correctness/security review (general reviewer on commits `019fccde1`/`1ffcb25c1` vs baseline `43da80730b2cc032165507c2c7bb56f8193a08ef`): three major findings (SurfaceView link propagation, story clipping, spec parity oracle) and three minor findings fixed above; runtime decision recorded as AR-10.
+- Final verification: core 135 files/930 tests, UI 366 files/2185 tests, examples focused 77 + API reference 13, docs focused 51, typechecks/check:docs/skill:check/verify:local pass; full CI owns `yarn verify`.
+
+## Issue closes
+
+| Issue | PR | Commits | Branch | State |
+|-------|----|---------|--------|-------|
+| gh:214 | — (direct push to integration branch; no PR) | 15b9e4f8b, af2fae893, e5d9c7820, 505b9ff4a, 019fccde1, 0a7fdac4d, 1ffcb25c1, 2a33e502d | develop | closed #214 |

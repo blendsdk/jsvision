@@ -375,6 +375,12 @@ const caps = resolveCapabilities({ override: { unicode: { emoji: 'narrow' } } })
 stringWidth('👨‍👩‍👧', caps.unicode); // 1 — explicit narrow emoji policy
 ```
 
+`osc.hyperlink8` gates OSC 8 serialization for linked cells. Styles may carry a validated
+`Style.link` URL; `serialize()` emits coalesced OSC 8 open/close runs only when
+`caps.osc.hyperlink8` is true, and unsupported profiles keep identical plain-text layout with no
+OSC 8 sequences. Link changes count as visual damage, and links close before style resets and frame
+end. See [Linked text cells (OSC 8)](/guide/text-unicode-and-cells) for the cell-pipeline contract.
+
 `fallbackGlyph()` maps supported box, block, and fallback-prone chrome glyphs such as `►` to an
 ASCII-safe alternative when the profile does not support them. It does not rewrite arbitrary
 Unicode characters. For a fully conservative presentation, derive rather than mutate:

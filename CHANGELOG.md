@@ -11,6 +11,17 @@ the deprecation policy.
 
 ### Added
 
+- **OSC 8 cell hyperlinks in the cell pipeline (`@jsvision/core` + `@jsvision/ui`).**
+  `Cell` and `Style` gain an optional `link` URL; `ScreenBuffer` writes, `DrawContext` paints
+  (including masked dirty replay), and `Surface` operations propagate sanitized link metadata
+  through normal and wide glyphs while clearing stale links on plain writes and orphan repairs.
+  New `sanitizeHyperlinkUrl()` strips terminal controls, rejects whitespace/controls, and allows
+  absolute `http:`/`https:`/`mailto:` URLs only; `hyperlink()` uses the same validation. The
+  serializer emits coalesced OSC 8 open/close runs only under `caps.osc.hyperlink8`, closes links
+  before resets/frame end, treats link changes as damage, and keeps existing link-free bytes
+  unchanged; unsupported terminals receive identical plain-text layout. Docs-site guides, JSDoc,
+  generated surfaces, and the `foundations/hyperlinks` kitchen-sink story cover the capability.
+
 - **Explicit text width policy, emoji width capability, and bounded text measurement caches
   (`@jsvision/core` + `@jsvision/ui`).** `@jsvision/core` adds `TextWidthPolicy`,
   `ResolvedTextWidthPolicy`, `EmojiWidthMode`, and `resolveTextWidthPolicy()`; `charWidth`,

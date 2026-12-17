@@ -162,6 +162,51 @@ The laboratory's objective is to connect the abstract units to visible buffer ev
 button to cycle all samples. The status names the action source so mouse and keyboard behavior are
 equally observable.
 
+## Linked text cells (OSC 8)
+
+Cells and styles can carry an optional `link` URL alongside their glyph and colors. Existing
+`ScreenBuffer` writers (`set`, `text`, `fillRect`, `box`) and `DrawContext` style-bearing writers
+apply the link without changing geometry; wide glyphs store the same link on their lead and
+continuation cells, and plain rewrites or blanked orphan repairs clear stale links.
+
+```ts
+import { View } from '@jsvision/ui';
+import type { DrawContext } from '@jsvision/ui';
+
+class DocsLink extends View {
+  override draw(ctx: DrawContext): void {
+    const style = ctx.color('staticText');
+    ctx.text(0, 0, 'Open dashboard', { ...style, link: 'https://example.com/dashboard' });
+  }
+}
+```
+
+`serialize()` emits coalesced OSC 8 open/close transitions only when `caps.osc.hyperlink8` is true
+and closes links before style resets and frame end; unsupported terminals receive the same plain
+text and layout with no OSC 8 frames. Link changes count as visual damage, so edits repaint only the
+changed cells.
+
+```ts
+import { ScreenBuffer, serialize, resolveCapabilities } from '@jsvision/core';
+
+const caps = resolveCapabilities().profile;
+const buffer = new ScreenBuffer(24, 1, { fg: 'default', bg: 'default' });
+buffer.text(0, 0, 'Docs', {
+  fg: 'brightBlue',
+  bg: 'default',
+  link: 'https://example.com/docs',
+});
+process.stdout.write(serialize(buffer, null, { caps }));
+```
+
+URLs pass through `sanitizeHyperlinkUrl()` at the write boundary (and again before emission):
+terminal controls are stripped, whitespace/control remnants are rejected, and only absolute
+`http:`, `https:`, and `mailto:` URLs are accepted. Invalid or non-string values degrade to plain
+text instead of throwing, so untrusted metadata cannot inject escape sequences or break layout.
+The standalone `hyperlink(text, url, caps)` helper uses the same validation when wrapping plain
+strings. See [Displaying untrusted text safely](/guide/untrusted-text) for the wider sanitization
+boundary.
+
 ## Wrapping and clipping
 
 `wrapText()` is the same word-wrap used by the `Text` component. It counts display cells in whole
