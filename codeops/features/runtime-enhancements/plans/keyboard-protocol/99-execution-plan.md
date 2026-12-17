@@ -2,8 +2,9 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 03:35
+> **Last Updated**: 2026-12-17 13:00
 > **Progress**: 0/14 tasks (0%)
+> **Preflight**: Refined 2026-12-17 — see [00-preflight-report.md](00-preflight-report.md)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -15,7 +16,10 @@ option/modes/restore/app wiring, then capability probe/table truth and docs/gene
 
 Mark the active task `[~]`/`[x]` only after its stated verification using the CodeOps plan marker
 tool; resume first `[~]` then `[ ]`. Every phase follows spec tests → red → implement → green →
-implementation tests → verify. Never alter immutable spec expectations to match code.
+implementation tests → verify. Never alter immutable spec expectations to match code; the only
+exceptions are the two requirements-driven oracle amendments recorded in 07
+(`input-function-keys.spec.test.ts` `99999u` printable scalar; `capability-detect.spec.test.ts`
+ST-11 iTerm keyboard reason `'table'`), with all other component spec expectations intact.
 
 ## Phase summary
 
@@ -31,31 +35,38 @@ implementation tests → verify. Never alter immutable spec expectations to matc
 > **Phase baseline tree**: recorded by exec-plan at phase start
 > **Reasoning**: xhigh — untrusted escape-sequence parser and modifier/key mapping
 > **Expected modification set**: `packages/core/src/engine/input/keys.ts`, `decoder.ts` (and small
-> internal input module if needed), new core decoder specs/impl tests
+> internal input module if needed), explicit requirements-driven amendment to
+> `packages/core/test/input-function-keys.spec.test.ts` (`99999u` printable scalar), new core
+> decoder specs/impl tests
 
 **Reference**: 03-02 · ST-4, ST-5 · Plan AR-04, AR-08
 
 ### Step 1.1: Specification tests
 
-- [ ] 1.1.1 `[spec-author]` Add `packages/core/test/keyboard-decoder.spec.test.ts` covering ST-4/ST-5:
-  Kitty CSI-u matrix, printable/named mapping, functional F1–F12, xterm `27;mod;code~` and CSI-u
-  forms, keymap chord lookup, strict drop rules, chunk carry, query-reply demux, and legacy
-  regression cases.
+- [ ] 1.1.1 `[spec-author]` Amend the recorded `input-function-keys.spec.test.ts` `99999u` case to
+  expect printable U+1869F (keep `57364:2u`/`57364;2;3u` drops), then add
+  `packages/core/test/keyboard-decoder.spec.test.ts` covering ST-4/ST-5: Kitty CSI-u matrix,
+  printable/named mapping incl. astral scalar, valid colon alternate/text validation/ignore,
+  functional F1–F12, xterm `27;mod;code~` and CSI-u forms, keymap chord lookup, strict drop rules
+  (invalid/control colon/text, modifier/event bits, unmapped PUA), parameterized SS3 whole-drop,
+  chunk carry, query-reply demux with kinds, and legacy regression cases.
 - [ ] 1.1.2 Run focused core decoder specs and record expected red failures before production
   changes.
 
 ### Step 1.2: Implementation
 
-- [ ] 1.2.1 Implement exact CSI-u/xterm modified-key parsing, mapping helpers, modifier/event/subparam
-  filtering, and drop/resync behavior in `packages/core/src/engine/input/keys.ts`/`decoder.ts`
-  while preserving legacy decoder paths and query reply priority; keep files under size thresholds
-  (extract a small internal module if needed).
+- [ ] 1.2.1 Implement exact CSI-u/xterm modified-key parsing with colon alternate/text validation,
+  printable scalar mapping incl. astral, mapping helpers, modifier/event/subparam filtering,
+  parameterized SS3 whole-drop, and drop/resync behavior in
+  `packages/core/src/engine/input/keys.ts`/`decoder.ts` while preserving legacy decoder paths and
+  query reply priority; keep files under size thresholds (extract a small internal module if
+  needed).
 
 ### Step 1.3: Green, implementation tests, and verification
 
 - [ ] 1.3.1 Turn Phase 1 specs green; add `packages/core/test/keyboard-decoder.impl.test.ts` for
-  hostile/fuzz/overflow/colon/chunk-split/resync cases; run core typecheck/test/check:docs and
-  `yarn verify:local`.
+  hostile/fuzz/overflow/colon/text/SS3-leak/chunk-split/resync cases; run core
+  typecheck/test/check:docs and `yarn verify:local`.
 
 **Deliverable**: Pure input decoder supporting Kitty/xterm enhanced sequences with strict
 filtering and unchanged legacy behavior.
@@ -83,13 +94,15 @@ filtering and unchanged legacy behavior.
 
 ### Step 2.2: Implementation
 
-- [ ] 2.2.1 Export `KeyboardProtocolMode`, add `keyboardProtocol` to `HostOptions` with resolution
-  helper and JSDoc/examples; add Kitty/modifyOtherKeys sequences to `modes.ts` in ordered
-  enter/leave position; thread resolved selection through `Host.start`, `createRestore`, and signal
-  resume/suspend/stop paths.
+- [ ] 2.2.1 Export `KeyboardProtocolMode`, add `keyboardProtocol` to `HostOptions`; pin internal
+  `ResolvedKeyboardProtocol`/`ModeOptions.keyboardProtocol`/`RestoreContext.keyboardProtocol` and
+  `resolveKeyboardProtocol(caps, requested)` in `host/modes.ts`; add Kitty/modifyOtherKeys sequences
+  in ordered enter/leave position (direct calls default null); resolve once from original caps and
+  thread the same selection through `Host.start` enter/leave strings, `createRestore`, and signal
+  resume/suspend/stop paths; add core-only JSDoc example.
 - [ ] 2.2.2 Add `keyboardProtocol` to `ApplicationOptions`/`RunContext`, forward through
-  `runApplication` to `createHost`, export the type/JSDoc example from UI entry; preserve default
-  off and existing API signatures.
+  `runApplication` to `createHost`, re-export type and add UI JSDoc example from UI entry; preserve
+  default off and existing API signatures.
 
 ### Step 2.3: Green, implementation tests, and verification
 
@@ -107,33 +120,43 @@ restore across host/application paths.
 
 > **Phase baseline tree**: recorded by exec-plan at phase start
 > **Reasoning**: high — protocol reply parsing, terminal support claims, and public docs accuracy
+> **Precondition**: complete and verify the `unicode-text` plan (RD-02) before documenting
+> `unicode.widthMode` consumption / `unicode.emoji` advisory truth; describe shipped behavior only.
 > **Expected modification set**: core `capability/table.ts`, `query.ts`, `responses.ts`, `profile.ts`,
-> `index.ts`; docs-site guides; CHANGELOG; generated API/skill surfaces; capability specs/impl tests
+> `index.ts`; `input/events.ts` (`QueryResponse.kind`); explicit requirements-driven amendment to
+> `packages/core/test/capability-detect.spec.test.ts` ST-11; docs-site guides + affected guide tests;
+> CHANGELOG; generated API/skill surfaces; capability specs/impl tests
 
 **Reference**: 03-03 · ST-6..ST-8 · Plan AR-05, AR-06
 
 ### Step 3.1: Specification tests
 
-- [ ] 3.1.1 `[spec-author]` Add `packages/core/test/keyboard-capability.spec.test.ts` covering
-  ST-6–ST-8: query requests `CSI ? u`/`CSI ? 4 m`, reply parsing/hint merge with sync2026,
-  timeout/cap/passthrough/security, verified terminal table entries/precedence, and narrow contract
+- [ ] 3.1.1 `[spec-author]` Update the recorded `capability-detect.spec.test.ts` ST-11 iTerm
+  `reasons.keyboard` expectation to `'table'`, then add
+  `packages/core/test/keyboard-capability.spec.test.ts` covering ST-6–ST-8: query requests
+  `CSI ? u`/`CSI ? 4 m`, bounded reply parsing/kinds (`kitty-flags`/`xtqmodkeys`)/hint merge with
+  sync2026 (including value 0 supported, 65535/out-of-range/malformed rejected),
+  timeout/cap/passthrough/security, verified table entries/caveats/precedence, and narrow contract
   assertions for docs/API availability updated in Step 3.2.
 - [ ] 3.1.2 Run focused capability specs and record expected red failures before production
   changes.
 
 ### Step 3.2: Implementation and documentation
 
-- [ ] 3.2.1 Add keyboard query sequences and exact reply grammars/hints merge in
-  `capability/query.ts`/`responses.ts`; add verified WezTerm/Ghostty/Windows Terminal/VS Code/iTerm2/
-  Alacritty table updates and precedence; update `KeyboardCaps`/`UnicodeCaps` JSDoc truth.
-- [ ] 3.2.2 Update `keyboard-and-clipboard.md`/`terminal-capabilities.md`, public JSDoc/examples,
-  CHANGELOG, and regenerate API/skill surfaces (`yarn docs:api`, `yarn skill:api`).
+- [ ] 3.2.1 Add keyboard query sequences and exact bounded reply grammars/kinds/hints merge in
+  `capability/query.ts`/`responses.ts`/`input/events.ts`; add evidence-backed
+  WezTerm/Ghostty/Windows Terminal/VS Code/iTerm2/Alacritty table updates/caveats and precedence;
+  update `KeyboardCaps`/`UnicodeCaps` JSDoc truth per the verified RD-02 state (no width-model
+  override claim).
+- [ ] 3.2.2 Update `keyboard-and-clipboard.md`/`terminal-capabilities.md` (+ affected guide tests),
+  public JSDoc/examples, CHANGELOG, and regenerate API/skill surfaces (`yarn docs:api`,
+  `yarn skill:api`).
 
 ### Step 3.3: Green, implementation tests, and verification
 
 - [ ] 3.3.1 Turn Phase 3 specs green; add `packages/core/test/keyboard-capability.impl.test.ts` for
-  malformed/duplicate/mixed reply and table-precedence edges; run focused core/ui/docs/skill checks
-  and `yarn verify:local`; revise and complete quality review.
+  malformed/duplicate/mixed reply, value-bound/query-kind, and table-precedence edges; run focused
+  core/ui/docs/skill checks and `yarn verify:local`; revise and complete quality review.
 
 **Deliverable**: Verified keyboard capability probing/table entries, truthful capability docs, and
 synchronized generated surfaces.
@@ -147,15 +170,19 @@ Phase 1 decoder grammar
     ↓
 Phase 2 option/modes/restore/app
     ↓
-Phase 3 capability/docs closure
+Phase 3 capability/docs closure (requires unicode-text/RD-02 complete for widthMode/emoji truth)
 ```
 
 ## Success Criteria
 
 1. All 14 tasks completed in specification-first order with evidence.
-2. RD-03 acceptance criteria pass; existing default-off/legacy tests remain green.
-3. Enhanced sequences decode correctly; unsupported/malformed sequences drop safely; restore works
-   on all exit/suspend paths.
-4. Probe/table entries verified and tested; capability docs state support vs activation and field
-   truth; generated API/skill synchronized.
+2. RD-03 acceptance criteria pass; existing default-off/legacy tests remain green except the two
+   explicitly recorded requirements-driven spec oracle amendments (`99999u` printable scalar;
+   iTerm `reasons.keyboard === 'table'`).
+3. Enhanced sequences decode correctly (validated colon/text, printable scalars incl. astral);
+   unsupported/malformed/control/parameterized-SS3 sequences drop whole without leaking keys;
+   restore works on all exit/suspend paths.
+4. Probe/table entries have bounded reply validation, named kinds, cited evidence/config/version
+   caveats, and tests; capability docs state support vs activation, RD-02 field truth (after
+   unicode-text), and generated API/skill synchronization.
 5. Focused checks and `yarn verify:local` pass; CI owns authoritative `yarn verify`.

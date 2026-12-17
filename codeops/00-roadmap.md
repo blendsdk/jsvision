@@ -15,7 +15,7 @@
 |---------|---------|---------------|----------|--------|--------------|
 | bun-runtime | [→](features/bun-runtime/00-roadmap.md) | RD-01 ✏️ drafted (Bun runtime support & self-contained executables) | 0/1 RDs | ⬜ | 2026-07-03 |
 | docs-website | [→](features/docs-website/00-roadmap.md) | RD-01/02/03/06 ✅ Done · RD-05 🔄 executing (187/193 tasks) · RD-08 🔄 executing (246/246 Guide tasks complete; separate Reference/trust planning remains) · RD-04/07/09/10 ✏️ drafted | 4/10 RDs | 🔄 | 2026-07-30 |
-| runtime-enhancements | [→](features/runtime-enhancements/00-roadmap.md) | RD-01 ✅ Done (render pipeline) · RD-02 🔬 Plan Preflighted (Unicode text) · RD-03 📋 Plan Created (keyboard protocol & capability truth) | 1/3 RDs | ⬜ | 2026-12-17 |
+| runtime-enhancements | [→](features/runtime-enhancements/00-roadmap.md) | RD-01 ✅ Done (render pipeline) · RD-02 🔬 Plan Preflighted (Unicode text) · RD-03 🔬 Plan Preflighted (keyboard protocol & capability truth) | 1/3 RDs | ⬜ | 2026-12-17 |
 
 ## Archived
 

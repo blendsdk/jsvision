@@ -74,11 +74,12 @@ const app = createApplication({ keyboardProtocol: 'auto' });
 
 | Decision | Outcome |
 |---|---|
-| Activation | Explicit `keyboardProtocol?'off'|'auto'`, default `'off'`; auto selects Kitty then modifyOtherKeys |
+| Activation | Explicit `keyboardProtocol?: 'off' \| 'auto'`, default `'off'`; auto selects Kitty then modifyOtherKeys |
 | Enabled Kitty flags | Flag 1 (disambiguate) only via push/pop stack; no event/alternate-key/all/text flags |
 | xterm protocol | modifyOtherKeys level 2; accept both `CSI 27;mod;code~` and `CSI u` forms |
-| Decoder filtering | Shift/alt/ctrl only; press events only; malformed/unsupported sequences dropped safely |
-| Capability truth | Live probe parses keyboard replies/hints; verified table additions; docs state support vs activation |
+| Decoder filtering | Shift/alt/ctrl only; press events only; strict colon/text field validation; valid printable scalars accepted (including astral); malformed/unsupported/PUA-unmapped and parameterized SS3 sequences consumed/dropped safely without leaked keys |
+| Capability truth | Live probe parses bounded keyboard replies/hints with named query kinds; verified table additions carry cited evidence and version/config caveats; docs state support vs activation and RD-02 widthMode/emoji truth (Phase 3 depends on unicode-text plan) |
+| Test oracles | Existing component/default-off oracles stay valid; the requirements-driven updates to `input-function-keys.spec.test.ts` (`CSI 99999u` printable scalar) and `capability-detect.spec.test.ts` ST-11 (`reasons.keyboard === 'table'` for iTerm.app) are explicit plan amendments |
 
 ## Specialist Agents
 
@@ -89,10 +90,16 @@ by core fuzz/hardening, capability, host, and UI keymap tests. Evidence:
 
 ## Related Files
 
-- `packages/core/src/engine/input/keys.ts`, `decoder.ts`
+- `packages/core/src/engine/input/keys.ts`, `decoder.ts`, `events.ts`
 - `packages/core/src/engine/host/types.ts`, `modes.ts`, `host.ts`, `restore.ts`, `signals.ts`
 - `packages/core/src/engine/capability/table.ts`, `query.ts`, `responses.ts`, `profile.ts`, `index.ts`
 - `packages/core/src/engine/index.ts`
 - `packages/ui/src/app/application.ts`, `run.ts`, `index.ts`
-- `packages/docs-site/guide/keyboard-and-clipboard.md`, `terminal-capabilities.md`
+- `packages/docs-site/guide/keyboard-and-clipboard.md`, `terminal-capabilities.md`, and guide
+  tests/specs affected by the updated truthful copy (e.g.
+  `packages/docs-site/test/keyboard-and-clipboard-guide.spec.test.ts`,
+  `terminal-capabilities-guide.spec.test.ts`)
+- Existing requirements-driven oracle amendments:
+  `packages/core/test/input-function-keys.spec.test.ts`,
+  `packages/core/test/capability-detect.spec.test.ts` (ST-11)
 - New test files under `packages/core/test` and `packages/ui/test` (see 07)
