@@ -248,6 +248,7 @@ export function makeDrawContext(
  * @param caps The active capabilities.
  * @param revealAccelerators Whether accelerators are revealed for this view.
  * @param mask The write-mask rect list, or `null` for unmasked painting.
+ * @param onBoundaryCross Optional callback invoked when a width-2 write straddles the mask edge.
  * @returns A clipped `DrawContext` honoring the optional write mask.
  */
 export function makeMaskedDrawContext(

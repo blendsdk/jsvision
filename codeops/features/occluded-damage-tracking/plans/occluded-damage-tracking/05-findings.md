@@ -15,6 +15,8 @@
 | PE-001 | 1 | MAJOR | `src/view/draw-context.ts`, `src/view/compose.ts` | fixed — masked fills walk per-row mask intervals; glyph/shadow writes reject or restrict to mask spans; disjoint-mask cell-work spec asserts bounded `ScreenBuffer.get` calls |
 | PE-002 | 1 | MINOR | `src/view/compose.ts` | fixed — replay selection avoids per-item `filter` allocations; geometry scan O(timeline × regions) remains accepted bookkeeping |
 | PE-003 | 1 | MINOR | `test/view.occluded-damage*.test.ts` | fixed — non-crossing adjacent caster expectations tightened to 0; crossing-owner replay count and disjoint-mask cell-work specs added |
+| RV-R-001 | 1 (re-review) | MINOR | `docs-site/guide/writing-your-own-widget.md`, `src/view/render-root.ts` | fixed — qualified bounded-replay wording and documented wide-pair boundary fallback; completed internal JSDoc for `replayDirtyFrame`/`makeMaskedDrawContext` |
+| CI-001 | 2 | MAJOR | `src/view/draw-context.ts`, `packages/datagrid/src/*` | fixed — compile shipped JSDoc examples (removed non-public example, corrected 4 datagrid internal examples); docs-site unit 146 files / 1800 tests and jsdoc-examples 12/12 green |
 
 ## Review evidence
 
@@ -24,4 +26,14 @@
 
 ## Scoped re-review
 
-_(recorded after the fix diff is verified)_
+- Verdict: `FIXED` — all Phase 1 findings RV-001–RV-004 and PE-001–PE-003 resolved; no new
+  critical/major issues.
+- New minor `RV-R-001` (bounded-replay docs wording) fixed in the follow-up docs commit.
+- Notes confirmed boundary-crossing precedence/fallback, per-row mask span/tiling/orphan math,
+  union mask safety, tightened expectations, and spec-only correction commits.
+
+## CI watches
+
+| Commit | Phase | Started | State |
+|--------|-------|---------|-------|
+| bb91a3711e56288b41f69782c08850d5388aa450 | phase 1 | 2026-12-17T16:02:05Z | watching |

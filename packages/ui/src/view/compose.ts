@@ -408,8 +408,10 @@ function repaintSubtree(
  *
  * @returns `ok` when the frame replayed cleanly, `draw-failed` when a draw threw during replay (the
  *   next dirty frame must full-compose), `geometry-changed` when a dirty subtree moved child bounds
- *   during draw (the next dirty frame must full-compose to refresh cached geometry), or
- *   `inconsistent` when cache/timeline geometry does not match (the caller must full-compose now).
+ *   during draw (the next dirty frame must full-compose to refresh cached geometry),
+ *   `boundary-crossing` when a width-2 write straddled a mask boundary (the caller must
+ *   full-compose immediately), or `inconsistent` when cache/timeline geometry does not match (the
+ *   caller must full-compose now).
  */
 export function replayDirtyFrame(
   buffer: ScreenBuffer,

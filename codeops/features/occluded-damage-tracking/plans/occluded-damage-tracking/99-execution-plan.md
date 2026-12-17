@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 16:51
-> **Progress**: 8/11 tasks (73%)
+> **Last Updated**: 2026-12-17 17:07
+> **Progress**: 11/12 tasks (92%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -22,9 +22,9 @@ documentation updates, and recorded measurements.
 | Phase | Title | Tasks |
 | ----- | ----- | ----- |
 | 1 | Paint timeline replay and masked writes | 8 |
-| 2 | Documentation, measurements, and final verification | 3 |
+| 2 | Documentation, measurements, and final verification | 4 |
 
-**Total: 11 tasks across 2 phases** (no fabricated hour estimates — scope is bounded by the
+**Total: 12 tasks across 2 phases** (no fabricated hour estimates — scope is bounded by the
 task-size criteria in [quality-checklist.md](quality-checklist.md))
 
 > **⚠️ EXECUTION RULE — APPLIES TO EVERY AGENT EXECUTING THIS PLAN:**
@@ -104,9 +104,10 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Reference**: AR-08, AR-10, AR-12
 **Objective**: Update stale shipped docs/changelog, record before/after measurements, and run final gates.
 
-- [ ] 2.1.1 Update stale `render-root.ts` module/interface JSDoc, the widget-guide `invalidate()`/partial-repaint contract paragraph, and the root `CHANGELOG.md` Unreleased entry; run `yarn workspace @jsvision/ui check:docs` and the focused docs-site guide tests (`test/writing-your-own-widget-guide.spec.test.ts`, `test/writing-your-own-widget-guide.impl.test.ts`) and docs-site typecheck. (gh:215)
-- [ ] 2.1.2 Run the multi-window desktop benchmark per AR-08 (120×40 truecolor, 16 overlapping windows × 12 content views = 209 views, covered background edit; temporary script under `$CODEOPS_TMPDIR`); use the before capture already recorded on baseline `7f4f2ec96` before implementation edits and the after capture on the implemented tree; record viewport/caps/fixture/command/revision/numbers and cleanup in `06-execution-evidence.md`, delete the temporary script, and run serial `yarn perf:check`. (gh:215)
+- [x] 2.1.1 Update stale `render-root.ts` module/interface JSDoc, the widget-guide `invalidate()`/partial-repaint contract paragraph, and the root `CHANGELOG.md` Unreleased entry; run `yarn workspace @jsvision/ui check:docs` and the focused docs-site guide tests (`test/writing-your-own-widget-guide.spec.test.ts`, `test/writing-your-own-widget-guide.impl.test.ts`) and docs-site typecheck. (gh:215) ✅ (completed: 2026-12-17 17:03; docs/guide/changelog checks and before/after evidence recorded)
+- [x] 2.1.2 Run the multi-window desktop benchmark per AR-08 (120×40 truecolor, 16 overlapping windows × 12 content views = 209 views, covered background edit; temporary script under `$CODEOPS_TMPDIR`); use the before capture already recorded on baseline `7f4f2ec96` before implementation edits and the after capture on the implemented tree; record viewport/caps/fixture/command/revision/numbers and cleanup in `06-execution-evidence.md`, delete the temporary script, and run serial `yarn perf:check`. (gh:215) ✅ (completed: 2026-12-17 17:03; docs/guide/changelog checks and before/after evidence recorded)
 - [ ] 2.1.3 Run final `yarn workspace @jsvision/ui test`, `yarn workspace @jsvision/ui typecheck`, `yarn workspace @jsvision/ui check:docs`, and `yarn verify:local`; review the diff for dead code, unintended public API changes, and CodeOps-ID comment leaks; record final evidence. (gh:215)
+- [x] 2.1.4 Fix CI: @jsvision/docs-site#test — compile shipped JSDoc examples after CI red on the pushed code SHA; rerun docs-site jsdoc-examples/unit checks and verify:local. (gh:215) ✅ (completed: 2026-12-17 17:07; docs-site jsdoc 12/12, unit 146/1800, check:docs, verify:local)
 
 **Deliverables**:
 - Updated renderer module docs, widget guide contract, and root Unreleased changelog

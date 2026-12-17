@@ -36,7 +36,8 @@ const BLANK = { fg: 'default', bg: 'default' } as const;
  * Dirty frames replay only the paint operations intersecting the changed views' clip regions, in
  * z-order (including shadows and overlays above or below them), so a partly covered view repaints
  * without recomposing the whole tree. Layout, theme, capability, reveal, and visibility changes
- * still recompose the full tree.
+ * still recompose the full tree, as does a frame that must restore a wide glyph pair across a
+ * damage-region boundary.
  */
 export interface RenderRoot {
   /** Mount a view tree: wire its scopes, run the first layout, and compose the first frame. */
