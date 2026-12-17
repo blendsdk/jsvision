@@ -42,8 +42,10 @@ export interface UnicodeCaps {
    */
   readonly widthMode: 'wcwidth' | 'ambiguous-wide';
   /**
-   * Advisory detected emoji-width metadata. It is exposed for policy and diagnostics but is not
-   * consumed by the renderer, which measures clusters by grapheme width and `widthMode`.
+   * Emoji-presentation width policy consumed by JSVision's shared text-width policy. `'narrow'`
+   * measures emoji-presentation clusters as one cell; `'wide'` and `'unknown'` measure them as two
+   * cells (the wide-compatible fallback). No live probe infers emoji width: refine it through
+   * capability overrides or pass a caller `TextWidthPolicy`.
    */
   readonly emoji: 'narrow' | 'wide' | 'unknown';
 }

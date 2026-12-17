@@ -98,10 +98,10 @@ charWidth(0x00a1, 'ambiguous-wide'); // 2
 ```
 
 `'ambiguous-wide'` changes East Asian Ambiguous code points from one cell to two. Pass a terminal's
-resolved `unicode.widthMode` to `charWidth()`, `stringWidth()`, `wrapText()`, or a layout context;
-`RenderRoot` and `DrawContext` propagate `caps.unicode.widthMode` through the UI, and
-`@jsvision/datagrid` and `@jsvision/code-editor` synchronize their measurement and projection
-geometry from the active capabilities, while standalone helpers default to `'wcwidth'`.
+resolved `caps.unicode` (or an explicit `TextWidthPolicy` combining `widthMode` and `emoji`) to
+`charWidth()`, `stringWidth()`, `wrapText()`, or a layout context; `RenderRoot` and `DrawContext`
+propagate it through the UI, and specialist packages synchronize their width-mode measurement
+geometry. Standalone helpers default to `'wcwidth'` with wide-compatible `'unknown'` emoji.
 
 ## Code points, graphemes, and cells
 
@@ -322,6 +322,20 @@ The probe is best-effort and host-owned. A silent or non-TTY environment cannot 
 answer. `JSVISION_ASCII` forces fully degraded chrome and skips the probe. Treat the resulting
 capability and its reason as evidence; do not present a probe result as a universal terminal
 guarantee.
+
+### Emoji width policy and reusable measurement
+
+`TextWidthPolicy` adds emoji-presentation width to the same contract:
+`{ widthMode: 'wcwidth', emoji: 'narrow' }` measures emoji-presentation clusters as one cell,
+while `'wide'` and `'unknown'` keep the wide-compatible two-cell result. `caps.unicode` is
+structurally a policy, so `stringWidth('👨‍👩‍👧', caps.unicode)` and
+`new ScreenBuffer(..., caps.unicode)` agree with `RenderRoot`, `DrawContext`, and layout
+measurement. No live probe infers emoji width; resolve it through the existing override/table
+layers or pass a policy, and treat `'unknown'` as a conservative wide-compatible fallback. Repeated
+non-ASCII segmentation and measurement reuse bounded deterministic caches so measuring the same
+label again does not re-segment it and results never change. Specialist package geometry keeps its
+existing width-mode contract, so an explicit narrow override applies to core/UI rendering and
+measurement.
 
 ### Serialization preserves cell footprints
 

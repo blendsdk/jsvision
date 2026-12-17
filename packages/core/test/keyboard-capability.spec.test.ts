@@ -203,13 +203,14 @@ test('ST-8: shipped guides and generated API/skill surfaces state the verified c
   expect(capabilitiesGuide).toMatch(/Windows Terminal[\s\S]{0,250}1\.25/);
   expect(capabilitiesGuide).toMatch(/(?:VS Code|xterm\.js)[\s\S]{0,250}6\.0/);
   expect(capabilitiesGuide).toMatch(/widthMode[\s\S]{0,300}(?:consumed|measurement|layout|render)/i);
-  expect(capabilitiesGuide).toMatch(/emoji[\s\S]{0,300}advisory/i);
+  expect(capabilitiesGuide).toMatch(/emoji[\s\S]{0,300}(?:TextWidthPolicy|narrow|wide|unknown)/i);
+  expect(capabilitiesGuide).toMatch(/no live emoji-width probe/i);
   expect(capabilitiesGuide).not.toMatch(/width models/i);
 
   const profileSource = readFileSync(new URL('../src/engine/capability/profile.ts', import.meta.url), 'utf8');
   expect(profileSource).toMatch(/Cluster-width policy consumed[\s\S]{0,200}rendering controls/);
   expect(profileSource).toMatch(
-    /Advisory detected emoji-width metadata[\s\S]{0,250}not[\s\S]{0,30}consumed by the renderer/,
+    /Emoji-presentation width policy consumed[\s\S]{0,300}(?:narrow|wide|unknown)/,
   );
   expect(profileSource).toMatch(
     /not whether the host enabled a protocol[\s\S]{0,600}enable_kitty_keyboard=true[\s\S]{0,400}Windows Terminal Kitty support is 1\.25\+[\s\S]{0,400}iTerm2 is approximately 3\.5\+[\s\S]{0,400}Alacritty is 0\.13\+/,

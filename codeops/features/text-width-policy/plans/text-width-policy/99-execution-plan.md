@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 18:10
-> **Progress**: 16/19 tasks (84%)
+> **Last Updated**: 2026-12-17 18:33
+> **Progress**: 17/19 tasks (89%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -140,7 +140,7 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 
 ## Phase 3: Documentation, benchmark evidence, generated surfaces, final verification
 
-> **Phase baseline tree**: _(recorded by exec-plan at phase start)_
+> **Phase baseline tree**: 84b46e76f2063702d357ff146ff9542c1553394f
 > **Lenses**: maintainability, standards, correctness, api-surface, perf
 > **Reasoning**: high — superseded docs/oracles, generated surfaces, benchmark evidence, and final gates
 > **Expected modification set**: `packages/core/src/engine/capability/{profile,defaults,table}.ts`, `packages/docs-site/guide/{terminal-capabilities,text-unicode-and-cells}.md`, `packages/docs-site/test/terminal-capabilities-guide-contract.spec.test.ts`, `packages/core/test/keyboard-capability.spec.test.ts`, `CHANGELOG.md`, generated `tools/jsvision-skill/references/api/` and `packages/docs-site/api/` outputs, `codeops/features/text-width-policy/plans/text-width-policy/06-execution-evidence.md`, `codeops/features/text-width-policy/plans/text-width-policy/05-findings.md`, `codeops/file-size-decisions.md`
@@ -150,7 +150,7 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Reference**: `03-01-core-text-width-policy.md` §Public exports and documentation · `03-02-ui-policy-propagation.md` §Compatibility and specialist boundary · AR-08–AR-10
 **Objective**: Make capability docs/oracles truthful, record reproducible benchmark evidence, refresh generated surfaces, and run final verification.
 
-- [ ] 3.1.1 Update `capability/{profile,defaults,table}.ts` JSDoc/comments and `guide/{terminal-capabilities,text-unicode-and-cells}.md` for narrow/wide/unknown semantics, no-probe resolution, and narrow scope boundary; update `CHANGELOG.md` Unreleased entry; deliberately update requirements-superseded assertions in `packages/core/test/keyboard-capability.spec.test.ts` and `packages/docs-site/test/terminal-capabilities-guide-contract.spec.test.ts`; run focused docs-site tests and affected `check:docs`. (gh:212)
+- [x] 3.1.1 Update `capability/{profile,defaults,table}.ts` JSDoc/comments and `guide/{terminal-capabilities,text-unicode-and-cells}.md` for narrow/wide/unknown semantics, no-probe resolution, and narrow scope boundary; update `CHANGELOG.md` Unreleased entry; deliberately update requirements-superseded assertions in `packages/core/test/keyboard-capability.spec.test.ts` and `packages/docs-site/test/terminal-capabilities-guide-contract.spec.test.ts`; run focused docs-site tests and affected `check:docs`. (gh:212) ✅ (completed: 2026-12-17 18:33; docs/oracles updated; 37 docs tests, 7 core capability tests, check:docs pass)
 - [ ] 3.1.2 Run the AR-09 benchmark scenarios on the implemented tree with the temporary script under `$CODEOPS_TMPDIR` (before capture recorded on baseline `b371294c8`), record fixture/command/revisions/numbers and determinism notes in `06-execution-evidence.md`, delete the temporary script, and run serial `yarn perf:check`. (gh:212)
 - [ ] 3.1.3 Refresh generated public API/skill surfaces for changed exports (`yarn skill:api`; `yarn workspace @jsvision/docs-site docs:api` if generated API docs are tracked), run focused core/UI/docs checks and `yarn verify:local`, review the diff for dead code/unintended API changes/plan-reference leaks, and record final evidence in `06-execution-evidence.md` + `05-findings.md`. (gh:212)
 

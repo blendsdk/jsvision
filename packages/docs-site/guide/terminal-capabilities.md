@@ -356,10 +356,24 @@ always remain as the fallback for required actions.
 `unicode.utf8` controls encoding support. `unicode.widthMode` is consumed by JSVision's grapheme
 measurement, layout, cells, rendering controls, `EditableDataGrid` column/popup geometry, and
 `CodeEditor` document/projection/presentation geometry: `'wcwidth'` treats East-Asian Ambiguous
-characters as one cell, while `'ambiguous-wide'` treats them as two. `unicode.emoji` is advisory
-metadata (`'narrow'`, `'wide'`, or `'unknown'`) that the renderer does not consume; width behavior
-comes from `unicode.widthMode` and grapheme segmentation evidence. “Unknown” emoji width is
-evidence to avoid fragile wide glyphs or measure in a supported host, not permission to guess.
+characters as one cell, while `'ambiguous-wide'` treats them as two. `unicode.emoji` selects
+emoji-presentation width through the shared `TextWidthPolicy`: `'narrow'` measures
+emoji-presentation clusters as one cell, while `'wide'` and `'unknown'` preserve the
+wide-compatible two-cell behavior. Core text/render helpers, `ScreenBuffer`, layout measurement,
+`DrawContext`, `Surface`, and UI controls consume the policy; pass `caps.unicode` or an explicit
+policy to `stringWidth()`/`wrapText()`/a buffer. Resolution uses the existing
+override/environment/table/runtime layers and adds no live emoji-width probe; `'unknown'` falls
+back conservatively to wide behavior, and a host that knows its terminal is narrow should set an
+explicit override or pass a caller policy. `@jsvision/datagrid` and `@jsvision/code-editor`
+geometry currently stay on their width-mode contract, so treat an explicit narrow override as
+core/UI policy scope until those packages adopt it.
+
+```ts
+import { resolveCapabilities, stringWidth } from '@jsvision/core';
+
+const caps = resolveCapabilities({ override: { unicode: { emoji: 'narrow' } } }).profile;
+stringWidth('👨‍👩‍👧', caps.unicode); // 1 — explicit narrow emoji policy
+```
 
 `fallbackGlyph()` maps supported box, block, and fallback-prone chrome glyphs such as `►` to an
 ASCII-safe alternative when the profile does not support them. It does not rewrite arbitrary

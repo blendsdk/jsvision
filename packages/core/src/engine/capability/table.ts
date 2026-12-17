@@ -9,9 +9,11 @@
  * environment and the conservative defaults.
  *
  * Values are conservative-but-known: probe-dependent nuances (emoji width, some
- * OSC notifications) stay at their defaults here and can be refined by a live
- * probe. `colorDepth` is intentionally omitted for the `xterm` family so the
- * env signal (`COLORTERM`/`TERM`) drives it; richer terminals assert their known depth.
+ * OSC notifications) stay at their conservative defaults here; emoji width can be
+ * refined through an explicit capability override or caller `TextWidthPolicy` (no
+ * live emoji-width probe is performed). `colorDepth` is intentionally omitted for
+ * the `xterm` family so the env signal (`COLORTERM`/`TERM`) drives it; richer
+ * terminals assert their known depth.
  * Keyboard booleans describe advertised support only; activation is the host option, and some
  * entries depend on terminal configuration/version (WezTerm default-off Kitty config, Windows
  * Terminal 1.25+, VS Code xterm.js 6.0+ for synchronized output, iTerm2 ~3.5+, Alacritty 0.13+).

@@ -215,7 +215,9 @@ describe('Terminal capabilities & portability course contract', () => {
     expect(source).toMatch(/iTerm2[\s\S]{0,200}3\.5/);
     expect(source).toMatch(/Alacritty[\s\S]{0,200}0\.13/);
     expect(source).toMatch(/widthMode[\s\S]{0,300}(?:consumed|measurement|layout|render)/i);
-    expect(source).toMatch(/emoji[\s\S]{0,250}advisory/i);
+    expect(source).toMatch(/emoji[\s\S]{0,300}(?:TextWidthPolicy|narrow|wide|unknown)/i);
+    expect(source).toMatch(/no live emoji-width probe/i);
+    expect(source).toMatch(/unknown[\s\S]{0,300}(?:wide-compatible|fallback)/i);
     expect(source).not.toMatch(/width models/i);
   });
 

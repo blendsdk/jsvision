@@ -11,6 +11,19 @@ the deprecation policy.
 
 ### Added
 
+- **Explicit text width policy, emoji width capability, and bounded text measurement caches
+  (`@jsvision/core` + `@jsvision/ui`).** `@jsvision/core` adds `TextWidthPolicy`,
+  `ResolvedTextWidthPolicy`, `EmojiWidthMode`, and `resolveTextWidthPolicy()`; `charWidth`,
+  `graphemeWidth`, and `stringWidth` accept a legacy `WidthMode` or policy object, and
+  `ScreenBuffer` gains policy-aware constructors/writes/overrides plus `setTextWidthPolicy()`.
+  `emoji: 'narrow'` measures emoji-presentation clusters as one cell while `'wide'`/`'unknown'`
+  preserve the wide-compatible two-cell behavior; `caps.unicode` now drives `RenderRoot`,
+  `DrawContext`, `Surface`, layout contexts, controls, and geometry helpers (reflowing when
+  `widthMode` or `emoji` changes). Repeated non-ASCII segmentation and measurement reuse bounded
+  deterministic LRU caches with strict input validation; default `wcwidth`/emoji behavior remains
+  compatible, and specialist package geometry keeps its existing width-mode contract.
+
+
 - **Active Unicode width mode propagated through `@jsvision/datagrid` and `@jsvision/code-editor`.**
   `EditableDataGrid` now tracks `caps.unicode.widthMode` from the render host and draw context for
   auto-width/autoFit/declared column sizing, frozen-panel geometry, headers, rows, footers, custom
