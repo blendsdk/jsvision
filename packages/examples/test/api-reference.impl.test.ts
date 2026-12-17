@@ -34,7 +34,7 @@ test('interface extraction preserves optional method markers', () => {
 
 test('generateApiDocs dedupes same-file re-exports while keeping distinct same-name declarations', () => {
   const fixtureDir = mkdtempSync(join(tmpdir(), 'jsvision-api-dedupe-'));
-  const write = (relative, content) => {
+  const write = (relative: string, content: string) => {
     const path = join(fixtureDir, relative);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content, 'utf8');
