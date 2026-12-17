@@ -1,16 +1,19 @@
 /**
- * Display width of a Unicode code point — the single source of width truth for the
- * renderer.
+ * Display width of a Unicode code point and the explicit text width policy shared by the text and
+ * rendering helpers.
  *
  * Widths follow the Unicode 15.1 East-Asian Width property: Wide/Fullwidth → 2,
  * Ambiguous → 2 only under `widthMode: 'ambiguous-wide'`, combining/format/zero-width → 0,
- * controls → 0, everything else → 1. The tables are generated from the pinned Unicode
+ * controls → 0, everything else → 1. A {@link TextWidthPolicy} also selects emoji-presentation
+ * width: `'narrow'` measures emoji presentation as 1 column while `'wide'` and `'unknown'`
+ * preserve the wide-compatible 2-column behavior. The tables are generated from the pinned Unicode
  * Character Database by a dev-only script and checked in under `engine/text/tables.ts`.
  *
- * Pure and capability-free: pass the terminal's `unicode.widthMode`.
+ * Pure and capability-free: pass the terminal's `unicode.widthMode`/`unicode.emoji` directly or a
+ * composed {@link TextWidthPolicy}.
  */
 
-import { AMBIGUOUS_RANGES, WIDE_RANGES, ZERO_WIDTH_RANGES } from '../text/tables.js';
+import { AMBIGUOUS_RANGES, EMOJI_PRESENTATION_RANGES, WIDE_RANGES, ZERO_WIDTH_RANGES } from '../text/tables.js';
 import type { CodePointRange } from '../text/tables.js';
 
 /**
@@ -19,6 +22,82 @@ import type { CodePointRange } from '../text/tables.js';
  * treats it as width 1.
  */
 export type WidthMode = 'wcwidth' | 'ambiguous-wide';
+
+/**
+ * Emoji-presentation width policy. `'narrow'` counts emoji-presentation clusters as one column,
+ * `'wide'` as two, and `'unknown'` is the conservative wide-compatible default that preserves the
+ * historical 2-column behavior.
+ */
+export type EmojiWidthMode = 'narrow' | 'wide' | 'unknown';
+
+/**
+ * Explicit text-width policy combining the East-Asian width mode with the emoji-presentation width
+ * policy. Both fields are optional; omitted or invalid runtime values normalize to `'wcwidth'` and
+ * `'unknown'`. Structured capability data (`caps.unicode`) is compatible with this shape.
+ *
+ * @example
+ * import { stringWidth, type TextWidthPolicy } from '@jsvision/core';
+ *
+ * const policy: TextWidthPolicy = { widthMode: 'wcwidth', emoji: 'narrow' };
+ * stringWidth('👨‍👩‍👧', policy); // 1 — narrow emoji policy
+ * stringWidth('👨‍👩‍👧');              // 2 — default width-compatible behavior
+ */
+export interface TextWidthPolicy {
+  /** Width-resolution mode for East-Asian Ambiguous code points; defaults to `'wcwidth'`. */
+  readonly widthMode?: WidthMode;
+  /** Emoji-presentation width policy; defaults to `'unknown'` (wide-compatible, 2 columns). */
+  readonly emoji?: EmojiWidthMode;
+}
+
+/** A normalized policy with both width fields resolved to concrete literals. */
+export interface ResolvedTextWidthPolicy {
+  /** Resolved width-resolution mode. */
+  readonly widthMode: WidthMode;
+  /** Resolved emoji-presentation width policy. */
+  readonly emoji: EmojiWidthMode;
+}
+
+/** Emoji modifiers (skin tones) U+1F3FB..U+1F3FF, treated as emoji presentation for narrow width. */
+const EMOJI_MODIFIER_START = 0x1f3fb;
+const EMOJI_MODIFIER_END = 0x1f3ff;
+
+/** True when a code point belongs to the emoji-presentation or emoji-modifier width family. */
+function isEmojiPresentationCodePoint(cp: number): boolean {
+  return (
+    inRanges(cp, EMOJI_PRESENTATION_RANGES) || (cp >= EMOJI_MODIFIER_START && cp <= EMOJI_MODIFIER_END)
+  );
+}
+
+/**
+ * Normalize a legacy width-mode string or a {@link TextWidthPolicy} object into concrete policy
+ * values. This function is total: omitted, null, non-string/non-object, or invalid field values
+ * fall back to `widthMode: 'wcwidth'` and `emoji: 'unknown'`. The returned object contains only
+ * primitive values, so later mutation of a caller-owned object cannot change it.
+ *
+ * @param policy A legacy `WidthMode` string, a policy object, or `undefined`.
+ * @returns The normalized `{ widthMode, emoji }` policy.
+ * @example
+ * import { resolveTextWidthPolicy } from '@jsvision/core';
+ *
+ * resolveTextWidthPolicy();                         // { widthMode: 'wcwidth', emoji: 'unknown' }
+ * resolveTextWidthPolicy('ambiguous-wide');         // { widthMode: 'ambiguous-wide', emoji: 'unknown' }
+ * resolveTextWidthPolicy({ emoji: 'narrow' });      // { widthMode: 'wcwidth', emoji: 'narrow' }
+ */
+export function resolveTextWidthPolicy(
+  policy?: WidthMode | TextWidthPolicy | null,
+): ResolvedTextWidthPolicy {
+  if (typeof policy === 'string') {
+    return { widthMode: policy === 'ambiguous-wide' ? 'ambiguous-wide' : 'wcwidth', emoji: 'unknown' };
+  }
+  if (typeof policy === 'object' && policy !== null) {
+    const candidate = policy as { widthMode?: unknown; emoji?: unknown };
+    const widthMode: WidthMode = candidate.widthMode === 'ambiguous-wide' ? 'ambiguous-wide' : 'wcwidth';
+    const emoji: EmojiWidthMode =
+      candidate.emoji === 'narrow' || candidate.emoji === 'wide' ? candidate.emoji : 'unknown';
+    return { widthMode, emoji };
+  }
+  return { widthMode: 'wcwidth', emoji: 'unknown' };
+}
 
 /**
  * True when `cp` falls inside one of the sorted, non-overlapping code-point ranges.
@@ -43,18 +122,38 @@ export function inRanges(cp: number, ranges: readonly CodePointRange[]): boolean
 }
 
 /**
- * Display width of a Unicode code point under strict Unicode 15.1 width tables.
+ * Display width of one code point under an already-normalized policy (package-internal hot path).
+ *
+ * @param codepoint The Unicode code point to measure.
+ * @param policy The normalized width policy.
+ * @returns 0, 1, or 2 terminal columns.
+ */
+export function charWidthResolved(codepoint: number, policy: ResolvedTextWidthPolicy): 0 | 1 | 2 {
+  // C0 (incl. NUL) and C1 controls have no advance.
+  if (codepoint < 0x20 || (codepoint >= 0x7f && codepoint < 0xa0)) return 0;
+  if (inRanges(codepoint, ZERO_WIDTH_RANGES)) return 0;
+  if (policy.emoji === 'narrow' && isEmojiPresentationCodePoint(codepoint)) return 1;
+  if (inRanges(codepoint, WIDE_RANGES)) return 2;
+  if (policy.widthMode === 'ambiguous-wide' && inRanges(codepoint, AMBIGUOUS_RANGES)) return 2;
+  return 1;
+}
+
+/**
+ * Display width of a Unicode code point under strict Unicode 15.1 width tables and an optional
+ * text width policy.
  *
  * C0/C1 controls measure 0. Zero-width combining marks, enclosing marks, format characters,
  * variation selectors, and the ZWJ measure 0. East-Asian Wide/Fullwidth code points measure 2;
- * East-Asian Ambiguous code points measure 2 only under `'ambiguous-wide'`; all other code
- * points measure 1. Multi-code-point emoji clusters are measured by grapheme width instead.
+ * East-Asian Ambiguous code points measure 2 only under `'ambiguous-wide'`; all other code points
+ * measure 1. Under `emoji: 'narrow'`, emoji-presentation code points and emoji modifiers measure 1
+ * instead of 2; `'wide'`/`'unknown'` keep the wide-compatible 2-column result. Multi-code-point
+ * emoji clusters are measured by {@link graphemeWidth}.
  *
  * @param codepoint The code point (e.g. from `String.prototype.codePointAt`).
- * @param widthMode From the terminal's `unicode.widthMode`; defaults to `'wcwidth'`.
- *   `'ambiguous-wide'` widens East-Asian Ambiguous characters to 2.
- * @returns 0 (control, combining, or zero-width), 2 (East-Asian Wide / Fullwidth, or
- *   Ambiguous under `'ambiguous-wide'`), else 1.
+ * @param policy A legacy width mode, a {@link TextWidthPolicy}, or omitted for defaults
+ *   (`widthMode: 'wcwidth'`, `emoji: 'unknown'`).
+ * @returns 0 (control, combining, or zero-width), 2 (East-Asian Wide / Fullwidth, or Ambiguous
+ *   under `'ambiguous-wide'`, or emoji under wide/unknown), else 1.
  * @example
  * import { charWidth } from '@jsvision/core';
  *
@@ -65,12 +164,11 @@ export function inRanges(cp: number, ranges: readonly CodePointRange[]): boolean
  * charWidth(0x094d);                            // 0 — Devanagari virama
  * charWidth(0x2605);                            // 1 — East-Asian Ambiguous under wcwidth
  * charWidth(0x2605, 'ambiguous-wide');          // 2 — widened under ambiguous-wide
+ * charWidth(0x1f600, { emoji: 'narrow' });      // 1 — narrow emoji policy
  */
-export function charWidth(codepoint: number, widthMode: WidthMode = 'wcwidth'): 0 | 1 | 2 {
-  // C0 (incl. NUL) and C1 controls have no advance.
-  if (codepoint < 0x20 || (codepoint >= 0x7f && codepoint < 0xa0)) return 0;
-  if (inRanges(codepoint, ZERO_WIDTH_RANGES)) return 0;
-  if (inRanges(codepoint, WIDE_RANGES)) return 2;
-  if (widthMode === 'ambiguous-wide' && inRanges(codepoint, AMBIGUOUS_RANGES)) return 2;
-  return 1;
+export function charWidth(
+  codepoint: number,
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
+): 0 | 1 | 2 {
+  return charWidthResolved(codepoint, resolveTextWidthPolicy(policy));
 }

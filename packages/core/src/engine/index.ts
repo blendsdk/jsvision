@@ -65,6 +65,7 @@ export {
   ScreenBuffer,
   Attr,
   charWidth,
+  resolveTextWidthPolicy,
   serialize,
   defaultEncodeStyle,
   fallbackGlyph,
@@ -87,6 +88,9 @@ export type {
   Ansi16Name,
   AttrMask,
   WidthMode,
+  EmojiWidthMode,
+  TextWidthPolicy,
+  ResolvedTextWidthPolicy,
   StyleEncoder,
   RenderOptions,
 } from './render/index.js';

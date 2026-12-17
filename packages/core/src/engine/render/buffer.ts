@@ -15,7 +15,8 @@
 
 import { Attr } from './types.js';
 import type { Cell, Style } from './types.js';
-import type { WidthMode } from './width.js';
+import { resolveTextWidthPolicy } from './width.js';
+import type { ResolvedTextWidthPolicy, TextWidthPolicy, WidthMode } from './width.js';
 import { sanitize } from '../safety/sanitize.js';
 import { TuiError } from '../safety/errors.js';
 import { graphemeSegments } from '../text/segment.js';
@@ -49,14 +50,14 @@ const BOX = {
 } as const;
 
 /**
- * Default width-resolution mode for writes that do not specify one. Matches the
- * capability layer's default `unicode.widthMode`.
+ * Default width policy for writes that do not specify one. Matches the capability layer's default
+ * `unicode.widthMode: 'wcwidth'` and wide-compatible `emoji: 'unknown'`.
  */
-const DEFAULT_WIDTH_MODE: WidthMode = 'wcwidth';
+const DEFAULT_WIDTH_POLICY: ResolvedTextWidthPolicy = resolveTextWidthPolicy();
 
-/** Display width of a string in whole grapheme clusters under `widthMode`. */
-function displayWidth(str: string, widthMode: WidthMode): number {
-  return stringWidth(str, widthMode);
+/** Display width of a string in whole grapheme clusters under the resolved policy. */
+function displayWidth(str: string, policy: ResolvedTextWidthPolicy): number {
+  return stringWidth(str, policy);
 }
 
 /**
@@ -64,12 +65,12 @@ function displayWidth(str: string, widthMode: WidthMode): number {
  * cluster that would straddle the limit is dropped whole rather than leaving a half cell. A
  * zero-width cluster is kept only after a visible base cluster has already been emitted.
  */
-function clipToWidth(str: string, maxWidth: number, widthMode: WidthMode): string {
+function clipToWidth(str: string, maxWidth: number, policy: ResolvedTextWidthPolicy): string {
   if (maxWidth <= 0) return '';
   let out = '';
   let used = 0;
   for (const { segment } of graphemeSegments(str)) {
-    const width = graphemeWidth(segment, widthMode);
+    const width = graphemeWidth(segment, policy);
     if (width === 0) {
       if (out.length > 0) out += segment;
       continue;
@@ -105,8 +106,8 @@ export class ScreenBuffer {
   public readonly height: number;
   /** Row-major cell storage; index `y * width + x`. */
   protected readonly cells: Cell[];
-  /** Active width-mode policy applied to writes that do not pass an explicit override. */
-  protected activeWidthMode: WidthMode;
+  /** Active normalized width policy applied to writes that do not pass an explicit override. */
+  protected activeTextWidthPolicy: ResolvedTextWidthPolicy;
 
   /**
    * Create a buffer with every cell pre-filled with a background style.
@@ -115,23 +116,26 @@ export class ScreenBuffer {
    * @param height Buffer height in rows (clamped to at least 1).
    * @param fill   The style (and optional single narrow glyph, default space)
    *   every cell starts with.
-   * @param widthMode Active width-resolution policy for writes and box/fill geometry; defaults
-   *   to `'wcwidth'`. Per-call `set`/`text` overrides still win.
+   * @param policy Active width policy for writes and box/fill geometry: a legacy `WidthMode`
+   *   string or a {@link TextWidthPolicy}; defaults to `{ widthMode: 'wcwidth', emoji: 'unknown' }`.
+   *   Per-call `set`/`text` overrides still win.
    * @example
    * import { ScreenBuffer } from '@jsvision/core';
    *
    * const wide = new ScreenBuffer(10, 1, { fg: 'default', bg: 'default' }, 'ambiguous-wide');
    * wide.set(0, 0, '¡', { fg: 'default', bg: 'default' }); // width 2 under the active policy
+   * const narrow = new ScreenBuffer(10, 1, { fg: 'default', bg: 'default' }, { emoji: 'narrow' });
+   * narrow.set(0, 0, '😀', { fg: 'default', bg: 'default' }); // width 1 under narrow emoji
    */
   constructor(
     width: number,
     height: number,
     fill: Style & { char?: string },
-    widthMode: WidthMode = DEFAULT_WIDTH_MODE,
+    policy: WidthMode | TextWidthPolicy = DEFAULT_WIDTH_POLICY,
   ) {
     this.width = Math.max(1, Math.floor(width));
     this.height = Math.max(1, Math.floor(height));
-    this.activeWidthMode = widthMode;
+    this.activeTextWidthPolicy = resolveTextWidthPolicy(policy);
     const char = fill.char ?? ' ';
     const attrs = fill.attrs ?? Attr.none;
     this.cells = new Array(this.width * this.height);
@@ -142,8 +146,8 @@ export class ScreenBuffer {
   }
 
   /**
-   * Update this buffer's active width-resolution policy for subsequent writes and box/fill
-   * geometry. Existing cell contents are left unchanged.
+   * Update this buffer's active width-resolution mode for subsequent writes and box/fill geometry.
+   * The active emoji policy is preserved; existing cell contents are left unchanged.
    *
    * @param widthMode New active width-resolution mode.
    * @example
@@ -154,7 +158,26 @@ export class ScreenBuffer {
    * buf.text(0, 0, '¡', { fg: 'default', bg: 'default' }); // advances 2 columns
    */
   public setWidthMode(widthMode: WidthMode): void {
-    this.activeWidthMode = widthMode;
+    this.activeTextWidthPolicy = resolveTextWidthPolicy({
+      widthMode,
+      emoji: this.activeTextWidthPolicy.emoji,
+    });
+  }
+
+  /**
+   * Replace this buffer's active width policy (width mode and emoji policy) for subsequent writes
+   * and box/fill geometry. Existing cell contents are left unchanged.
+   *
+   * @param policy A legacy width mode or a {@link TextWidthPolicy}.
+   * @example
+   * import { ScreenBuffer } from '@jsvision/core';
+   *
+   * const buf = new ScreenBuffer(10, 1, { fg: 'default', bg: 'default' });
+   * buf.setTextWidthPolicy({ emoji: 'narrow' });
+   * buf.text(0, 0, '😀', { fg: 'default', bg: 'default' }); // advances 1 column
+   */
+  public setTextWidthPolicy(policy: WidthMode | TextWidthPolicy): void {
+    this.activeTextWidthPolicy = resolveTextWidthPolicy(policy);
   }
 
   /** True when (x, y) lies inside the buffer bounds. */
@@ -208,9 +231,15 @@ export class ScreenBuffer {
    * neighbours untouched. A C0 control or DEL becomes a single space cell so column math holds and
    * no raw control byte reaches the serializer.
    *
-   * @param widthMode Per-call width-resolution override; defaults to this buffer's active policy.
+   * @param policy Per-call width policy override; defaults to this buffer's active policy.
    */
-  public set(x: number, y: number, char: string, style: Style, widthMode: WidthMode = this.activeWidthMode): void {
+  public set(
+    x: number,
+    y: number,
+    char: string,
+    style: Style,
+    policy: WidthMode | TextWidthPolicy = this.activeTextWidthPolicy,
+  ): void {
     if (!this.inBounds(x, y)) return;
     const cp = char.codePointAt(0) ?? 0x20;
     // A C0 control (including \t/\n) or DEL becomes a single space cell. One input char = one cell,
@@ -221,7 +250,7 @@ export class ScreenBuffer {
       this.write(this.cellAt(x, y), ' ', style, 1);
       return;
     }
-    const w = graphemeWidth(char, widthMode);
+    const w = graphemeWidth(char, policy);
     // A width-0 cluster has no cell of its own: leave the existing cell and any wide orphan
     // untouched before doing any repair or write.
     if (w === 0) return;
@@ -257,7 +286,7 @@ export class ScreenBuffer {
   public fillRect(x: number, y: number, w: number, h: number, char: string, style: Style): void {
     if (w <= 0 || h <= 0) return;
     const cp = char.codePointAt(0) ?? 0x20;
-    const width = cp < 0x20 || cp === 0x7f ? 1 : graphemeWidth(char, this.activeWidthMode);
+    const width = cp < 0x20 || cp === 0x7f ? 1 : graphemeWidth(char, this.activeTextWidthPolicy);
     if (width === 0) return;
     for (let row = 0; row < h; row += 1) {
       for (let col = 0; col < w;) {
@@ -294,10 +323,17 @@ export class ScreenBuffer {
    * space cell. Leading zero-width clusters with no base are dropped; a zero-width cluster after a
    * written base composes onto that base cell.
    *
-   * @param widthMode Per-call width-resolution override; defaults to this buffer's active policy.
+   * @param policy Per-call width policy override; defaults to this buffer's active policy.
    * @returns The column just past the written text (display columns, not code-point count).
    */
-  public text(x: number, y: number, str: string, style: Style, widthMode: WidthMode = this.activeWidthMode): number {
+  public text(
+    x: number,
+    y: number,
+    str: string,
+    style: Style,
+    policy: WidthMode | TextWidthPolicy = this.activeTextWidthPolicy,
+  ): number {
+    const resolved = resolveTextWidthPolicy(policy);
     let col = x;
     // The lead column of the most recently written cell, so a following zero-width cluster can
     // compose onto it. -1 until the first visible base cluster of this write is stored.
@@ -307,12 +343,12 @@ export class ScreenBuffer {
       // A C0 control / DEL that survived sanitize (\t, \n) stores as one space cell and advances
       // exactly one column, mirroring set()'s replacement.
       if (cp < 0x20 || cp === 0x7f) {
-        this.set(col, y, ' ', style, widthMode);
+        this.set(col, y, ' ', style, resolved);
         lastLeadCol = col;
         col += 1;
         continue;
       }
-      const width = graphemeWidth(segment, widthMode);
+      const width = graphemeWidth(segment, resolved);
       // A zero-width-only cluster composes onto the preceding cell's glyph (the cluster stays one
       // cell, width unchanged). With no preceding cell in this write it is dropped: there is
       // nothing to compose onto.
@@ -320,7 +356,7 @@ export class ScreenBuffer {
         if (lastLeadCol >= 0) this.appendCombining(lastLeadCol, y, segment);
         continue;
       }
-      this.set(col, y, segment, style, widthMode);
+      this.set(col, y, segment, style, resolved);
       lastLeadCol = col;
       col += width;
     }
@@ -378,10 +414,10 @@ export class ScreenBuffer {
       // Center by DISPLAY width (not code-point count) and clip to the box interior, so a CJK/emoji
       // title stays centered and never overflows the border.
       const interior = w - 2; // columns between the two vertical borders
-      const label = clipToWidth(` ${title} `, interior, this.activeWidthMode);
-      const labelWidth = displayWidth(label, this.activeWidthMode);
+      const label = clipToWidth(` ${title} `, interior, this.activeTextWidthPolicy);
+      const labelWidth = displayWidth(label, this.activeTextWidthPolicy);
       const tx = x + 1 + Math.max(0, Math.floor((interior - labelWidth) / 2));
-      this.text(tx, y, label, style, this.activeWidthMode);
+      this.text(tx, y, label, style, this.activeTextWidthPolicy);
     }
   }
 
@@ -476,7 +512,12 @@ export class ScreenBuffer {
    * previous = next; // snapshot becomes the baseline for the following frame
    */
   public clone(): ScreenBuffer {
-    const copy = new ScreenBuffer(this.width, this.height, { fg: 'default', bg: 'default' }, this.activeWidthMode);
+    const copy = new ScreenBuffer(
+      this.width,
+      this.height,
+      { fg: 'default', bg: 'default' },
+      this.activeTextWidthPolicy,
+    );
     const target = internalCells(copy);
     for (let i = 0; i < this.cells.length; i += 1) {
       const sourceCell = this.cells[i];

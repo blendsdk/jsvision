@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 17:48
-> **Progress**: 2/19 tasks (11%)
+> **Last Updated**: 2026-12-17 17:50
+> **Progress**: 6/19 tasks (32%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -70,16 +70,16 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 **Reference**: `03-01-core-text-width-policy.md` §New Types/Interfaces/§Normalization and validation/§Width helpers/§Bounded caches/§ScreenBuffer contract · AR-02–AR-06
 **Objective**: Implement the policy vocabulary, emoji rules, bounded caches, and policy-aware buffer.
 
-- [ ] 1.2.1 Add `EmojiWidthMode`/`TextWidthPolicy`/`ResolvedTextWidthPolicy`/`resolveTextWidthPolicy` in `packages/core/src/engine/render/width.ts`, implement policy-aware `charWidth`, and update `graphemeWidth`/`stringWidth` in `text/width.ts` plus exports/JSDoc examples in `text/index.ts`, `render/index.ts`, and `engine/index.ts`. (gh:212)
-- [ ] 1.2.2 Add the bounded deterministic segmentation cache and boundary reuse in `packages/core/src/engine/text/segment.ts` and the policy-keyed measurement cache/primitive-string validation/internal reset helpers in `text/width.ts` per 03-01 §Bounded caches. (gh:212)
-- [ ] 1.2.3 Implement policy-aware `ScreenBuffer` storage/constructor/`setTextWidthPolicy`/`setWidthMode`/`set`/`text`/`fillRect`/`box`/`clone`/`copyFrom` and update JSDoc/examples in `packages/core/src/engine/render/buffer.ts`; preserve single-cell chrome. (gh:212)
+- [x] 1.2.1 Add `EmojiWidthMode`/`TextWidthPolicy`/`ResolvedTextWidthPolicy`/`resolveTextWidthPolicy` in `packages/core/src/engine/render/width.ts`, implement policy-aware `charWidth`, and update `graphemeWidth`/`stringWidth` in `text/width.ts` plus exports/JSDoc examples in `text/index.ts`, `render/index.ts`, and `engine/index.ts`. (gh:212) ✅ (completed: 2026-12-17 17:50; core implementation and spec green (45 focused tests))
+- [x] 1.2.2 Add the bounded deterministic segmentation cache and boundary reuse in `packages/core/src/engine/text/segment.ts` and the policy-keyed measurement cache/primitive-string validation/internal reset helpers in `text/width.ts` per 03-01 §Bounded caches. (gh:212) ✅ (completed: 2026-12-17 17:50; core implementation and spec green (45 focused tests))
+- [x] 1.2.3 Implement policy-aware `ScreenBuffer` storage/constructor/`setTextWidthPolicy`/`setWidthMode`/`set`/`text`/`fillRect`/`box`/`clone`/`copyFrom` and update JSDoc/examples in `packages/core/src/engine/render/buffer.ts`; preserve single-cell chrome. (gh:212) ✅ (completed: 2026-12-17 17:50; core implementation and spec green (45 focused tests))
 
 ### Step 1.3: Green, implementation tests, verification
 
 **Reference**: `07-testing-strategy.md` ST-5–ST-7 · AR-04, AR-05
 **Objective**: Turn spec oracles green, prove cache reuse/bounds via implementation tests, and verify core checks.
 
-- [ ] 1.3.1 Turn `packages/core/test/text-width-policy.spec.test.ts` green by fixing implementation only; never edit spec expectations to match behavior. (gh:212)
+- [x] 1.3.1 Turn `packages/core/test/text-width-policy.spec.test.ts` green by fixing implementation only; never edit spec expectations to match behavior. (gh:212) ✅ (completed: 2026-12-17 17:50; core implementation and spec green (45 focused tests))
 - [ ] 1.3.2 Add `packages/core/test/text-width-policy.impl.test.ts` covering segmenter call reuse/spy, policy-key isolation, LRU bounds/eviction, ASCII/overlong bypass, policy mutation safety, reset helpers, cache/uncached parity, and hostile/lone-surrogate/control inputs (ST-6–ST-7). (gh:212)
 - [ ] 1.3.3 Verify Phase 1: run the focused core tests (including new spec/impl files), full core suite, `yarn workspace @jsvision/core typecheck`, and `yarn workspace @jsvision/core check:docs`; record results. (gh:212)
 

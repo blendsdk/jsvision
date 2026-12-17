@@ -14,7 +14,13 @@ import {
   resolveTextWidthPolicy,
   stringWidth,
 } from '../src/engine/index.js';
-import type { DeepPartial, CapabilityProfile, Style, TextWidthPolicy } from '../src/engine/index.js';
+import type {
+  DeepPartial,
+  CapabilityProfile,
+  Style,
+  TextWidthPolicy,
+  WidthMode,
+} from '../src/engine/index.js';
 
 const STYLE: Style = { fg: 'default', bg: 'default' };
 const FAMILY = '👨‍👩‍👧';
@@ -27,7 +33,7 @@ function capsWith(override: DeepPartial<CapabilityProfile> = {}): CapabilityProf
   return resolveCapabilities({ env: {}, platform: 'linux', override }).profile;
 }
 
-function buffer(width = 10, height = 2, policy?: TextWidthPolicy): ScreenBuffer {
+function buffer(width = 10, height = 2, policy?: WidthMode | TextWidthPolicy): ScreenBuffer {
   return policy === undefined
     ? new ScreenBuffer(width, height, STYLE)
     : new ScreenBuffer(width, height, STYLE, policy);

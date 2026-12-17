@@ -13,9 +13,9 @@ export { ScreenBuffer } from './buffer.js';
 export { Attr } from './types.js';
 export type { Cell, Style, Color, Ansi16Name, AttrMask } from './types.js';
 
-// Character width.
-export { charWidth } from './width.js';
-export type { WidthMode } from './width.js';
+// Character width and explicit text width policy.
+export { charWidth, resolveTextWidthPolicy } from './width.js';
+export type { WidthMode, EmojiWidthMode, TextWidthPolicy, ResolvedTextWidthPolicy } from './width.js';
 
 // Damage-diff serializer + style seam.
 export { serialize, defaultEncodeStyle } from './serialize.js';
