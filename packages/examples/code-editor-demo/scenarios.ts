@@ -11,6 +11,7 @@ import {
   lightCodeEditorTheme,
   type CodeEditorControllerPublicState,
   type CodeEditorLanguageId,
+  type LocalLanguageResult,
 } from '@jsvision/code-editor';
 import { javascriptLanguageAdapter } from '@jsvision/code-editor/languages/javascript';
 import { postgresqlLanguageAdapter } from '@jsvision/code-editor/languages/postgresql';
@@ -293,6 +294,7 @@ function scenario(
         },
       });
       const scheduler = createLanguageScheduler();
+      let previousLanguageResult: LocalLanguageResult | undefined;
       const analyzeCurrentDocument = (): Promise<void> => {
         if (
           metadata.id !== 'language-gallery' &&
@@ -305,14 +307,34 @@ function scenario(
           return Promise.resolve();
         const adapter = adapterFor(document.languageId);
         if (adapter === undefined) {
+          previousLanguageResult = undefined;
           if (disposed) return Promise.resolve();
           controller.setLanguageResult(undefined);
           editor.invalidate();
           return Promise.resolve();
         }
-        return scheduler.analyze(adapter, document.text, document.identity).then((result) => {
+        const previous =
+          previousLanguageResult !== undefined &&
+          previousLanguageResult.adapterId === adapter.id &&
+          previousLanguageResult.identity.lineage === document.identity.lineage
+            ? previousLanguageResult
+            : undefined;
+        return scheduler.analyze(adapter, document.text, document.identity, previous).then((result) => {
           if (disposed) return;
           controller.setLanguageResult(result);
+          const applied = controller.languageResult;
+          const accepted =
+            result.state === 'ready' &&
+            applied !== undefined &&
+            applied.identity.lineage === result.identity.lineage &&
+            Number(applied.identity.revision) === Number(result.identity.revision) &&
+            applied.adapterId === result.adapterId;
+          previousLanguageResult =
+            result.state === 'degraded' || result.identity.lineage !== document.identity.lineage
+              ? undefined
+              : accepted
+                ? result
+                : previousLanguageResult;
           editor.invalidate();
         });
       };
@@ -474,6 +496,7 @@ function scenario(
           languageIndex = nextIndex;
           const next = languages[nextIndex];
           if (next === undefined) return;
+          previousLanguageResult = undefined;
           document.replaceDocument({
             text: next.text,
             languageId: next.languageId,

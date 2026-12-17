@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 23:23
-> **Progress**: 8/15 tasks (53%)
+> **Last Updated**: 2026-12-17 23:40
+> **Progress**: 12/15 tasks (80%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -102,16 +102,16 @@ presentation syntax, reuse previous exact scheduler results in the showcase, and
 **Reference**: `03-02-showcase-and-docs.md` §Showcase Test · `07-testing-strategy.md` ST-8 · AR-06
 **Objective**: Add the showcase continuity and previous-result reuse oracle before changing scheduling.
 
-- [ ] 2.1.1 `[spec-author]` Extend `packages/examples/code-editor-demo/code-editor-demo.impl.test.ts` to keep the exact `languageResult` undefined assertion after typing and add an immediate render assertion proving unaffected syntax roles persist before fresh analysis settles. (gh:194)
-- [ ] 2.1.2 Run the focused showcase test and record expected failure before the showcase scheduling change. (gh:194)
+- [x] 2.1.1 `[spec-author]` Extend `packages/examples/code-editor-demo/code-editor-demo.impl.test.ts` to keep the exact `languageResult` undefined assertion after typing and add an immediate render assertion proving unaffected syntax roles persist before fresh analysis settles. (gh:194) ✅ (completed: 2026-12-17 23:39; showcase immediate continuity + previous-result reuse oracle authored)
+- [x] 2.1.2 Run the focused showcase test and record expected failure before the showcase scheduling change. (gh:194) ✅ (completed: 2026-12-17 23:39; red: previous-result reuse assertion failed before showcase scheduling change (10 passed/1 failed))
 
 ### Step 2.2: Showcase implementation and verification
 
 **Reference**: `03-02-showcase-and-docs.md` §Showcase Scheduling · AR-06
 **Objective**: Retain and pass the compatible previous exact result in the showcase scheduler and verify.
 
-- [ ] 2.2.1 Update `packages/examples/code-editor-demo/scenarios.ts` to retain the last accepted exact result for the same lineage and adapter, clear it on adapter/document replacement, and pass it as the fourth `LanguageScheduler.analyze()` argument; never pass provisional syntax. (gh:194)
-- [ ] 2.2.2 Turn the showcase spec green and verify Phase 2 with focused examples tests plus `yarn workspace @jsvision/examples typecheck`. (gh:194)
+- [x] 2.2.1 Update `packages/examples/code-editor-demo/scenarios.ts` to retain the last accepted exact result for the same lineage and adapter, clear it on adapter/document replacement, and pass it as the fourth `LanguageScheduler.analyze()` argument; never pass provisional syntax. (gh:194) ✅ (completed: 2026-12-17 23:40; showcase retains compatible previous exact result, clears on replace/degraded, passes 4th arg)
+- [x] 2.2.2 Turn the showcase spec green and verify Phase 2 with focused examples tests plus `yarn workspace @jsvision/examples typecheck`. (gh:194) ✅ (completed: 2026-12-17 23:40; showcase 11/11 tests and examples typecheck pass)
 
 **Deliverables**:
 - Showcase supplies compatible previous exact result for incremental Lezer reuse
