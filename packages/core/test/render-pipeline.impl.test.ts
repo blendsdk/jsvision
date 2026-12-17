@@ -14,6 +14,18 @@ import {
 import type { CapabilityProfile, DeepPartial, Style } from '../src/engine/index.js';
 import { CaptureStream, FakeInput, FakeRuntimeAdapter } from './host-doubles.js';
 
+const { encodeStyleSpy } = vi.hoisted(() => ({ encodeStyleSpy: vi.fn() }));
+vi.mock('../src/engine/color/index.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/engine/color/index.js')>();
+  return {
+    ...actual,
+    encodeStyle: (...args: Parameters<typeof actual.encodeStyle>): string => {
+      encodeStyleSpy(...args);
+      return actual.encodeStyle(...args);
+    },
+  };
+});
+
 const STYLE: Style = { fg: 'white', bg: 'blue' };
 
 function caps(override: DeepPartial<CapabilityProfile> = {}): CapabilityProfile {
@@ -84,6 +96,17 @@ test('serialize default cache output matches direct encodeStyle for malformed co
   expect(rendered).toBe(expectedA + expectedB);
 });
 
+test('default encoder cache reuses repeated styles across runs', () => {
+  encodeStyleSpy.mockClear();
+  const previous = new ScreenBuffer(6, 1, { fg: 'default', bg: 'default' });
+  const current = new ScreenBuffer(6, 1, { fg: 'default', bg: 'default' });
+  const styleA: Style = { fg: 'red', bg: 'default' };
+  const styleB: Style = { fg: 'green', bg: 'default' };
+  for (let i = 0; i < 6; i += 1) current.set(i, 0, 'abcdef'[i]!, i % 2 === 0 ? styleA : styleB);
+  serialize(current, previous, { caps: caps() });
+  expect(encodeStyleSpy).toHaveBeenCalledTimes(2);
+});
+
 test('custom encoder is invoked per run including continuation-style runs', () => {
   const previous = new ScreenBuffer(3, 1, { fg: 'default', bg: 'default' });
   const current = new ScreenBuffer(3, 1, { fg: 'default', bg: 'default' });
@@ -129,14 +152,24 @@ test('renderSerialized empty write still records lastBuffer and clears baseline'
     output: output.asOutput(),
   });
   await host.start();
-  output.data = '';
+  const other = new ScreenBuffer(3, 1, STYLE);
+  other.set(2, 0, 'O', STYLE);
   const frame = new ScreenBuffer(3, 1, STYLE);
   frame.set(0, 0, 'A', STYLE);
+  output.data = '';
+  host.render(other);
+  expect(output.data).toContain('O');
+
+  output.data = '';
   host.renderSerialized(frame, '');
   expect(output.data).toBe('');
   output.data = '';
-  host.render(frame);
+  adapter.emit('continue');
   expect(output.data).toContain('A');
+  expect(output.data).not.toContain('O');
+  output.data = '';
+  host.render(other);
+  expect(output.data).toContain('O');
   await host.stop();
 });
 
@@ -162,15 +195,20 @@ test('mixed renderSerialized and render keeps resume and dimension changes coher
   b.set(3, 1, 'B', STYLE);
   host.render(b);
   expect(output.data).toContain('B');
+  output.data = '';
+  host.render(b);
+  expect(output.data).toBe('');
 
   output.data = '';
-  host.renderSerialized(b, 'PRE');
-  expect(output.data).toBe('PRE');
+  host.renderSerialized(b, '\x1b[31mPRE\x1b[0m');
+  expect(output.data).toBe('\x1b[31mPRE\x1b[0m');
   output.data = '';
   host.render(b);
   expect(output.data).toContain('B');
 
+  output.data = '';
   adapter.emit('continue');
+  expect(output.data).toContain('B');
   await host.stop();
 });
 
@@ -196,4 +234,20 @@ test('effectiveCaps stays frozen after width-probe adaptation and fresh hosts sh
   expect(Reflect.set(host.effectiveCaps.glyphs, 'ambiguousWide', false)).toBe(false);
   expect(host.effectiveCaps.glyphs.ambiguousWide).toBe(true);
   await host.stop();
+});
+
+test('effectiveCaps deep-freezes a shallow-frozen caller profile without mutating caller state', () => {
+  const base = caps();
+  const callerGlyphs = { ...base.glyphs };
+  const shallow = Object.freeze({ ...base, glyphs: callerGlyphs });
+  const host = createHost({
+    caps: shallow,
+    runtime: new FakeRuntimeAdapter(),
+    input: new FakeInput(true).asInput(),
+    output: new CaptureStream().asOutput(),
+  });
+  expect(host.effectiveCaps).not.toBe(shallow);
+  expect(Object.isFrozen(host.effectiveCaps.glyphs)).toBe(true);
+  expect(Reflect.set(host.effectiveCaps.glyphs, 'boxDrawing', false)).toBe(false);
+  expect(Object.isFrozen(callerGlyphs)).toBe(false);
 });

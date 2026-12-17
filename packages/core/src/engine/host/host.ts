@@ -51,16 +51,26 @@ function isEpipe(err: unknown): boolean {
 /** A warning sink that swallows the message — used when adaptation runs but warning is off. */
 const noopWarn = (): void => {};
 
-/** Recursively freeze a capability profile (or return it unchanged when already deeply frozen). */
-function deepFreezeProfile<T extends object>(value: T): T {
-  if (Object.isFrozen(value)) return value;
-  for (const child of Object.values(value)) {
-    if (typeof child === 'object' && child !== null && !Object.isFrozen(child)) {
-      deepFreezeProfile(child);
-    }
+/** Return a deeply frozen copy of a capability profile, or the same object when already deeply frozen. */
+function freezeProfile(profile: CapabilityProfile): CapabilityProfile {
+  if (
+    Object.isFrozen(profile) &&
+    Object.isFrozen(profile.mouse) &&
+    Object.isFrozen(profile.unicode) &&
+    Object.isFrozen(profile.osc) &&
+    Object.isFrozen(profile.keyboard) &&
+    Object.isFrozen(profile.glyphs)
+  ) {
+    return profile;
   }
-  Object.freeze(value);
-  return value;
+  return Object.freeze({
+    ...profile,
+    mouse: Object.freeze({ ...profile.mouse }),
+    unicode: Object.freeze({ ...profile.unicode }),
+    osc: Object.freeze({ ...profile.osc }),
+    keyboard: Object.freeze({ ...profile.keyboard }),
+    glyphs: Object.freeze({ ...profile.glyphs }),
+  });
 }
 
 /**
@@ -99,7 +109,7 @@ export function createHost(options: HostOptions): Host {
   // `JSVISION_ASCII` (presence = on, NO_COLOR-style) forces full ASCII-safe chrome at
   // creation and skips the probe; otherwise start()'s probe may adapt it.
   const forceAscii = (options.env ?? process.env).JSVISION_ASCII !== undefined;
-  let effectiveCaps: CapabilityProfile = deepFreezeProfile(forceAscii ? degradeCapsFully(caps) : caps);
+  let effectiveCaps: CapabilityProfile = freezeProfile(forceAscii ? degradeCapsFully(caps) : caps);
 
   let running = false;
   // True only once start() has finished its terminal setup (raw mode, the width probe, and — on a
@@ -203,7 +213,7 @@ export function createHost(options: HostOptions): Host {
         adapted: adapt,
       });
       if (adapt) {
-        effectiveCaps = deepFreezeProfile(degradeCapsForWidth(effectiveCaps, result));
+        effectiveCaps = freezeProfile(degradeCapsForWidth(effectiveCaps, result));
       }
     } catch {
       // Best-effort: a probe failure must never block or crash startup.

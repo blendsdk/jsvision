@@ -83,16 +83,24 @@ export function serialize(current: ScreenBuffer, previous: ScreenBuffer | null, 
   const prevCells = sameDims && previous ? internalCells(previous) : null;
 
   const customEncoder = options.encodeStyle;
-  const cache = new Map<string, string>();
-  const encodeRun = (fg: Color, bg: Color, attrs: AttrMask): string => {
-    if (customEncoder !== undefined) return customEncoder(fg, bg, attrs, caps);
+  let cache: Map<string, string> | null = null;
+  let cacheMisses = 0;
+  const MAX_CACHE_MISSES = 32;
+  const encodeDefault = (fg: Color, bg: Color, attrs: AttrMask): string => {
+    if (cacheMisses >= MAX_CACHE_MISSES) return defaultEncodeStyle(fg, bg, attrs, caps);
+    if (cache === null) cache = new Map();
     const key = `${fg.length}:${fg}${bg.length}:${bg}|${attrs}`;
     const cached = cache.get(key);
     if (cached !== undefined) return cached;
+    cacheMisses += 1;
     const encoded = defaultEncodeStyle(fg, bg, attrs, caps);
-    cache.set(key, encoded);
+    if (cacheMisses <= MAX_CACHE_MISSES) cache.set(key, encoded);
     return encoded;
   };
+  const encodeRun =
+    customEncoder === undefined
+      ? encodeDefault
+      : (fg: Color, bg: Color, attrs: AttrMask): string => customEncoder(fg, bg, attrs, caps);
 
   const body: string[] = [];
 

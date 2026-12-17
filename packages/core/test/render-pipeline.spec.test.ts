@@ -226,22 +226,35 @@ test('renderSerialized writes trusted bytes and trailer in one write and clears 
   output.data = '';
   const frame = new ScreenBuffer(4, 2, STYLE);
   frame.set(1, 0, 'X', STYLE);
+  const other = new ScreenBuffer(4, 2, STYLE);
+  other.set(2, 1, 'O', STYLE);
+  const trustedBytes = '\x1b[31mABC\x1b[0m';
+  const trustedTrailer = '\x1b[?25h\x1b[1;1H';
   const writeSpy = vi.spyOn(output, 'write');
-  host.renderSerialized(frame, 'ABC', 'TRAIL');
+  host.renderSerialized(frame, trustedBytes, trustedTrailer);
   expect(writeSpy).toHaveBeenCalledTimes(1);
-  expect(output.data).toBe('ABCTRAIL');
+  expect(output.data).toBe(trustedBytes + trustedTrailer);
   writeSpy.mockRestore();
+
+  output.data = '';
+  host.render(other);
+  expect(output.data).toContain('O');
 
   output.data = '';
   host.renderSerialized(frame, '', '');
   expect(output.data).toBe('');
 
   output.data = '';
-  host.render(frame);
+  adapter.emit('continue');
   expect(output.data).toContain('X');
+  expect(output.data).not.toContain('O');
 
   output.data = '';
-  adapter.emit('continue');
+  host.render(other);
+  expect(output.data).toContain('O');
+
+  output.data = '';
+  host.render(frame);
   expect(output.data).toContain('X');
 
   await host.stop();
