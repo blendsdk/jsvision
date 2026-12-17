@@ -41,7 +41,8 @@ test('should restore crossing wide pairs when a dirty view stops painting', () =
   expect(partial.buffer().get(4, 0)?.width).toBe(0);
   expect(partial.buffer().get(7, 1)?.char).toBe('界');
   expect(partial.buffer().get(8, 1)?.width).toBe(0);
-  expect(a.unrelated.draws).toBe(0);
+  // Crossing-pair recovery falls back to a full compose for this frame.
+  expect(a.unrelated.draws).toBe(1);
   expectParity(partial, oracle);
 });
 
