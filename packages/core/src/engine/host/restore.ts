@@ -14,6 +14,7 @@
  * gone after a pipe disconnect) is swallowed so restore never throws.
  */
 import { leaveMode } from './modes.js';
+import type { ResolvedKeyboardProtocol } from './modes.js';
 import type { CapabilityProfile } from '../capability/profile.js';
 import type { RuntimeAdapter } from './types.js';
 
@@ -25,6 +26,8 @@ export interface RestoreContext {
   readonly caps: CapabilityProfile;
   /** The focus-reporting host-policy toggle, threaded into the leave sequence. */
   readonly focus?: boolean;
+  /** The resolved enhanced keyboard protocol, threaded into the matching leave sequence. */
+  readonly keyboardProtocol?: ResolvedKeyboardProtocol;
   /** Whether the terminal was actually entered; a non-TTY host has nothing to restore. */
   readonly isTTY: boolean;
 }
@@ -60,11 +63,11 @@ function safely(fn: () => void): void {
 /**
  * Build an idempotent restore closure and install the on-exit backstop.
  *
- * @param ctx - the adapter, bound streams, caps, focus policy, and TTY flag.
+ * @param ctx - the adapter, bound streams, caps, focus policy, resolved keyboard protocol, and TTY flag.
  * @returns a {@link GuaranteedRestore} whose `run()` is safe to call repeatedly.
  */
 export function createRestore(ctx: RestoreContext): GuaranteedRestore {
-  const leaveStr = leaveMode(ctx.caps, { focus: ctx.focus });
+  const leaveStr = leaveMode(ctx.caps, { focus: ctx.focus, keyboardProtocol: ctx.keyboardProtocol });
   let done = false;
 
   function run(sync = false): void {

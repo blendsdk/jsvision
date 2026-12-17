@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 13:54
-> **Progress**: 4/14 tasks (29%)
+> **Last Updated**: 2026-12-17 14:09
+> **Progress**: 9/14 tasks (64%)
 > **Preflight**: Refined 2026-12-17 — see [00-preflight-report.md](00-preflight-report.md)
 > **CodeOps Artifact Schema**: 1
 
@@ -77,38 +77,38 @@ filtering and unchanged legacy behavior.
 
 ## Phase 2: Option, protocol modes, restore, and app wiring
 
-> **Phase baseline tree**: recorded by exec-plan at phase start
+> **Phase baseline tree**: 55bb3e583615ee632ccbecb2974867e7414706d5
 > **Reasoning**: high — host lifecycle mode ordering and guaranteed restore across all exit paths
-> **Expected modification set**: core `host/types.ts`, `modes.ts`, `host.ts`, `restore.ts`,
-> `signals.ts`, `engine/index.ts`; UI `app/application.ts`, `app/run.ts`, `index.ts`; core/ui specs
-> and impl tests
+> **Expected modification set**: core `host/types.ts`, `host/index.ts`, `modes.ts`, `host.ts`,
+> `restore.ts`, `signals.ts`, `engine/index.ts`; UI `app/application.ts`, `app/run.ts`, `index.ts`;
+> core/ui specs and impl tests; roadmap transition rows
 
 **Reference**: 03-01 · ST-1..ST-3 · Plan AR-02, AR-03
 
 ### Step 2.1: Specification tests
 
-- [ ] 2.1.1 `[spec-author]` Add `packages/core/test/keyboard-protocol.spec.test.ts` and
+- [x] 2.1.1 `[spec-author]` Add `packages/core/test/keyboard-protocol.spec.test.ts` and ✅ (completed: 2026-12-17 14:01; core/ui keyboard protocol specs added)
   `packages/ui/test/keyboard-protocol.spec.test.ts` covering ST-1–ST-3: default-off no bytes, auto
   selection matrix, exact enter/leave sequences/order, restore/stop/signal/suspend paths, and
   application/host option forwarding with JSDoc/type availability.
-- [ ] 2.1.2 Run focused core/ui protocol specs and record expected red failures before production
+- [x] 2.1.2 Run focused core/ui protocol specs and record expected red failures before production ✅ (completed: 2026-12-17 14:01; core red 5/9, UI red 2/5 before implementation)
   changes.
 
 ### Step 2.2: Implementation
 
-- [ ] 2.2.1 Export `KeyboardProtocolMode`, add `keyboardProtocol` to `HostOptions`; pin internal
+- [x] 2.2.1 Export `KeyboardProtocolMode`, add `keyboardProtocol` to `HostOptions`; pin internal ✅ (completed: 2026-12-17 14:02; core protocol option/modes/restore wired; focused 35/35, typecheck, check:docs)
   `ResolvedKeyboardProtocol`/`ModeOptions.keyboardProtocol`/`RestoreContext.keyboardProtocol` and
   `resolveKeyboardProtocol(caps, requested)` in `host/modes.ts`; add Kitty/modifyOtherKeys sequences
   in ordered enter/leave position (direct calls default null); resolve once from original caps and
   thread the same selection through `Host.start` enter/leave strings, `createRestore`, and signal
   resume/suspend/stop paths; add core-only JSDoc example.
-- [ ] 2.2.2 Add `keyboardProtocol` to `ApplicationOptions`/`RunContext`, forward through
+- [x] 2.2.2 Add `keyboardProtocol` to `ApplicationOptions`/`RunContext`, forward through ✅ (completed: 2026-12-17 14:03; UI option/RunContext forwarding and type re-export; UI focused 5/5, typecheck, check:docs)
   `runApplication` to `createHost`, re-export type and add UI JSDoc example from UI entry; preserve
   default off and existing API signatures.
 
 ### Step 2.3: Green, implementation tests, and verification
 
-- [ ] 2.3.1 Turn Phase 2 specs green; add `packages/core/test/keyboard-protocol.impl.test.ts` and
+- [x] 2.3.1 Turn Phase 2 specs green; add `packages/core/test/keyboard-protocol.impl.test.ts` and ✅ (completed: 2026-12-17 14:09; core 877/877, UI 2129/2129, typechecks, check:docs, verify:local)
   `packages/ui/test/keyboard-protocol.impl.test.ts` for resolution edges, non-TTY, restore
   idempotency, signal/suspend order, host option capture/teardown; run core/ui typecheck/test/
   check:docs and `yarn verify:local`.

@@ -21,6 +21,24 @@ export interface ResizeEvent {
 }
 
 /**
+ * Enhanced keyboard protocol activation mode for {@link createHost} and applications.
+ *
+ * - `'off'` (default) emits no protocol bytes and keeps legacy key decoding.
+ * - `'auto'` selects Kitty keyboard protocol when `caps.keyboard.kittyFlags` is true, otherwise
+ *   xterm `modifyOtherKeys` when `caps.keyboard.modifyOtherKeys` is true, otherwise none.
+ *
+ * The selected protocol is restored on stop, exit, signal, and suspend/resume paths. Unknown
+ * runtime values fail safe to no protocol.
+ *
+ * @example
+ * import { createHost, resolveCapabilities } from '@jsvision/core';
+ *
+ * const caps = resolveCapabilities().profile;
+ * const host = createHost({ caps, keyboardProtocol: 'auto' });
+ */
+export type KeyboardProtocolMode = 'off' | 'auto';
+
+/**
  * Options for {@link createHost}. Only `caps` is required; every OS-touching
  * input is injectable, so the same host can be driven against real streams or
  * fakes in tests.
@@ -52,6 +70,23 @@ export interface HostOptions {
    * Default `true`.
    */
   readonly focus?: boolean;
+  /**
+   * Opt-in enhanced keyboard protocol. Defaults to `'off'` (no protocol bytes).
+   *
+   * `'auto'` selects Kitty keyboard protocol when `caps.keyboard.kittyFlags` is true, otherwise
+   * xterm `modifyOtherKeys` when `caps.keyboard.modifyOtherKeys` is true, otherwise none. The
+   * selection is resolved once from `caps` and restored on stop, exit, signal, and
+   * suspend/resume paths; unknown runtime values fail safe to no protocol.
+   *
+   * @example
+   * import { createHost, resolveCapabilities } from '@jsvision/core';
+   *
+   * const caps = resolveCapabilities().profile;
+   * const host = createHost({ caps, keyboardProtocol: 'auto' });
+   * await host.start(); // enters the selected keyboard protocol when supported
+   * await host.stop(); // restores it before leaving terminal modes
+   */
+  readonly keyboardProtocol?: KeyboardProtocolMode;
   /**
    * Probe the terminal at startup for double-width chrome glyphs — East-Asian
    * *Ambiguous* code points (e.g. `▲◄■▒`) that a font fallback or CJK locale

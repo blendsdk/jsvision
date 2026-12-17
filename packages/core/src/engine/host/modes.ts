@@ -5,21 +5,57 @@
  * Both are pure string builders driven by the capability profile (no I/O): they
  * emit the private-mode enable/disable pairs (alternate screen, cursor hide,
  * line-wrap off, mouse tracking, bracketed paste, focus reporting), each gated on
- * the matching capability. `leaveMode` is the **strict inverse** of `enterMode` —
- * the same toggles, the opposite value, in reverse order — so the terminal
- * unwinds to exactly the state it was in before.
- *
- * Note: the Kitty / `modifyOtherKeys` enhanced-keyboard protocol is intentionally
- * not enabled here, because the input decoder does not yet parse its key
- * encodings; no keyboard-protocol bytes are emitted regardless of `caps.keyboard`.
+ * the matching capability, plus an explicitly resolved enhanced keyboard protocol
+ * when selected. `leaveMode` is the **strict inverse** of `enterMode` — the same
+ * toggles, the opposite value, in reverse order, with the keyboard protocol
+ * restored before the other leave modes — so the terminal unwinds to exactly the
+ * state it was in before.
  */
 import { CSI } from '../render/ansi.js';
 import type { CapabilityProfile } from '../capability/profile.js';
+import type { KeyboardProtocolMode } from './types.js';
 
-/** Host-policy mode toggles that no capability models. */
+/** Internal resolved keyboard protocol selection threaded through host wiring. */
+export type ResolvedKeyboardProtocol = 'kitty' | 'modifyOtherKeys' | null;
+
+/** Host-policy toggles plus the capability-resolved keyboard protocol for the mode table. */
 export interface ModeOptions {
   /** Enable terminal focus reporting. Host policy, default on. */
   readonly focus?: boolean;
+  /** Resolved enhanced keyboard protocol; direct calls default to none (`null`). */
+  readonly keyboardProtocol?: ResolvedKeyboardProtocol;
+}
+
+/**
+ * Resolve the enhanced keyboard protocol for the original capability profile.
+ *
+ * @param caps The detected capabilities.
+ * @param requested The public option; omitted, `'off'`, or unknown values emit no protocol.
+ * @returns `'kitty'` when auto-selected from Kitty caps, else `'modifyOtherKeys'` when auto-selected
+ *   from xterm caps, else `null`.
+ */
+export function resolveKeyboardProtocol(
+  caps: CapabilityProfile,
+  requested: KeyboardProtocolMode | undefined,
+): ResolvedKeyboardProtocol {
+  if (requested !== 'auto') return null;
+  if (caps.keyboard.kittyFlags) return 'kitty';
+  if (caps.keyboard.modifyOtherKeys) return 'modifyOtherKeys';
+  return null;
+}
+
+/** Enter sequence for the selected keyboard protocol, or empty when none is selected. */
+function keyboardProtocolEnter(protocol: ResolvedKeyboardProtocol | undefined): string {
+  if (protocol === 'kitty') return `${CSI}>1u`;
+  if (protocol === 'modifyOtherKeys') return `${CSI}>4;2m`;
+  return '';
+}
+
+/** Leave sequence restoring the selected keyboard protocol, or empty when none is selected. */
+function keyboardProtocolLeave(protocol: ResolvedKeyboardProtocol | undefined): string {
+  if (protocol === 'kitty') return `${CSI}<u`;
+  if (protocol === 'modifyOtherKeys') return `${CSI}>4;0m`;
+  return '';
 }
 
 /**
@@ -58,16 +94,17 @@ function invert(value: 'h' | 'l'): 'h' | 'l' {
 /**
  * Build the enter-TUI-mode byte string, gating each mode on `caps`.
  *
- * @param caps - the detected capability profile (gates each mode).
- * @param options - host-policy toggles; `focus` defaults to on.
- * @returns the concatenated private-mode enable sequence.
+ * @param caps - the detected capability profile (gates each fixed mode).
+ * @param options - host-policy `focus` (default on) and resolved `keyboardProtocol` (default none).
+ * @returns the concatenated private-mode enable sequence, followed by the selected keyboard
+ *   protocol sequence when present.
  */
 export function enterMode(caps: CapabilityProfile, options: ModeOptions = {}): string {
   let out = '';
   for (const { code, on, enter } of modeTable(caps, options)) {
     if (on) out += `${CSI}?${code}${enter}`;
   }
-  return out;
+  return out + keyboardProtocolEnter(options.keyboardProtocol);
 }
 
 /**
@@ -75,11 +112,12 @@ export function enterMode(caps: CapabilityProfile, options: ModeOptions = {}): s
  * opposite way, in reverse order, so the terminal returns to its prior state.
  *
  * @param caps - the same capability profile passed to {@link enterMode}.
- * @param options - the same host-policy toggles passed to {@link enterMode}.
- * @returns the concatenated private-mode disable sequence (the strict inverse of enter).
+ * @param options - the same `focus` and resolved `keyboardProtocol` options passed to {@link enterMode}.
+ * @returns the keyboard protocol restore sequence first, then the concatenated private-mode disable
+ *   sequence in reverse order (the strict inverse of enter).
  */
 export function leaveMode(caps: CapabilityProfile, options: ModeOptions = {}): string {
-  let out = '';
+  let out = keyboardProtocolLeave(options.keyboardProtocol);
   const table = modeTable(caps, options);
   for (let i = table.length - 1; i >= 0; i -= 1) {
     const { code, on, enter } = table[i];

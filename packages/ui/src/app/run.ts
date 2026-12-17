@@ -8,7 +8,7 @@
  * re-positions the cursor afterward. This backs {@link Application.run}.
  */
 import { createHost, cursor, assertEssentials, detectTty, setClipboard } from '@jsvision/core';
-import type { CapabilityProfile, Logger, RuntimeAdapter, ScreenBuffer } from '@jsvision/core';
+import type { CapabilityProfile, KeyboardProtocolMode, Logger, RuntimeAdapter, ScreenBuffer } from '@jsvision/core';
 import type { Point } from '../view/index.js';
 import type { EventLoop } from '../event/index.js';
 import { consumePaintBytes, enableHostFrameConsumption, peekPaintBytes } from '../view/render-root.js';
@@ -38,6 +38,18 @@ export interface RunContext {
   readonly loop: EventLoop;
   /** Terminal capability profile for the host's encoding and mode setup. */
   readonly caps: CapabilityProfile;
+  /**
+   * Opt-in enhanced keyboard protocol forwarded to the host. Defaults to `'off'` (no protocol
+   * bytes). `'auto'` selects Kitty when `caps.keyboard.kittyFlags` is true, else xterm
+   * `modifyOtherKeys` when `caps.keyboard.modifyOtherKeys` is true, else none; the selected
+   * protocol is restored on stop, exit, signal, and suspend/resume paths.
+   *
+   * @example
+   * import { createApplication } from '@jsvision/ui';
+   *
+   * const app = createApplication({ keyboardProtocol: 'auto' });
+   */
+  readonly keyboardProtocol?: KeyboardProtocolMode;
   /** OS boundary the host runs against; defaults to the real Node runtime. */
   readonly runtime?: RuntimeAdapter;
   /** Input stream; defaults to `process.stdin`. */
@@ -88,6 +100,7 @@ export async function runApplication(ctx: RunContext): Promise<number> {
   const renderRoot = ctx.loop.renderRoot;
   const host = createHost({
     caps: ctx.caps,
+    keyboardProtocol: ctx.keyboardProtocol,
     runtime: ctx.runtime,
     input: ctx.input,
     output: ctx.output,

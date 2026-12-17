@@ -112,6 +112,7 @@ export {
 export type {
   Host,
   HostOptions,
+  KeyboardProtocolMode,
   ResizeEvent,
   RuntimeAdapter,
   HostSignal,

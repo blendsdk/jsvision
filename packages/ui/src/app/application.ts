@@ -7,7 +7,7 @@
  * `desktop` and `loop` for you to populate, and a `run()` that connects everything to a real terminal.
  */
 import { resolveCapabilities } from '@jsvision/core';
-import type { CapabilityProfile, Theme, Logger, Keymap, RuntimeAdapter } from '@jsvision/core';
+import type { CapabilityProfile, KeyboardProtocolMode, Theme, Logger, Keymap, RuntimeAdapter } from '@jsvision/core';
 import type { I18n } from '@jsvision/i18n';
 import type { Size2D } from '../layout/index.js';
 import { CLEARED_LAYOUT } from '../layout/index.js';
@@ -51,6 +51,20 @@ export interface ApplicationOptions {
    * explicit profile to override the detection (used verbatim, no re-resolution).
    */
   caps?: CapabilityProfile | 'auto';
+  /**
+   * Opt-in enhanced keyboard protocol. Defaults to `'off'` (no protocol bytes).
+   *
+   * `'auto'` selects Kitty keyboard protocol when the effective `caps` profile (explicit or
+   * detected) supports `keyboard.kittyFlags`, otherwise xterm `modifyOtherKeys` when
+   * `keyboard.modifyOtherKeys` is true, otherwise none. The selection is restored on normal exit,
+   * stop, signal, and suspend/resume paths; unknown runtime values fail safe to no protocol.
+   *
+   * @example
+   * import { createApplication } from '@jsvision/ui';
+   *
+   * const app = createApplication({ keyboardProtocol: 'auto' });
+   */
+  readonly keyboardProtocol?: KeyboardProtocolMode;
   /** Initial viewport size in cells. Defaults to the output terminal's size, or 80×24 if unknown. */
   viewport?: Size2D;
   /** Color/style theme applied to every view; defaults to the built-in `defaultTheme`. */
@@ -544,6 +558,7 @@ export function createApplication<O extends ApplicationOptions = ApplicationOpti
       runApplication({
         loop,
         caps,
+        keyboardProtocol: opts.keyboardProtocol,
         runtime: opts.runtime,
         input: opts.input,
         output: opts.output,

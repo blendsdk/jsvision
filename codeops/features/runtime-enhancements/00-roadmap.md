@@ -3,7 +3,7 @@
 > **Feature-Set**: Runtime Enhancements
 > **Status**: In Progress
 > **Created**: 2026-12-17
-> **Last Updated**: 2026-12-17 13:50
+> **Last Updated**: 2026-12-17 14:15
 > **Progress**: 2 / 3 RDs implemented (1 executing)
 > **CodeOps Artifact Schema**: 1
 
@@ -21,7 +21,7 @@ keyboard protocol with truthful capability detection.
 |----|-------|----|------|-------|--------|--------------|-------|
 | RD-01 | Render pipeline performance & single-owner frame output | [RD-01](requirements/RD-01-render-pipeline-performance.md) | [render-pipeline](plans/render-pipeline/00-index.md) | Done | ✅ | 2026-12-17 | Preflight passed; 13/13 tasks complete; core snapshot/serializer/host seam + UI RenderRoot/run integration; reviews resolved, perf checks green |
 | RD-02 | Unicode grapheme text, width mode & Input correctness | [RD-02](requirements/RD-02-unicode-grapheme-text.md) | [unicode-text](plans/unicode-text/00-index.md) | Done | ✅ | 2026-12-17 | Preflight passed; 15/15 tasks complete; core grapheme/width tables, UI layout width mode, grapheme-aware Input; reviews resolved, docs/API/skill surfaces synchronized |
-| RD-03 | Enhanced keyboard protocol & capability truth | [RD-03](requirements/RD-03-keyboard-protocol-capability-truth.md) | [keyboard-protocol](plans/keyboard-protocol/00-index.md) | Executing | 🔄 | 2026-12-17 | Preflight passed (8 findings resolved, 0 new in re-scan); 14 tasks; phase 1 decoder grammar/hardening in progress |
+| RD-03 | Enhanced keyboard protocol & capability truth | [RD-03](requirements/RD-03-keyboard-protocol-capability-truth.md) | [keyboard-protocol](plans/keyboard-protocol/00-index.md) | Executing | 🔄 | 2026-12-17 | Preflight passed (8 findings resolved, 0 new in re-scan); 14 tasks; phases 1–2 complete (decoder + option/modes/restore); phase 3 capability truth in progress |
 
 ## Requirements documents
 

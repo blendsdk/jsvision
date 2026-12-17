@@ -14,7 +14,7 @@ import { bindStreams } from './streams.js';
 import type { BoundStreams } from './streams.js';
 import { createTerminalQuery } from './terminal-query.js';
 import { warnIfAmbiguousWide, degradeCapsForWidth, degradeCapsFully, isAsciiSafe } from './width-probe.js';
-import { enterMode, leaveMode } from './modes.js';
+import { enterMode, leaveMode, resolveKeyboardProtocol } from './modes.js';
 import { realRuntime } from './platform.js';
 import { createRestore } from './restore.js';
 import type { GuaranteedRestore } from './restore.js';
@@ -103,7 +103,8 @@ function freezeProfile(profile: CapabilityProfile): CapabilityProfile {
  */
 export function createHost(options: HostOptions): Host {
   const caps = options.caps;
-  const modeOpts = { focus: options.focus };
+  const keyboardProtocol = resolveKeyboardProtocol(caps, options.keyboardProtocol);
+  const modeOpts = { focus: options.focus, keyboardProtocol };
 
   // The EFFECTIVE serialize caps: what render() and the resume repaint emit with.
   // `JSVISION_ASCII` (presence = on, NO_COLOR-style) forces full ASCII-safe chrome at
@@ -249,6 +250,7 @@ export function createHost(options: HostOptions): Host {
       input: streams.input,
       caps,
       focus: options.focus,
+      keyboardProtocol,
       isTTY,
     });
     unsubUncaught = adapter.onUncaughtException((err) => handleFatal(err));

@@ -35,4 +35,12 @@ export type {
   WidthWarnOptions,
   CursorPosition,
 } from './width-probe.js';
-export type { Host, HostOptions, ResizeEvent, RuntimeAdapter, HostSignal, TimerHandle } from './types.js';
+export type {
+  Host,
+  HostOptions,
+  KeyboardProtocolMode,
+  ResizeEvent,
+  RuntimeAdapter,
+  HostSignal,
+  TimerHandle,
+} from './types.js';
