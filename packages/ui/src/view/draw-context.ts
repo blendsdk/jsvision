@@ -331,8 +331,9 @@ function buildDrawContext(
     glyph: string,
     style: Style,
     policy: ResolvedTextWidthPolicy,
-    link: string | undefined = sanitizeHyperlinkUrl(style.link),
+    link: string | undefined,
   ): void {
+    // Core's set() re-validates the style URL at its own boundary; masked writes reuse `link`.
     if (mask === null) buffer.set(absX, absY, glyph, style, policy);
     else maskedSet(buffer, absX, absY, glyph, style, policy, mask, onBoundaryCross, link);
   }
@@ -358,7 +359,7 @@ function buildDrawContext(
     glyph: string,
     style: Style,
     w: 0 | 1 | 2,
-    link: string | undefined = sanitizeHyperlinkUrl(style.link),
+    link: string | undefined,
   ): boolean {
     if (absY < clip.y || absY >= clipBottom) return false;
     if (absX < clip.x) return false;
@@ -398,13 +399,7 @@ function buildDrawContext(
   }
 
   /** Write a chrome glyph into exactly one clipped cell (always single-width). */
-  function putChromeGlyph(
-    absX: number,
-    absY: number,
-    glyph: string,
-    style: Style,
-    link: string | undefined = sanitizeHyperlinkUrl(style.link),
-  ): void {
+  function putChromeGlyph(absX: number, absY: number, glyph: string, style: Style, link: string | undefined): void {
     if (absY < clip.y || absY >= clipBottom) return;
     if (absX < clip.x || absX + 1 > clipRight) return;
     if (!maskEmpty && maskCanReach(absX, absY, 1)) {

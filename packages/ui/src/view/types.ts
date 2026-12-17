@@ -38,11 +38,37 @@ export type ThemeRoleName = keyof Theme;
 export interface DrawContext {
   /**
    * Draw one line of clipped text at view-local `(x, y)`. The optional `style` may carry a
-   * `link` URL (for example `{ ...ctx.color('staticText'), link: 'https://example.com' }`); the
-   * URL is validated/sanitized and serialized as OSC 8 only when the terminal supports hyperlinks.
+   * `link` URL; it is validated/sanitized and serialized as OSC 8 only when the terminal supports
+   * hyperlinks.
+   *
+   * @param x View-local column.
+   * @param y View-local row.
+   * @param str Text to draw (sanitized and clipped by whole clusters).
+   * @param style Optional foreground/background/attributes and `link` URL.
+   * @example
+   * import type { DrawContext } from '@jsvision/ui';
+   * function drawLink(ctx: DrawContext): void {
+   *   ctx.text(0, 0, 'Docs', { ...ctx.color('staticText'), link: 'https://example.com' });
+   * }
    */
   text(x: number, y: number, str: string, style?: Style): void;
-  /** Draw linked or unlinked spans with `Style.link`; clipping/width rules match {@link text}. */
+  /**
+   * Fill a rectangle with one glyph and style. `Style.link` applies to every written cell; a
+   * width-2 glyph that cannot fit its two-column footprint in the trailing column clips to a plain
+   * space. Out-of-clip writes drop.
+   *
+   * @param x View-local column.
+   * @param y View-local row.
+   * @param w Rectangle width in cells.
+   * @param h Rectangle height in cells.
+   * @param char Fill glyph (control bytes store as spaces).
+   * @param style Optional foreground/background/attributes and `link` URL.
+   * @example
+   * import type { DrawContext } from '@jsvision/ui';
+   * function fillLinkedRule(ctx: DrawContext): void {
+   *   ctx.fillRect(0, 1, 12, 1, '─', { ...ctx.color('staticText'), link: 'https://example.com' });
+   * }
+   */
   fillRect(x: number, y: number, w: number, h: number, char: string, style?: Style): void;
   /** Fill the whole view rect. */
   fill(char: string, style?: Style): void;

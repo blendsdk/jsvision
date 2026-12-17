@@ -136,7 +136,14 @@ export class Surface {
         const c = this.buf.get(x, y);
         // Skip a wide glyph's trailing continuation cell — re-emitting the lead recreates it.
         if (!c || c.width === 0) continue;
-        next.set(x, y, c.char, { fg: c.fg, bg: c.bg, attrs: c.attrs, link: c.link });
+        const base = { fg: c.fg, bg: c.bg, attrs: c.attrs };
+        if (c.width === 2 && x + 1 >= next.width) {
+          // A wide glyph whose continuation would be clipped cannot survive; emit a plain space
+          // without carrying the old link onto an invisible half.
+          next.set(x, y, ' ', base);
+          continue;
+        }
+        next.set(x, y, c.char, { ...base, link: c.link });
       }
     }
     this.buf = next;

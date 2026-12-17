@@ -1,7 +1,7 @@
 # OSC 8 Cell Hyperlinks Plan Ambiguity Register
 
-> **Status**: ✅ GATE PASSED — all 9 items resolved
-> **Last Updated**: 2026-12-17 21:17
+> **Status**: ✅ GATE PASSED — all 10 items resolved (AR-10 runtime)
+> **Last Updated**: 2026-12-17 21:34
 > **Auto-design**: Active — root invocation ID `osc8-cell-hyperlinks-2026-12-17`, policy version 1
 > **CodeOps Artifact Schema**: 1
 
@@ -18,6 +18,7 @@
 | AR-07 | Verification / tests | Test files, task commands, and verification gates | A) Full suites per task; B) focused validated task commands + full package suites at phase gates + `yarn verify:local` | Option B: new core spec/impl tests, UI spec/impl tests, and example story spec test; task verify commands observed at authoring: core baseline 53 tests, UI baseline 42 tests, examples 73 tests, docs-site 51 tests; run full package suites at phase exits, focused docs checks, `yarn verify:local`; CI owns full `yarn verify`; no test map | AI — delegated by `--auto-design` | ✅ Resolved |
 | AR-08 | Documentation / generated surfaces | Docs-site guidance, changelog, and generated API/skill refresh | A) JSDoc only; B) docs-site guide section + terminal-capabilities note + changelog + regenerated surfaces | Option B: add an OSC 8 cell-link section with a concise public snippet to `guide/text-unicode-and-cells.md`, note capability gating in `guide/terminal-capabilities.md` and `guide/untrusted-text.md` where relevant, update `CHANGELOG.md`, and refresh `tools/jsvision-skill/references/api/` plus `packages/docs-site/api/` generated surfaces; keep existing guide catalog and its two live examples unchanged | AI — delegated by `--auto-design` | ✅ Resolved |
 | AR-09 | Scope / exclusions | Adjacent work explicitly excluded | Extend widget APIs/terminal click handling/other packages vs bounded cell pipeline work | Exclude new widget props beyond existing `Style.link`, terminal pointer/click handling, link configuration/allowlist APIs, multiple/nested links per cell, specialist package changes, new packages, dependencies, or renderer redesign; one link per cell span and existing `hyperlink()` signature preserved | Issue #214 scope + compatibility requirement | ✅ Resolved |
+| AR-10 | Technical (runtime) | Phase 2 review surfaced `SurfaceView.draw` dropping cell links and story status/parity tension (`identical text` vs a truthful capability status line) | Drop SurfaceView link propagation + static story text / propagate links through SurfaceView, keep story lines short/unclipped, and show truthful dynamic caps status while pinning layout geometry/shared-row parity | Propagate `cell.link` through `SurfaceView.draw`; keep story lines ≤ 52 cells at realistic 54×12 body size with dynamic supported/fallback status; update ST-12 oracle to assert width layout parity and identical non-status rows while the status row reflects caps; clip Surface resize links on dropped wide halves; remove dead DrawContext defaults and add accurate JSDoc examples | AI — delegated by `--auto-design` | ✅ Resolved |
 
 ## Coverage Map
 
@@ -92,6 +93,20 @@ All eligible technical decisions were resolved under active `--auto-design` with
 - **Hardening:** In-context reframing; no high-stakes challenger required.
 - **Policy version:** 1. **Root invocation ID:** `osc8-cell-hyperlinks-2026-12-17`.
 - **Reopen triggers:** A spec requires cross-row coalescing or terminals need different OSC 8 parameters.
+
+### AR-10 — delegated decision provenance (runtime)
+
+- **Authority:** AI — delegated by `--auto-design`.
+- **Eligibility:** UI propagation and showcase presentation details within the confirmed cell-pipeline and showcase scope; no product scope or API break.
+- **Objective:** Keep end-to-end links visible through SurfaceView, keep the showcase honest and unclipped at realistic sizes, and resolve the status/parity oracle tension.
+- **Decision:** Forward sanitized `cell.link` through `SurfaceView.draw`; render short (≤ 52-cell) story lines with dynamic supported/fallback status; pin width-layout parity and identical non-status rows with the status row reflecting caps; drop links on clipped wide halves during Surface resize; remove unused DrawContext defaults and add accurate JSDoc examples.
+- **Evidence:** Review of `packages/ui/src/surface/surface-view.ts:148` (style dropped link), story output at 54×12 showed mid-word slices, `packages/examples/test/hyperlinks-story.spec.test.ts` oracle conflict, `surface.ts:134-140` shrink path, and `draw-context.ts` unused defaults.
+- **Rejected alternatives:** Static status text loses truthful capability evidence; keeping hard slices violates kitchen-sink unclipped UX; ignoring SurfaceView leaves the primary Surface display path unlinked.
+- **Strongest counterargument:** Comparing non-status rows rather than all text relaxes one oracle, but the story's capability status is intentionally caps-dependent and the layout contract remains pinned cell-for-cell.
+- **Confidence:** High — direct local fixes with targeted spec/impl coverage.
+- **Hardening:** In-context reframing; no high-stakes challenger required.
+- **Policy version:** 1. **Root invocation ID:** `osc8-cell-hyperlinks-2026-12-17`.
+- **Reopen triggers:** Story layout requirements change or status must be static for docs screenshots.
 
 ### AR-06, AR-07, AR-08 — delegated decision provenance
 

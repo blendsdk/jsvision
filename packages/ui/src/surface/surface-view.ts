@@ -145,7 +145,12 @@ export class SurfaceView extends View {
       for (let vx = clip.x; vx < clip.x + clip.width; vx += 1) {
         const cell = buf.get(srcX0 + (vx - clip.x), srcY0 + (vy - clip.y));
         if (!cell || cell.width === 0) continue; // skip a wide glyph's continuation — its lead drew it
-        const style = { fg: cell.fg, bg: cell.bg, attrs: cell.attrs };
+        const style = {
+          fg: cell.fg,
+          bg: cell.bg,
+          attrs: cell.attrs,
+          ...(cell.link === undefined ? {} : { link: cell.link }),
+        };
         // Preserve the surface cell's stored width: width-1 cells (including single-cell chrome such
         // as blocks/box glyphs) are emitted single-width; width-2 cells use the active width mode.
         if (cell.width === 1) chrome.text(vx, vy, cell.char, style);

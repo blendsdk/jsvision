@@ -5,13 +5,14 @@
  * link-only dirty repaints, sync closure ordering, Surface snapshots, and hostile runtime inputs.
  */
 import { test, expect } from 'vitest';
-import { ScreenBuffer, defaultTheme, resolveCapabilities } from '@jsvision/core';
+import { ScreenBuffer, defaultTheme, resolveCapabilities, serialize } from '@jsvision/core';
 import type { CapabilityProfile, DeepPartial, Style } from '@jsvision/core';
 import { Group, View, createRenderRoot } from '../src/view/index.js';
 import type { DrawContext } from '../src/view/index.js';
 import { makeMaskedDrawContext } from '../src/view/draw-context.js';
 import type { WriteMask } from '../src/view/draw-context.js';
 import { Surface } from '../src/surface/surface.js';
+import { SurfaceView } from '../src/surface/surface-view.js';
 
 const BASE: Style = { fg: 'default', bg: 'default' };
 const URL_A = 'https://example.com/a';
@@ -148,4 +149,23 @@ test('Surface snapshot/resize/version and hostile runtime links stay safe', () =
 
   const plain = Surface.from(['abc']);
   expect(plain.at(0, 0)?.link).toBeUndefined();
+});
+
+test('SurfaceView preserves cell links and Surface resize clears links on clipped wide glyphs', () => {
+  const surface = new Surface({ size: { x: 4, y: 1 } });
+  surface.getDrawContext().text(0, 0, 'Hi', { ...BASE, link: URL_A });
+  const view = new SurfaceView({ surface });
+  view.setLayout({ position: 'absolute', rect: { x: 0, y: 0, width: 4, height: 1 } });
+  const root = new Group();
+  root.add(view);
+  const rr = createRenderRoot({ width: 4, height: 1 }, { caps: linkedCaps(), schedule: () => {} });
+  rr.mount(root);
+  expect(rr.buffer().get(0, 0)?.link).toBe(URL_A);
+  expect(serialize(rr.buffer(), null, { caps: linkedCaps() })).toContain(OPEN_A);
+
+  const wide = new Surface({ size: { x: 3, y: 1 } });
+  wide.getDrawContext().text(1, 0, '界', { ...BASE, link: URL_A });
+  wide.resize({ x: 2, y: 1 });
+  expect(wide.at(1, 0)).toMatchObject({ char: ' ', width: 1 });
+  expect(wide.at(1, 0)?.link).toBeUndefined();
 });

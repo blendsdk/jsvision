@@ -52,7 +52,7 @@ full package suites at phase gates, and `yarn verify:local` as the local gate. C
 | ST-9 — UI `DrawContext` and `RenderRoot` linked spans | Covered by UI spec file cases mirroring ST-8: normal/masked/clip/wide writes, orphan clear, dirty replay, caps gating, link changes damage. | R1.1, R1.3–R1.5; AR-02, AR-04, AR-05 |
 | ST-10 — `Surface` link lifecycle | `Surface.set`/getDrawContext link writes, `at()` frozen copy, `resize` preservation, `clear` removal, version bumps on link-affecting writes. | R1.5; AR-05 |
 | ST-11 — Hostile UI link path | Hostile style.link through DrawContext/Surface never injects escape bytes; invalid degrades to plain painted text. | R1.2; AR-03, AR-05 |
-| ST-12 — Kitchen-sink hyperlinks story | Story `foundations/hyperlinks` is registered with unique metadata, paints non-empty text and linked cells for its spans, serializes with OSC 8 under supported caps and without OSC 8 under unsupported caps, and paints identical layout/text under both. | R1.6; AR-06 |
+| ST-12 — Kitchen-sink hyperlinks story | Story `foundations/hyperlinks` is registered with unique metadata, paints non-empty text and linked cells for its spans, serializes with OSC 8 under supported caps and without OSC 8 under unsupported caps, keeps identical cell-width layout and shared content rows while its status row truthfully reflects caps, and stays unclipped at realistic/narrow sizes (54×12, 48×12). | R1.6; AR-06, AR-10 |
 | ST-13 — Docs-site guide contract | Guide snippets remain valid/public and focused guide tests pass with the new cell-link section and capability note; generated surfaces check green. | R1.6; AR-08 |
 
 ## Test Categories
