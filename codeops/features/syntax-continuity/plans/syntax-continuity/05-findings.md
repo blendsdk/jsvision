@@ -40,5 +40,11 @@
 | af25d181e | red | Same generated skill API reference sync failure; fixed by c641bbd78. |
 | c641bbd78 | green | All six CI matrix cells passed after accessor-safety fix and skill API refresh. |
 | 364d3d0a8 | infrastructure | Five matrix cells passed; one Windows Node 24 typecheck job failed with exit -1073741502 (runner DLL/init failure) unrelated to the diff; superseded by later commits. |
-| d620b31eb | watching | Phase 2 extraction commit (CI run in progress at evidence authoring). |
-| final docs/evidence commit | watching | Final `yarn verify` result reported by CI after push. |
+| d620b31eb | green | CI run 50175711995 passed all six matrix cells. |
+| 1ce66ab06 | green | CI run 50177350748 passed all six matrix cells (ubuntu/windows/macos, Node 22/24). |
+
+## Issue closes
+
+| Issue | PR | Commits | Branch | State |
+|-------|----|---------|--------|-------|
+| gh:194 | — (direct push to integration branch; no PR) | 0fa2e5067, 573895be5, 572ba3ab1, af25d181e, c641bbd78, 364d3d0a8, d620b31eb, 1ce66ab06 | develop | closed #194 |

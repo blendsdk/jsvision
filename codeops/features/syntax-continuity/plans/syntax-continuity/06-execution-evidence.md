@@ -71,8 +71,9 @@
   render assertions project the immediate post-edit frame and verify unaffected syntax roles before
   fresh analysis settles. Manual visual confirmation remains available via
   `yarn workspace @jsvision/examples demo:code-editor`.
-- CI: intermediate red runs were expected/fixable and recorded in `05-findings.md`; `c641bbd78`
-  passed all six matrix cells. Final docs/evidence commit is verified by CI after push.
+- CI: intermediate red runs were expected/fixable and recorded in `05-findings.md`; `d620b31eb`
+  and final code/docs commit `1ce66ab06` (run `50177350748`) passed all six matrix cells. Issue
+  #194 closed as completed after green CI.
 
 ## Reviews, File Size, and Cleanup
 
