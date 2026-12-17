@@ -15,6 +15,7 @@
  *
  * Every function clamps its position into `[0, length]` and never throws on hostile input.
  */
+import type { WidthMode } from '@jsvision/core';
 import { stringWidth } from '../../controls/measure.js';
 import { nextClusterEnd, prevClusterStart } from './segment.js';
 import type { BufText } from './gap.js';
@@ -141,17 +142,22 @@ export function prevWord(b: BufText, p: number): number {
  * One in-line step for the visual-column walkers: a tab advances one code unit to the next
  * 8-column stop `(pos|7)+1`; any other cluster advances by its display width.
  */
-function stepInLine(text: string, i: number, pos: number): { i: number; pos: number } {
+function stepInLine(
+  text: string,
+  i: number,
+  pos: number,
+  widthMode: WidthMode = 'wcwidth',
+): { i: number; pos: number } {
   if (text[i] === '\t') return { i: i + 1, pos: (pos | 7) + 1 };
   const end = nextClusterEnd(text, i);
-  return { i: end, pos: pos + stringWidth(text.slice(i, end)) };
+  return { i: end, pos: pos + stringWidth(text.slice(i, end), widthMode) };
 }
 
 /**
  * Position → visual column: sum the display widths from `lineStartP` up to `target`. A `target`
  * past the line end clamps to the end (hostile-input-safe).
  */
-export function charPos(b: BufText, lineStartP: number, target: number): number {
+export function charPos(b: BufText, lineStartP: number, target: number, widthMode: WidthMode = 'wcwidth'): number {
   const len = b.length;
   const ls = clampPos(lineStartP, len);
   const t = clampPos(target, len);
@@ -159,7 +165,7 @@ export function charPos(b: BufText, lineStartP: number, target: number): number 
   let i = 0;
   let pos = 0;
   while (ls + i < t && i < text.length) {
-    ({ i, pos } = stepInLine(text, i, pos));
+    ({ i, pos } = stepInLine(text, i, pos, widthMode));
   }
   return pos;
 }
@@ -169,7 +175,7 @@ export function charPos(b: BufText, lineStartP: number, target: number): number 
  * line break. An overshoot (the column falls inside a tab or wide glyph) returns the previous
  * position, so the result never splits a cell.
  */
-export function charPtr(b: BufText, lineStartP: number, target: number): number {
+export function charPtr(b: BufText, lineStartP: number, target: number, widthMode: WidthMode = 'wcwidth'): number {
   const len = b.length;
   const ls = clampPos(lineStartP, len);
   const text = b.slice(ls, lineEnd(b, ls));
@@ -178,7 +184,7 @@ export function charPtr(b: BufText, lineStartP: number, target: number): number 
   let pos = 0;
   while (i < text.length && pos < target) {
     prevI = i;
-    ({ i, pos } = stepInLine(text, i, pos));
+    ({ i, pos } = stepInLine(text, i, pos, widthMode));
   }
   if (pos > target) i = prevI;
   return ls + i;
@@ -189,11 +195,11 @@ export function charPtr(b: BufText, lineStartP: number, target: number): number 
  * computed once from `p`, carried through intermediate lines unclamped, and converted back on the
  * final line — clamping at a shorter line's end.
  */
-export function lineMove(b: BufText, p: number, count: number): number {
+export function lineMove(b: BufText, p: number, count: number, widthMode: WidthMode = 'wcwidth'): number {
   let q = clampPos(p, b.length);
   let i = q;
   q = lineStart(b, q);
-  const pos = charPos(b, q, i);
+  const pos = charPos(b, q, i, widthMode);
   let n = Math.trunc(count) || 0;
   while (n !== 0) {
     i = q;
@@ -205,6 +211,6 @@ export function lineMove(b: BufText, p: number, count: number): number {
       n--;
     }
   }
-  if (q !== i) q = charPtr(b, q, pos);
+  if (q !== i) q = charPtr(b, q, pos, widthMode);
   return q;
 }

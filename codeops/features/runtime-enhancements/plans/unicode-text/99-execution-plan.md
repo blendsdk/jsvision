@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-17 12:54
-> **Progress**: 5/15 tasks (33%)
+> **Last Updated**: 2026-12-17 13:28
+> **Progress**: 10/15 tasks (67%)
 > **Preflight**: Refined 2026-12-17 — see [00-preflight-report.md](00-preflight-report.md)
 > **CodeOps Artifact Schema**: 1
 
@@ -77,7 +77,7 @@ AR-03, AR-06
 
 ## Phase 2: UI measurement, layout, and width-mode propagation
 
-> **Phase baseline tree**: recorded by exec-plan at phase start
+> **Phase baseline tree**: 402b8fb955572133e2115760e1d20f226d9c2a60
 > **Reasoning**: high — cross-cutting width-mode flow through layout/measurement/drawing
 > **Expected modification set**: `packages/ui/src/controls/{measure,text,button,switch,button-group}.ts`,
 > `view/{draw-context,render-root,view,reflow}.ts`, `layout/*`, `surface/surface.ts`,
@@ -85,29 +85,33 @@ AR-03, AR-06
 > `group-box/group-box.ts`, `table/{data-grid,grid-rows}.ts`, `tabs/tab-strip.ts`,
 > `dialog/message-box.ts`, `editor/{format,dialogs}.ts`, `editor/buffer/{navigate,segment}.ts`,
 > audited non-measuring `controls/{label,slider}.ts`, `ui/src/index.ts`, UI specs/impl tests;
-> `render-root.ts` file-size assessment (696 lines at baseline)
+> `render-root.ts` file-size assessment (696 lines at baseline);
+> expansion recorded during execution: `view/caps-equal.ts`, `editor/{editor,editor-draw,editor-actions,editor-width}.ts`,
+> chrome width-mode hardening in `controls/cluster.ts`, `scroll/scroll-bar.ts`, `list/list-rows.ts`,
+> `tree/tree-rows.ts`, `menu/popup.ts`, `dropdown/popup.ts`, `color/color-swatch.ts`,
+> `split/splitter.ts`, `desktop/desktop.ts`, `surface/surface-view.ts`
 
 **Reference**: 03-02 · UI parts of ST-5–ST-6, ST-7, ST-8, ST-13 · Plan AR-03, AR-04, AR-06, AR-07
 
 ### Step 2.1: Specification tests
 
-- [ ] 2.1.1 `[spec-author]` Add `packages/ui/test/unicode-text.spec.test.ts` covering UI
+- [x] 2.1.1 `[spec-author]` Add `packages/ui/test/unicode-text.spec.test.ts` covering UI ✅ (completed: 2026-12-17 12:57; UI unicode spec red: 10 failed, 1 passed)
   `wrapText`/`clipCellText` (ST-5), DrawContext/box title clipping (ST-6), ST-7/ST-8/ST-13:
   grapheme wrap/stringWidth, layout/auto-measure width-mode consistency, RenderRoot caps
   propagation including `setCaps` widthMode pending reflow and auto-sized bounds update,
   representative audited control/surface width-mode consistency, leading zero-width wrap/clip
   rules, and editor segment/geometry delegation behavior.
-- [ ] 2.1.2 Run focused UI unicode specs and record expected red failures before production changes.
+- [x] 2.1.2 Run focused UI unicode specs and record expected red failures before production changes. ✅ (completed: 2026-12-17 12:57; UI unicode spec red: 10 failed, 1 passed)
 
 ### Step 2.2: Implementation
 
-- [ ] 2.2.1 Update UI `measure.ts` (`stringWidth`/`wrapText`/`clipCellText` cluster+width-mode
+- [x] 2.2.1 Update UI `measure.ts` (`stringWidth`/`wrapText`/`clipCellText` cluster+width-mode ✅ (completed: 2026-12-17 13:10; UI spec green; width-mode audit applied)
   support), add `LayoutMeasureContext` through layout types/measure/layout/reflow/View.measure, and
   configure `RenderRoot`/`ScreenBuffer`/`DrawContext` width mode from caps: construct/resize buffers
   with current mode, update existing buffer policy in `setCaps`, and mark a reflow pending when
   `unicode.widthMode` changes while keeping `setCaps` non-scheduling (non-width caps changes stay
   recompose-only).
-- [ ] 2.2.2 Expand the width-mode audit and update text-measuring UI controls/geometry helpers
+- [x] 2.2.2 Expand the width-mode audit and update text-measuring UI controls/geometry helpers ✅ (completed: 2026-12-17 13:10; UI spec green; width-mode audit applied)
   (`controls/text,button,switch,button-group`, `Surface`, `ProgressBar`, `Calendar/metrics`,
   `StatusItem`, `frame`, `message-box`, `group-box`, `table` helpers, `tab-strip`, editor
   `format`/`navigate`/`dialogs`) to use active context/caps mode where available and optional
@@ -118,7 +122,7 @@ AR-03, AR-06
 
 ### Step 2.3: Green, implementation tests, and verification
 
-- [ ] 2.3.1 Turn Phase 2 specs green; add `packages/ui/test/unicode-text.impl.test.ts` for
+- [x] 2.3.1 Turn Phase 2 specs green; add `packages/ui/test/unicode-text.impl.test.ts` for ✅ (completed: 2026-12-17 13:28; UI tests 2100/2100, typecheck, docs, verify:local; review resolved)
   widget/geometry helper width modes (Surface/ProgressBar/ButtonGroup/StatusItem/Calendar/editor
   helper), editor wrapper, caps-change including setCaps reflow, leading zero-width edges, and
   hostile-string cases; run UI typecheck/test/check:docs and `yarn verify:local`.

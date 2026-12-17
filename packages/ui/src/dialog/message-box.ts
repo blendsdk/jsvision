@@ -6,6 +6,7 @@
  * directly.
  */
 import type { I18n } from '@jsvision/i18n';
+import type { WidthMode } from '@jsvision/core';
 import { Text, Label, Input, buttonGroup, measureButtonGroup } from '../controls/index.js';
 import type { Validator, Button } from '../controls/index.js';
 import { stringWidth } from '../controls/measure.js';
@@ -126,6 +127,7 @@ export interface FrameworkDialogGeometry {
  * @param textWidths Display-cell widths of titles, captions, and caller text.
  * @param buttons Complete framework-owned action group.
  * @param maximumTextDialogWidth Optional compatibility cap applied only to text-driven expansion.
+ * @param widthMode Width-resolution mode for button measurement; defaults to `'wcwidth'`.
  * @returns Resolved surface size and wrapping column count.
  */
 export function frameworkDialogGeometry(
@@ -134,12 +136,18 @@ export function frameworkDialogGeometry(
   textWidths: readonly number[],
   buttons: readonly Button[],
   maximumTextDialogWidth = Number.MAX_SAFE_INTEGER,
+  widthMode: WidthMode = 'wcwidth',
 ): FrameworkDialogGeometry {
-  const unwrapped = measureButtonGroup(buttons, {
-    minimumButtonWidth: BUTTON_WIDTH,
-    gap: BUTTON_GAP,
-    rowGap: BUTTON_ROW_GAP,
-  });
+  const context = { widthMode };
+  const unwrapped = measureButtonGroup(
+    buttons,
+    {
+      minimumButtonWidth: BUTTON_WIDTH,
+      gap: BUTTON_GAP,
+      rowGap: BUTTON_ROW_GAP,
+    },
+    context,
+  );
   const desiredWidth = Math.max(
     preferred.width,
     ...textWidths.map((width) => Math.min(maximumTextDialogWidth, width + DIALOG_HORIZONTAL_CHROME)),
@@ -154,12 +162,16 @@ export function frameworkDialogGeometry(
           1,
           Math.min(buttons.length, Math.floor((contentWidth + BUTTON_GAP) / (unwrapped.buttonWidth + BUTTON_GAP))),
         );
-  const wrapped = measureButtonGroup(buttons, {
-    minimumButtonWidth: BUTTON_WIDTH,
-    gap: BUTTON_GAP,
-    rowGap: BUTTON_ROW_GAP,
-    maxColumns: buttonColumns,
-  });
+  const wrapped = measureButtonGroup(
+    buttons,
+    {
+      minimumButtonWidth: BUTTON_WIDTH,
+      gap: BUTTON_GAP,
+      rowGap: BUTTON_ROW_GAP,
+      maxColumns: buttonColumns,
+    },
+    context,
+  );
   const extraRows = Math.max(0, wrapped.height - 2);
   const height = Math.max(1, Math.min(preferred.height + extraRows, host.desktop.bounds.height));
   return { width, height, buttonColumns };

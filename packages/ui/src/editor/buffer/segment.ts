@@ -1,14 +1,13 @@
 /**
- * Grapheme-cluster boundary primitives over `Intl.Segmenter`, so the caret steps over a whole
- * user-perceived character (an emoji, a base + combining marks, a CJK glyph) as one unit.
+ * Grapheme-cluster boundary primitives delegating to the shared core segmentation helpers, so the
+ * caret steps over a whole user-perceived character (an emoji, a base + combining marks, a CJK
+ * glyph) as one unit.
  *
- * Callers pass line-bounded slices (a single line's text, not the whole buffer), so the segmenter
+ * Callers pass line-bounded slices (a single line's text, not the whole buffer), so segmentation
  * never scans more than one line at a time. Malformed input never throws: a lone surrogate is
  * treated as its own one-unit cluster.
  */
-
-/** One module-level segmenter, reused across calls (locale-independent grapheme granularity). */
-const segmenter = new Intl.Segmenter('und', { granularity: 'grapheme' });
+import { nextGraphemeBoundary, prevGraphemeBoundary } from '@jsvision/core';
 
 /**
  * End index (exclusive) of the cluster starting at — or containing — code-unit index `i`.
@@ -18,9 +17,7 @@ const segmenter = new Intl.Segmenter('und', { granularity: 'grapheme' });
  * @returns The first index after the cluster; `text.length` when `i` is at/past the end.
  */
 export function nextClusterEnd(text: string, i: number): number {
-  if (i >= text.length) return text.length;
-  const seg = segmenter.segment(text).containing(Math.max(0, i));
-  return seg === undefined ? text.length : seg.index + seg.segment.length;
+  return nextGraphemeBoundary(text, i);
 }
 
 /**
@@ -31,9 +28,7 @@ export function nextClusterEnd(text: string, i: number): number {
  * @returns The containing cluster's start for the unit at `i − 1`; `0` when `i ≤ 0`.
  */
 export function prevClusterStart(text: string, i: number): number {
-  if (i <= 0) return 0;
-  const seg = segmenter.segment(text).containing(Math.min(i, text.length) - 1);
-  return seg === undefined ? 0 : seg.index;
+  return prevGraphemeBoundary(text, i);
 }
 
 /**
@@ -46,6 +41,5 @@ export function prevClusterStart(text: string, i: number): number {
 export function isClusterStart(text: string, i: number): boolean {
   if (i === 0 || i === text.length) return true;
   if (i < 0 || i > text.length) return false;
-  const seg = segmenter.segment(text).containing(i);
-  return seg !== undefined && seg.index === i;
+  return nextGraphemeBoundary(text, i - 1) === i;
 }

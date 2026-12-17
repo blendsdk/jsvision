@@ -84,7 +84,7 @@ export async function findDialog(host: EditorDialogHost, initial?: FindRec): Pro
   const geometry = frameworkDialogGeometry(
     host,
     { width: 38, height: 12 },
-    [frameTitleMinimumWidth(title) - 6, stringWidth(fieldLabel), ...labels.map(stringWidth)],
+    [frameTitleMinimumWidth(title) - 6, stringWidth(fieldLabel), ...labels.map((label) => stringWidth(label))],
     buttons,
   );
   const dlg = new Dialog({
@@ -162,7 +162,12 @@ export async function replaceDialog(host: EditorDialogHost, initial?: ReplaceRec
   const geometry = frameworkDialogGeometry(
     host,
     { width: 40, height: 16 },
-    [frameTitleMinimumWidth(title) - 6, stringWidth(findLabel), stringWidth(replaceLabel), ...labels.map(stringWidth)],
+    [
+      frameTitleMinimumWidth(title) - 6,
+      stringWidth(findLabel),
+      stringWidth(replaceLabel),
+      ...labels.map((label) => stringWidth(label)),
+    ],
     buttons,
   );
   const dlg = new Dialog({

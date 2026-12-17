@@ -13,6 +13,7 @@ import type { Style } from '@jsvision/core';
 import type { LayoutProps } from '../layout/index.js';
 import type { MenuItem } from './builders.js';
 import { parseTilde } from './builders.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 
 /** The submenu cascade indicator (`►`), drawn near a submenu row's right border. */
 const SUB_ARROW = '\u25BA'; // ►
@@ -90,20 +91,21 @@ export class MenuPopup extends View {
     // Accelerator-character accent colours on each row background.
     const baseHot: Style = { fg: ctx.role('menuBar').hotkey ?? base.fg, bg: base.bg };
     const selHot: Style = { fg: ctx.role('menuSelected').hotkey ?? selected.fg, bg: selected.bg };
+    const chrome = chromeOpsOf(ctx) ?? ctx;
 
     // Whole box in the menu base colour; the outer col-0 / col-(w-1) gutters stay blank (the inset).
     ctx.fillRect(0, 0, w, h, ' ', base);
 
     // Single-line frame inset by the gutter: corners + edges + side verticals.
-    ctx.text(1, 0, FRAME.tl, base);
-    ctx.text(w - 2, 0, FRAME.tr, base);
-    ctx.text(1, h - 1, FRAME.bl, base);
-    ctx.text(w - 2, h - 1, FRAME.br, base);
-    ctx.fillRect(2, 0, w - 4, 1, FRAME.h, base); // top edge
-    ctx.fillRect(2, h - 1, w - 4, 1, FRAME.h, base); // bottom edge
+    chrome.text(1, 0, FRAME.tl, base);
+    chrome.text(w - 2, 0, FRAME.tr, base);
+    chrome.text(1, h - 1, FRAME.bl, base);
+    chrome.text(w - 2, h - 1, FRAME.br, base);
+    chrome.fillRect(2, 0, w - 4, 1, FRAME.h, base); // top edge
+    chrome.fillRect(2, h - 1, w - 4, 1, FRAME.h, base); // bottom edge
     for (let y = 1; y < h - 1; y += 1) {
-      ctx.text(1, y, FRAME.v, base);
-      ctx.text(w - 2, y, FRAME.v, base);
+      chrome.text(1, y, FRAME.v, base);
+      chrome.text(w - 2, y, FRAME.v, base);
     }
 
     for (let i = 0; i < this.items.length; i += 1) {
@@ -111,9 +113,9 @@ export class MenuPopup extends View {
       const y = i + 1;
       if (node.kind === 'separator' || node.kind === 'spacer') {
         // A separator joins the side borders with ├───┤ (a stray top-level spacer is drawn the same).
-        ctx.text(1, y, FRAME.lt, base);
-        ctx.fillRect(2, y, w - 4, 1, FRAME.h, base);
-        ctx.text(w - 2, y, FRAME.rt, base);
+        chrome.text(1, y, FRAME.lt, base);
+        chrome.fillRect(2, y, w - 4, 1, FRAME.h, base);
+        chrome.text(w - 2, y, FRAME.rt, base);
         continue;
       }
       const enabled = node.kind === 'item' ? this.isEnabled(node.command) : true;
@@ -130,7 +132,7 @@ export class MenuPopup extends View {
         ctx.text(3 + label.hotkeyCol, y, label.text[label.hotkeyCol] ?? '', highlighted ? selHot : baseHot);
       }
       if (node.kind === 'sub') {
-        ctx.text(w - 4, y, SUB_ARROW, style); // submenu cascade marker
+        chrome.text(w - 4, y, SUB_ARROW, style); // submenu cascade marker
       } else if (node.kind === 'item' && node.key !== undefined) {
         ctx.text(w - 3 - node.key.length, y, node.key, style); // right-aligned shortcut key
       }

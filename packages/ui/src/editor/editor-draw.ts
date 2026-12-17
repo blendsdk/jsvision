@@ -9,22 +9,28 @@
  */
 import type { DrawContext, ThemeRoleName } from '../view/index.js';
 import { Commands } from '../status/index.js';
-import { nextLine } from './buffer/index.js';
+import { charPos, nextLine } from './buffer/index.js';
 import { formatLine } from './format.js';
 import { lineMove } from './buffer/index.js';
 import { EditorCommands } from './editor-actions.js';
 import type { Point } from '../view/index.js';
 import { charPtr } from './buffer/index.js';
 import type { Editor } from './editor.js';
+import { editorWidthMode, setEditorWidthMode } from './editor-width.js';
 
 /** The fixed horizontal scroll extent, in columns — how far right a line can scroll. */
 export const MAX_LINE_LENGTH = 256;
 
 /** Paint the visible rows from the current scroll anchor, colouring selected runs. */
 export function drawEditor(ed: Editor, ctx: DrawContext, normalRole: ThemeRoleName, selectedRole: ThemeRoleName): void {
+  const widthMode = ctx.caps.unicode.widthMode;
+  if (widthMode !== editorWidthMode(ed)) {
+    setEditorWidthMode(ed, widthMode);
+    ed.curX = charPos(ed.buf, ed.drawPtrP, ed.curPtr, widthMode);
+  }
   const dy = ed.delta.y();
   if (ed.drawLine !== dy) {
-    ed.drawPtrP = lineMove(ed.buf, ed.drawPtrP, dy - ed.drawLine);
+    ed.drawPtrP = lineMove(ed.buf, ed.drawPtrP, dy - ed.drawLine, widthMode);
     ed.drawLine = dy;
   }
   const sel = ed.selStartP !== ed.selEndP ? { start: ed.selStartP, end: ed.selEndP } : null;
@@ -32,7 +38,7 @@ export function drawEditor(ed: Editor, ctx: DrawContext, normalRole: ThemeRoleNa
   const selected = ctx.color(selectedRole);
   let linePtr = ed.drawPtrP;
   for (let y = 0; y < ctx.size.height; y++) {
-    const cells = formatLine(ed.buf, linePtr, ed.delta.x(), ctx.size.width, sel);
+    const cells = formatLine(ed.buf, linePtr, ed.delta.x(), ctx.size.width, sel, widthMode);
     let x = 0;
     let run = '';
     let runStart = 0;
@@ -134,6 +140,7 @@ export function editorViewResized(ed: Editor, size: { width: number; height: num
 export function editorMousePtr(ed: Editor, local: Point): number {
   const mx = Math.max(0, Math.min(local.x, ed.viewW() - 1));
   const my = Math.max(0, Math.min(local.y, ed.viewH() - 1));
-  const linePtr = lineMove(ed.buf, ed.drawPtrP, my + ed.delta.y() - ed.drawLine);
-  return charPtr(ed.buf, linePtr, mx + ed.delta.x());
+  const widthMode = editorWidthMode(ed);
+  const linePtr = lineMove(ed.buf, ed.drawPtrP, my + ed.delta.y() - ed.drawLine, widthMode);
+  return charPtr(ed.buf, linePtr, mx + ed.delta.x(), widthMode);
 }

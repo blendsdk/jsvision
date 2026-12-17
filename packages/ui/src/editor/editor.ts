@@ -19,8 +19,8 @@ import {
   prevWord as prevWordB,
   nextLine as nextLineB,
   prevLine as prevLineB,
+  type LineEnding,
 } from './buffer/index.js';
-import type { LineEnding } from './buffer/index.js';
 import type { EditorAction, EditorKeyBindings, KeyState } from './keymap.js';
 import { applyAction } from './editor-actions.js';
 import { handleEditorEvent } from './editor-events.js';
@@ -35,11 +35,11 @@ import {
   editorMousePtr,
 } from './editor-draw.js';
 import { countBreaks, type EditorOptions, type IndicatorTarget, type GadgetBar } from './editor-types.js';
+import { editorWidthMode } from './editor-width.js';
 export { countBreaks } from './editor-types.js';
 export type { EditorOptions, IndicatorTarget, EditorCommandSeam } from './editor-types.js';
 import { editorCopy, editorCut, editorPaste, editorUndo, editorRedo } from './editor-clipboard.js';
 import { UndoStack } from './undo.js';
-
 // Selection-mode bits combined into the `selectMode` passed around internally: extend the current
 // selection, snap to whole words (double-click), snap to whole lines (triple-click).
 export const SM_EXTEND = 0x01;
@@ -363,7 +363,7 @@ export class Editor extends View {
     }
     this.drawLine = this.curY;
     this.drawPtrP = lineStart(this.buf, p);
-    this.curX = charPos(this.buf, this.drawPtrP, p);
+    this.curX = charPos(this.buf, this.drawPtrP, p, editorWidthMode(this));
     this.selStartP = newStart;
     this.selEndP = newEnd;
     this.update();
@@ -408,7 +408,7 @@ export class Editor extends View {
     this.curY += lines;
     this.drawLine = this.curY;
     this.drawPtrP = lineStart(this.buf, this.curPtr);
-    this.curX = charPos(this.buf, this.drawPtrP, this.curPtr);
+    this.curX = charPos(this.buf, this.drawPtrP, this.curPtr, editorWidthMode(this));
     if (!selectText) this.selStartP = this.curPtr;
     this.selEndP = this.curPtr;
     this.limitY += lines - selLines;

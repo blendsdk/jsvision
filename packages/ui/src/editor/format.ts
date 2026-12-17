@@ -15,6 +15,7 @@
  * Cell contents are passed through raw; control characters are made inert later, at the point where
  * the row is written to the screen — that is not this function's concern.
  */
+import type { WidthMode } from '@jsvision/core';
 import { stringWidth } from '../controls/measure.js';
 import { nextClusterEnd } from './buffer/segment.js';
 import { lineEnd } from './buffer/navigate.js';
@@ -38,6 +39,7 @@ export interface FormatCell {
  * @param hScroll Columns scrolled off the left edge (clamped ≥ 0).
  * @param width Row width in columns (clamped ≥ 0).
  * @param sel The absolute selection range `[start, end)`, or `null` for none.
+ * @param widthMode Width-resolution mode for cluster widths; defaults to `'wcwidth'`.
  * @returns The row's cells, in order; total width = `width` (a straddling trailing wide glyph may
  *   exceed it by 1 — it is emitted whole and the screen buffer clips it).
  */
@@ -47,6 +49,7 @@ export function formatLine(
   hScroll: number,
   width: number,
   sel: { start: number; end: number } | null,
+  widthMode: WidthMode = 'wcwidth',
 ): FormatCell[] {
   const h = Math.max(0, Math.trunc(hScroll) || 0);
   const w = Math.max(0, Math.trunc(width) || 0);
@@ -70,7 +73,7 @@ export function formatLine(
       // A C0 control / DEL steps as ONE column: when the row is written to the screen each control
       // char becomes exactly one space cell, so the column math here must agree — never treat it as
       // a zero-width cluster.
-      const w = cp0 < 0x20 || cp0 === 0x7f ? 1 : stringWidth(text.slice(i, nextI));
+      const w = cp0 < 0x20 || cp0 === 0x7f ? 1 : stringWidth(text.slice(i, nextI), widthMode);
       nextPos = pos + w;
     }
 

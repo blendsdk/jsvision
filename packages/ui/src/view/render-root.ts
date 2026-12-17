@@ -23,6 +23,7 @@ import type { Point } from './geometry.js';
 import { intersect } from './geometry.js';
 import { themeRoleToStyle } from './theme-style.js';
 import { makeDrawContext } from './draw-context.js';
+import { capsEqual } from './caps-equal.js';
 import { reflow } from './reflow.js';
 import type { RenderRootOptions } from './types.js';
 
@@ -63,9 +64,11 @@ export interface RenderRoot {
    * Update the terminal capability profile used for drawing and serialization.
    *
    * Compares profiles structurally: an equal profile is a no-op. A changed profile updates the
-   * active caps, marks a full recompose pending, and invalidates the committed baseline so the
-   * next flush emits a full adapted frame. This is a state mark only; call `flush()` or `serialize()`
-   * to apply it.
+   * active caps, updates the screen buffer's width-mode policy, marks a full recompose pending,
+   * and invalidates the committed baseline so the next flush emits a full adapted frame. When
+   * `unicode.widthMode` changes, the next flush also re-runs layout so auto-sized bounds follow the
+   * new measurement mode; other capability changes stay recompose-only. This is a state mark only;
+   * call `flush()` or `serialize()` to apply it.
    *
    * @param caps The new resolved capability profile.
    * @example
@@ -290,37 +293,6 @@ function topmostDirty(dirty: Set<View>): View[] {
   return out;
 }
 
-/** Compare two capability profiles field by field (including nested records). */
-function capsEqual(a: CapabilityProfile, b: CapabilityProfile): boolean {
-  if (a === b) return true;
-  return (
-    a.colorDepth === b.colorDepth &&
-    a.mouse.sgr === b.mouse.sgr &&
-    a.mouse.drag === b.mouse.drag &&
-    a.mouse.wheel === b.mouse.wheel &&
-    a.unicode.utf8 === b.unicode.utf8 &&
-    a.unicode.widthMode === b.unicode.widthMode &&
-    a.unicode.emoji === b.unicode.emoji &&
-    a.osc.hyperlink8 === b.osc.hyperlink8 &&
-    a.osc.clipboard52 === b.osc.clipboard52 &&
-    a.osc.title === b.osc.title &&
-    a.osc.notify9 === b.osc.notify9 &&
-    a.osc.notify777 === b.osc.notify777 &&
-    a.osc.notify99 === b.osc.notify99 &&
-    a.osc.progress9_4 === b.osc.progress9_4 &&
-    a.sync2026 === b.sync2026 &&
-    a.altScreen === b.altScreen &&
-    a.bracketedPaste === b.bracketedPaste &&
-    a.keyboard.kittyFlags === b.keyboard.kittyFlags &&
-    a.keyboard.modifyOtherKeys === b.keyboard.modifyOtherKeys &&
-    a.glyphs.boxDrawing === b.glyphs.boxDrawing &&
-    a.glyphs.halfBlocks === b.glyphs.halfBlocks &&
-    a.glyphs.ambiguousWide === b.glyphs.ambiguousWide &&
-    a.platform === b.platform &&
-    a.multiplexer === b.multiplexer
-  );
-}
-
 /** Map public RenderRoot handles to their implementation for package-internal helpers. */
 const rootImplementations = new WeakMap<RenderRoot, RenderRootImpl>();
 
@@ -359,7 +331,7 @@ class RenderRootImpl implements RenderRoot, ViewHost {
     this.logger = opts.logger ?? createLogger();
     this.scheduler = opts.schedule ?? ((flush): void => queueMicrotask(flush));
     this.healFocusSeam = opts.healFocus;
-    this.current = new ScreenBuffer(size.width, size.height, BLANK);
+    this.current = new ScreenBuffer(size.width, size.height, BLANK, this.caps.unicode.widthMode);
     rootImplementations.set(this, this);
   }
 
@@ -391,7 +363,7 @@ class RenderRootImpl implements RenderRoot, ViewHost {
 
   resize(size: Size2D): void {
     this.viewport = size;
-    this.current = new ScreenBuffer(size.width, size.height, BLANK);
+    this.current = new ScreenBuffer(size.width, size.height, BLANK, this.caps.unicode.widthMode);
     this.needsReflow = true;
     this.baselineInvalid = true;
     this.scheduleFlush();
@@ -432,9 +404,12 @@ class RenderRootImpl implements RenderRoot, ViewHost {
   /** @see RenderRoot.setCaps */
   setCaps(caps: CapabilityProfile): void {
     if (capsEqual(this.caps, caps)) return;
+    const widthModeChanged = this.caps.unicode.widthMode !== caps.unicode.widthMode;
     this.caps = caps;
+    this.current.setWidthMode(caps.unicode.widthMode);
     this.pendingRecompose = true;
     this.baselineInvalid = true;
+    if (widthModeChanged) this.needsReflow = true;
   }
 
   /** @see RenderRoot.resetFrame */
@@ -467,7 +442,12 @@ class RenderRootImpl implements RenderRoot, ViewHost {
       this.previousFrame.width !== this.current.width ||
       this.previousFrame.height !== this.current.height
     ) {
-      this.previousFrame = new ScreenBuffer(this.current.width, this.current.height, BLANK);
+      this.previousFrame = new ScreenBuffer(
+        this.current.width,
+        this.current.height,
+        BLANK,
+        this.caps.unicode.widthMode,
+      );
     }
     this.previousFrame.copyFrom(this.current);
     this.baselineInvalid = false;
@@ -519,7 +499,7 @@ class RenderRootImpl implements RenderRoot, ViewHost {
 
     if (wasReflow) {
       // Layout changed, so every view's cached position may be stale → recompose the whole tree.
-      reflow(this.rootView, this.viewport);
+      reflow(this.rootView, this.viewport, { widthMode: this.caps.unicode.widthMode });
       this.fullCompose();
     } else if (wasRecompose) {
       this.fullCompose();

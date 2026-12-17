@@ -10,6 +10,7 @@ import { View } from '../view/index.js';
 import type { DrawContext, DispatchEvent } from '../view/index.js';
 import { parseTilde, tildeSegments, accentStyle } from '../menu/index.js';
 import type { ParsedLabel } from '../menu/index.js';
+import { stringWidth } from './measure.js';
 
 /**
  * A caption linked to a control. Construct it with the control it should focus.
@@ -69,8 +70,11 @@ export class Label extends View {
     const accent = accentStyle(ctx.color('labelShortcut'), ctx.revealAccelerators);
     const { width, height } = ctx.size;
     ctx.fillRect(0, 0, width, height, ' ', base);
+    const widthMode = ctx.caps.unicode.widthMode;
+    let displayCol = 0;
     for (const seg of tildeSegments(this.raw)) {
-      ctx.text(seg.col, 0, seg.text, seg.hot ? accent : base);
+      ctx.text(displayCol, 0, seg.text, seg.hot ? accent : base);
+      displayCol += stringWidth(seg.text, widthMode);
     }
   }
 

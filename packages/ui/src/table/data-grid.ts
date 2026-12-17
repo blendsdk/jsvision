@@ -9,6 +9,7 @@
  * horizontal bar each sit in an `fr` band beside a fixed 1-cell sibling (the vertical bar, or a blank
  * corner) so all three resolve to the same data width and their columns line up exactly.
  */
+import type { WidthMode } from '@jsvision/core';
 import { Group } from '../view/index.js';
 import { col, row, grow, fixed } from '../view/dsl/index.js';
 import { signal } from '../reactive/index.js';
@@ -125,7 +126,16 @@ export class DataGrid<T> extends Group {
 
     // The O(rows) auto-width measure re-runs only when the data changes; the sorted display re-runs
     // on a data or sort change. Both are shared by the header and the rows so they never disagree.
-    const autoWidths = this.derived(() => measureAutoWidths(columns, opts.rows(), stringWidth));
+    // Widths are measured for both width modes once per data change so the active caps mode can pick
+    // the matching column widths at draw time.
+    const autoWidthsByMode = this.derived(() => {
+      const rows = opts.rows();
+      return {
+        wcwidth: measureAutoWidths(columns, rows, (s) => stringWidth(s, 'wcwidth')),
+        'ambiguous-wide': measureAutoWidths(columns, rows, (s) => stringWidth(s, 'ambiguous-wide')),
+      } as const;
+    });
+    const autoWidths = (widthMode: WidthMode = 'wcwidth') => autoWidthsByMode()[widthMode];
     const display = this.derived(() => sortRows(opts.rows(), columns, this.sort()));
 
     this.header = new GridHeader<T>({ columns, autoWidths, indent: this.indent, sort: this.sort });

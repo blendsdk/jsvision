@@ -23,6 +23,7 @@ import type { KeyEvent, Style } from '@jsvision/core';
 import type { ScrollBar } from '../scroll/index.js';
 import { clampIndex, keepVisible } from '../list/virtual.js';
 import { createGraph, graphWidth, OV_EXPANDED, OV_CHILDREN } from './graph.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 import type { FlatRow, MarkerStyle, TreeNode } from './graph.js';
 
 /** The text drawn top-left for an empty tree. */
@@ -193,7 +194,7 @@ export class TreeRows<T> extends View {
       ctx.fillRect(0, i, width, 1, ' ', rowStyle); // clear the row in its colour
 
       const graph = createGraph(row.level, row.lines, row.flags, this.guides, style);
-      ctx.text(0, i, graph, rowStyle); // graph prefix in the row colour
+      (chromeOpsOf(ctx) ?? ctx).text(0, i, graph, rowStyle); // graph prefix in the row colour
 
       const expanded = (row.flags & OV_EXPANDED) !== 0;
       const textStyle = this.textStyle(ctx, roleName, expanded);

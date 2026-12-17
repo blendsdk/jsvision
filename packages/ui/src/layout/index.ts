@@ -24,6 +24,7 @@ export type {
   Direction,
   Justify,
   LayoutBox,
+  LayoutMeasureContext,
   LayoutProps,
   LayoutResult,
   Padding,

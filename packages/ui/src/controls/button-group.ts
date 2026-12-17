@@ -1,5 +1,6 @@
 import { col, fixed, grow, row } from '../view/index.js';
 import type { Group } from '../view/index.js';
+import type { LayoutMeasureContext } from '../layout/index.js';
 import type { Button } from './button.js';
 
 /** A Button face contains one content row and one shadow row. */
@@ -88,22 +89,30 @@ function resolveOptions(options: ButtonGroupOptions): ResolvedButtonGroupOptions
  *
  * @param buttons Buttons that belong to the logical action group.
  * @param options Minimum width, gaps, and optional wrapping column limit.
+ * @param context Optional measurement context selecting the active width mode for child buttons.
  * @returns The group's smallest unclipped terminal-cell rectangle.
  * @example
  * import { Button, measureButtonGroup } from '@jsvision/ui';
  *
  * const buttons = [new Button('~O~K'), new Button('~C~ancel')];
  * const metrics = measureButtonGroup(buttons, { minimumButtonWidth: 10, gap: 2 });
+ * measureButtonGroup(buttons, {}, { widthMode: 'ambiguous-wide' }); // widen ambiguous labels
  * // Use metrics.width when choosing the dialog's minimum width.
  */
-export function measureButtonGroup(buttons: readonly Button[], options: ButtonGroupOptions = {}): ButtonGroupMetrics {
+export function measureButtonGroup(
+  buttons: readonly Button[],
+  options: ButtonGroupOptions = {},
+  context?: LayoutMeasureContext,
+): ButtonGroupMetrics {
   const resolved = resolveOptions(options);
   if (buttons.length === 0) {
     return { buttonWidth: 0, columnCount: 0, rowCount: 0, width: 0, height: 0 };
   }
 
   let buttonWidth = resolved.minimumButtonWidth;
-  for (const button of buttons) buttonWidth = Math.max(buttonWidth, button.measure().width);
+  for (const button of buttons) {
+    buttonWidth = Math.max(buttonWidth, button.measure(undefined, context).width);
+  }
 
   const columnCount = Math.min(buttons.length, resolved.maxColumns ?? buttons.length);
   const rowCount = Math.ceil(buttons.length / columnCount);

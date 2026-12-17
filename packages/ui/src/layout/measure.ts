@@ -7,7 +7,7 @@
  * measuring its text); a container without `measure` derives its size from its
  * children along its own `direction`. Pure and recursive over the tree.
  */
-import type { LayoutBox, Size2D } from './types.js';
+import type { LayoutBox, LayoutMeasureContext, Size2D } from './types.js';
 import { crossOf, mainOf, normalizeProps, sizeFromAxis, toCells } from './types.js';
 
 /**
@@ -26,11 +26,12 @@ import { crossOf, mainOf, normalizeProps, sizeFromAxis, toCells } from './types.
  * @param box The box to size.
  * @param available The content-box space the box may size itself against
  *   (the measuring container's rect inset by its padding); threaded down to children.
+ * @param context Active measurement context (width mode), threaded to `measure` callbacks.
  * @returns The box's natural size in integer cells.
  */
-export function naturalSize(box: LayoutBox, available: Size2D): Size2D {
+export function naturalSize(box: LayoutBox, available: Size2D, context?: LayoutMeasureContext): Size2D {
   if (box.measure) {
-    const measured = box.measure(available);
+    const measured = box.measure(available, context);
     return { width: toCells(measured.width), height: toCells(measured.height) };
   }
 
@@ -52,7 +53,7 @@ export function naturalSize(box: LayoutBox, available: Size2D): Size2D {
   let mainExtent = 0;
   let crossExtent = 0;
   for (const child of flowChildren) {
-    const childSize = childMainAndCross(child, childAvailable, direction);
+    const childSize = childMainAndCross(child, childAvailable, direction, context);
     mainExtent += childSize.main;
     crossExtent = Math.max(crossExtent, childSize.cross);
   }
@@ -71,9 +72,10 @@ function childMainAndCross(
   child: LayoutBox,
   available: Size2D,
   parentDirection: 'row' | 'col',
+  context?: LayoutMeasureContext,
 ): { main: number; cross: number } {
   const { size } = normalizeProps(child.props);
-  const natural = naturalSize(child, available);
+  const natural = naturalSize(child, available, context);
   const cross = crossOf(natural, parentDirection);
 
   if (size.kind === 'fixed') {

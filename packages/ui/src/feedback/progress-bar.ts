@@ -28,6 +28,7 @@ import type { Signal } from '../reactive/index.js';
 import type { Size2D } from '../layout/index.js';
 import type { CapabilityProfile, Style } from '@jsvision/core';
 import { stringWidth } from '../controls/measure.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 
 /** Full block (U+2588) — a fully-filled cell. */
 const FULL = '█';
@@ -181,6 +182,7 @@ export class ProgressBar extends View {
     const fillStyle = ctx.color('progressFill');
     const trackStyle = ctx.color('progressTrack');
     const text = this.resolveLabel();
+    const widthMode = ctx.caps.unicode.widthMode;
 
     // Carve the view rect into a label region + the bar sub-rect.
     let bx = 0;
@@ -188,7 +190,7 @@ export class ProgressBar extends View {
     let bw = width;
     let bh = height;
     if (text !== '') {
-      const lw = stringWidth(text);
+      const lw = stringWidth(text, widthMode);
       const labelStyle = ctx.color('staticText');
       if (this.labelPos === 'top' || this.labelPos === 'top-left') {
         if (height >= 2) {
@@ -227,24 +229,25 @@ export class ProgressBar extends View {
     fillStyle: Style,
     trackStyle: Style,
   ): void {
+    const chrome = chromeOpsOf(ctx) ?? ctx;
     if (asciiOnly(ctx.caps)) {
       const filled = Math.round(fillEighths(v, bw) / 8); // whole cells only; 0%/100% boundaries snapped
       for (let y = 0; y < bh; y += 1) {
-        ctx.fillRect(bx, by + y, filled, 1, '#', fillStyle);
-        ctx.fillRect(bx + filled, by + y, bw - filled, 1, '-', trackStyle);
+        chrome.fillRect(bx, by + y, filled, 1, '#', fillStyle);
+        chrome.fillRect(bx + filled, by + y, bw - filled, 1, '-', trackStyle);
       }
     } else {
       const e = fillEighths(v, bw); // fill width in eighths (0%/100% boundaries snapped)
       const full = Math.floor(e / 8);
       const part = e % 8; // 0..7
       for (let y = 0; y < bh; y += 1) {
-        ctx.fillRect(bx, by + y, full, 1, FULL, fillStyle);
+        chrome.fillRect(bx, by + y, full, 1, FULL, fillStyle);
         let x = full;
         if (part >= 1 && part <= 7) {
-          ctx.text(bx + x, by + y, PARTIAL[part] ?? '', fillStyle);
+          chrome.text(bx + x, by + y, PARTIAL[part] ?? '', fillStyle);
           x += 1;
         }
-        if (x < bw) ctx.fillRect(bx + x, by + y, bw - x, 1, TRACK, trackStyle);
+        if (x < bw) chrome.fillRect(bx + x, by + y, bw - x, 1, TRACK, trackStyle);
       }
     }
   }
@@ -267,7 +270,8 @@ export class ProgressBar extends View {
   ): void {
     const pct = Math.round(v * 100); // 0..100 (v already clamped)
     const label = `${pct}%`; // ASCII digits + '%' → display width == length
-    const start = Math.max(0, Math.floor((bw - label.length) / 2));
+    const labelWidth = stringWidth(label, ctx.caps.unicode.widthMode);
+    const start = Math.max(0, Math.floor((bw - labelWidth) / 2));
     const cy = by + Math.floor(bh / 2);
     // Fill boundary in whole cells, matching the bar drawn for these caps (shared fillEighths → cell).
     const e = fillEighths(v, bw);

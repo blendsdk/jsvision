@@ -18,7 +18,8 @@ import type { Style } from '@jsvision/core';
 import type { I18n } from '@jsvision/i18n';
 import { View } from '../view/index.js';
 import type { DrawContext, DispatchEvent } from '../view/index.js';
-import type { Size2D } from '../layout/index.js';
+import type { LayoutMeasureContext, Size2D } from '../layout/index.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 import type { Signal } from '../reactive/index.js';
 import { parseTilde, tildeSegments, accentStyle } from '../menu/index.js';
 import type { ParsedLabel } from '../menu/index.js';
@@ -113,10 +114,11 @@ export class Switch extends View {
   }
 
   /** Advertise the intrinsic single-row size: caption + track + on/off word. */
-  override measure(): Size2D {
+  override measure(_available?: Size2D, context?: LayoutMeasureContext): Size2D {
+    const widthMode = context?.widthMode ?? 'wcwidth';
     let width = TRACK_WIDTH;
-    if (this.parsed.text.length > 0) width += stringWidth(this.parsed.text) + 1; // caption + gap
-    const textW = Math.max(stringWidth(this.onLabel), stringWidth(this.offLabel));
+    if (this.parsed.text.length > 0) width += stringWidth(this.parsed.text, widthMode) + 1; // caption + gap
+    const textW = Math.max(stringWidth(this.onLabel, widthMode), stringWidth(this.offLabel, widthMode));
     if (textW > 0) width += textW + 1; // gap + widest on/off word (so a toggle never clips)
     return { width, height: 1 };
   }
@@ -137,11 +139,17 @@ export class Switch extends View {
     const field = ctx.color('staticText');
     ctx.fill(' ', field);
 
+    const widthMode = ctx.caps.unicode.widthMode;
+    const chrome = chromeOpsOf(ctx) ?? ctx;
     let x = 0;
     if (this.parsed.text.length > 0) {
       const accent = disabled ? field : accentStyle(ctx.color('labelShortcut'), ctx.revealAccelerators);
-      for (const seg of tildeSegments(this.raw)) ctx.text(x + seg.col, 0, seg.text, seg.hot ? accent : field);
-      x += stringWidth(this.parsed.text) + 1;
+      let displayCol = 0;
+      for (const seg of tildeSegments(this.raw)) {
+        ctx.text(x + displayCol, 0, seg.text, seg.hot ? accent : field);
+        displayCol += stringWidth(seg.text, widthMode);
+      }
+      x += stringWidth(this.parsed.text, widthMode) + 1;
     }
 
     // Track colours: dim when off, green when on (brighter fg when focused), cyan-dim when disabled.
@@ -156,7 +164,10 @@ export class Switch extends View {
     const knobIndex = on ? TRACK_INNER - 1 : 0; // right when on, left when off
 
     ctx.text(x, 0, '[', bracketStyle);
-    for (let i = 0; i < TRACK_INNER; i += 1) ctx.text(x + 1 + i, 0, i === knobIndex ? knob : ' ', trackStyle);
+    for (let i = 0; i < TRACK_INNER; i += 1) {
+      if (i === knobIndex) chrome.text(x + 1 + i, 0, knob, trackStyle);
+      else ctx.text(x + 1 + i, 0, ' ', trackStyle);
+    }
     ctx.text(x + 1 + TRACK_INNER, 0, ']', bracketStyle);
     x += TRACK_WIDTH;
 

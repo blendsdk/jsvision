@@ -22,10 +22,11 @@
  */
 import { View } from '../view/index.js';
 import type { DrawContext, DispatchEvent } from '../view/index.js';
-import type { KeyEvent } from '@jsvision/core';
+import type { KeyEvent, WidthMode } from '@jsvision/core';
 import type { Signal } from '../reactive/index.js';
 import type { ScrollBar } from '../scroll/index.js';
 import { stringWidth } from '../controls/measure.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 import { clampIndex, keepVisible } from '../list/virtual.js';
 import type { Column, SortState, ColumnGeometry } from './columns.js';
 import { apportionColumns, alignCell } from './columns.js';
@@ -56,8 +57,8 @@ export interface GridRowsConfig<T> {
   display: () => T[];
   /** The heterogeneous columns. */
   columns: Column<T>[];
-  /** The memoized `auto`-width measurement (a `computed` over the source rows). */
-  autoWidths: () => (number | null)[];
+  /** Memoized `auto`-width measurement for the requested (or default) width mode. */
+  autoWidths: (widthMode?: WidthMode) => (number | null)[];
   /** The horizontal cell offset (shared with the owned horizontal scroll bar's value). */
   indent: Signal<number>;
   /** The focused (highlighted) display index (shared with the vertical scroll bar's value). */
@@ -94,7 +95,7 @@ export class GridRows<T> extends View {
   override focusable = true;
   protected readonly display: () => T[];
   protected readonly columns: Column<T>[];
-  protected readonly autoWidths: () => (number | null)[];
+  protected readonly autoWidths: (widthMode?: WidthMode) => (number | null)[];
   protected readonly indent: Signal<number>;
   protected readonly focused: Signal<number>;
   protected readonly selected: Signal<number>;
@@ -103,6 +104,8 @@ export class GridRows<T> extends View {
   protected readonly command?: string;
   /** The display index of the first visible row. */
   protected topItem = 0;
+  /** Width mode of the most recent draw, used by horizontal scroll geometry. */
+  private widthMode: WidthMode = 'wcwidth';
   /** The owned vertical scroll bar (its `value` is the shared `focused`); its range is re-limited each draw. */
   vbar?: ScrollBar;
   /** The owned horizontal scroll bar (its `value` is the shared `indent`); its range is re-limited each draw. */
@@ -157,8 +160,8 @@ export class GridRows<T> extends View {
   }
 
   /** The column geometry for the current viewport width + memoized auto widths (O(cols), per call). */
-  protected geometry(width: number): ColumnGeometry {
-    return apportionColumns(this.columns, this.autoWidths(), width);
+  protected geometry(width: number, widthMode: WidthMode = 'wcwidth'): ColumnGeometry {
+    return apportionColumns(this.columns, this.autoWidths(widthMode), width);
   }
 
   /** Recompute `topItem` to keep the (clamped) focused item visible. */
@@ -184,9 +187,13 @@ export class GridRows<T> extends View {
   override draw(ctx: DrawContext): void {
     const rows = ctx.size.height;
     const width = ctx.size.width;
+    const widthMode = ctx.caps.unicode.widthMode;
+    this.widthMode = widthMode;
+    const measure = (s: string): number => stringWidth(s, widthMode);
+    const chrome = chromeOpsOf(ctx) ?? ctx;
     const display = this.display();
     const range = display.length;
-    const geom = this.geometry(width);
+    const geom = this.geometry(width, widthMode);
     // Vertical bar: value = focused, range [0, range-1], page keeps one row of context.
     this.vbar?.setRange(0, Math.max(0, range - 1), Math.max(1, rows - 1));
     const maxIndent = Math.max(0, geom.totalWidth - width);
@@ -229,9 +236,9 @@ export class GridRows<T> extends View {
       for (let c = 0; c < this.columns.length; c += 1) {
         const col = this.columns[c];
         const x = geom.starts[c] - indent;
-        const cell = alignCell(col.accessor(row), geom.widths[c], col.align ?? 'left', stringWidth);
+        const cell = alignCell(col.accessor(row), geom.widths[c], col.align ?? 'left', measure);
         ctx.text(x, i, cell, style); // ctx clips off-screen cells (H-scroll)
-        ctx.text(x + geom.widths[c], i, DIVIDER, divider); // divider at the column right edge
+        chrome.text(x + geom.widths[c], i, DIVIDER, divider); // divider at the column right edge
       }
     }
   }
@@ -319,7 +326,7 @@ export class GridRows<T> extends View {
 
   /** Step the horizontal indent by `delta`, clamped to `[0, totalWidth − viewportWidth]`. */
   protected indentBy(delta: number): void {
-    const geom = this.geometry(this.bounds.width);
+    const geom = this.geometry(this.bounds.width, this.widthMode);
     const maxIndent = Math.max(0, geom.totalWidth - this.bounds.width);
     const next = Math.min(maxIndent, Math.max(0, this.indent() + delta));
     if (next !== this.indent()) this.indent.set(next);
@@ -345,8 +352,8 @@ export class GridRows<T> extends View {
 export interface GridHeaderConfig<T> {
   /** The heterogeneous columns. */
   columns: Column<T>[];
-  /** The memoized `auto`-width measurement (shared with {@link GridRows} so both use identical geometry). */
-  autoWidths: () => (number | null)[];
+  /** Memoized `auto`-width measurement for the requested (or default) width mode. */
+  autoWidths: (widthMode?: WidthMode) => (number | null)[];
   /** The horizontal cell offset (shared with the rows — the header pans in lockstep). */
   indent: Signal<number>;
   /** The active sort (this view draws its `▲`/`▼` indicator + a header click toggles it). */
@@ -379,9 +386,11 @@ export interface GridHeaderConfig<T> {
 export class GridHeader<T> extends View {
   override focusable = false; // passive chrome — the rows renderer owns the keys
   protected readonly columns: Column<T>[];
-  protected readonly autoWidths: () => (number | null)[];
+  protected readonly autoWidths: (widthMode?: WidthMode) => (number | null)[];
   protected readonly indent: Signal<number>;
   protected readonly sort: Signal<SortState>;
+  /** Width mode of the most recent draw, used by click-to-column hit-testing. */
+  private widthMode: WidthMode = 'wcwidth';
 
   /**
    * @param cfg The shared header configuration (columns, geometry, indent, sort).
@@ -405,8 +414,8 @@ export class GridHeader<T> extends View {
   }
 
   /** The column geometry for the current viewport width (identical inputs to {@link GridRows}). */
-  protected geometry(width: number): ColumnGeometry {
-    return apportionColumns(this.columns, this.autoWidths(), width);
+  protected geometry(width: number, widthMode: WidthMode = 'wcwidth'): ColumnGeometry {
+    return apportionColumns(this.columns, this.autoWidths(widthMode), width);
   }
 
   /**
@@ -418,7 +427,11 @@ export class GridHeader<T> extends View {
    */
   override draw(ctx: DrawContext): void {
     const width = ctx.size.width;
-    const geom = this.geometry(width);
+    const widthMode = ctx.caps.unicode.widthMode;
+    this.widthMode = widthMode;
+    const measure = (s: string): number => stringWidth(s, widthMode);
+    const chrome = chromeOpsOf(ctx) ?? ctx;
+    const geom = this.geometry(width, widthMode);
     const maxIndent = Math.max(0, geom.totalWidth - width);
     const indent = Math.min(maxIndent, Math.max(0, this.indent()));
     const header = ctx.color('tableHeader');
@@ -432,12 +445,12 @@ export class GridHeader<T> extends View {
       const x = geom.starts[c] - indent;
       if (sort !== null && sort.col === c && w > 0) {
         // Reserve the last content cell for the arrow; clip the title to width−1.
-        ctx.text(x, 0, alignCell(col.title, w - 1, 'left', stringWidth), header);
-        ctx.text(x + w - 1, 0, sort.dir === 'asc' ? SORT_ASC : SORT_DESC, header);
+        ctx.text(x, 0, alignCell(col.title, w - 1, 'left', measure), header);
+        chrome.text(x + w - 1, 0, sort.dir === 'asc' ? SORT_ASC : SORT_DESC, header);
       } else {
-        ctx.text(x, 0, alignCell(col.title, w, 'left', stringWidth), header);
+        ctx.text(x, 0, alignCell(col.title, w, 'left', measure), header);
       }
-      ctx.text(x + w, 0, DIVIDER, divider); // divider at the column right edge
+      chrome.text(x + w, 0, DIVIDER, divider); // divider at the column right edge
     }
   }
 
@@ -452,7 +465,7 @@ export class GridHeader<T> extends View {
     if (inner.type !== 'mouse' || inner.kind !== 'down') return;
     const local = ev.local;
     if (local === undefined) return;
-    const geom = this.geometry(this.bounds.width);
+    const geom = this.geometry(this.bounds.width, this.widthMode);
     const maxIndent = Math.max(0, geom.totalWidth - this.bounds.width);
     const indent = Math.min(maxIndent, Math.max(0, this.indent()));
     const c = columnAt(geom, local.x + indent);

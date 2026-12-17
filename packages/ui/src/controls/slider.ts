@@ -19,6 +19,7 @@ import type { DrawContext, DispatchEvent } from '../view/index.js';
 import type { Size2D } from '../layout/index.js';
 import type { Signal } from '../reactive/index.js';
 import { clampValue, valueToOffset, offsetToValue, stepValue } from './track.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 
 /** Horizontal groove glyph (`─`) — the rule the thumb travels along. */
 const H_GROOVE = '─';
@@ -143,12 +144,13 @@ export class Slider extends View {
   override draw(ctx: DrawContext): void {
     const track = ctx.color('sliderTrack');
     const thumb = ctx.color('sliderThumb');
+    const chrome = chromeOpsOf(ctx) ?? ctx;
     const len = this.vertical ? ctx.size.height : ctx.size.width;
-    if (this.vertical) ctx.fillRect(0, 0, 1, len, V_GROOVE, track);
-    else ctx.fillRect(0, 0, len, 1, H_GROOVE, track);
+    if (this.vertical) chrome.fillRect(0, 0, 1, len, V_GROOVE, track);
+    else chrome.fillRect(0, 0, len, 1, H_GROOVE, track);
     const off = valueToOffset({ min: this.min, max: this.max, length: len, thumbSize: 1 }, this.readValue());
-    if (this.vertical) ctx.text(0, off, THUMB, thumb);
-    else ctx.text(off, 0, THUMB, thumb);
+    if (this.vertical) chrome.text(0, off, THUMB, thumb);
+    else chrome.text(off, 0, THUMB, thumb);
   }
 
   /** Set the value live (drag/press): clamp, and if it changed, write it and fire `onInput` only. */

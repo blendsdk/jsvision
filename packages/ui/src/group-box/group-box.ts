@@ -98,8 +98,10 @@ export class GroupBox extends Group {
     const interiorWidth = width - 2;
     if (title === '' || interiorWidth <= 0) return;
 
-    const caption = stringWidth(title) + 2 <= interiorWidth ? ` ${title} ` : clipCellText(title, interiorWidth);
-    const captionWidth = stringWidth(caption);
+    const widthMode = ctx.caps.unicode.widthMode;
+    const caption =
+      stringWidth(title, widthMode) + 2 <= interiorWidth ? ` ${title} ` : clipCellText(title, interiorWidth, widthMode);
+    const captionWidth = stringWidth(caption, widthMode);
     if (captionWidth <= 0) return;
 
     let offset = 0;
