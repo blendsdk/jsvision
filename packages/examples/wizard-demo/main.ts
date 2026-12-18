@@ -12,7 +12,7 @@
  *
  * Run it:
  *
- *   yarn workspace @jsvision/examples demo:wizard
+ *   pnpm --filter @jsvision/examples run demo:wizard
  *
  * It builds a router as the application `content` body, mounts it through `createApplication`
  * (headless — no `run()`/TTY), registers the wizard's navigation commands, then drives the flow by

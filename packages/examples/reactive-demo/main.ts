@@ -4,7 +4,7 @@
  *
  * Run it (works anywhere, no TTY needed — the reactive core is UI-independent):
  *
- *   yarn workspace @jsvision/examples demo:reactive
+ *   pnpm --filter @jsvision/examples run demo:reactive
  *
  * It steps through signals, effects, computeds, batching, glitch-free diamonds,
  * `Show`, `For`, and owner-scoped disposal — printing what the graph does at each

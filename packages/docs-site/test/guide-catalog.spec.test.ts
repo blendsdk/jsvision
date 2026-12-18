@@ -276,7 +276,7 @@ describe('Guide course prime directive', () => {
       'Data Grid',
       'Code Editor',
       'guides.json',
-      'yarn verify',
+      'pnpm verify',
     ];
     for (const term of requiredTerms) expect(DIRECTIVE).toContain(term);
   });

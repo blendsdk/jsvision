@@ -4,7 +4,7 @@
  *
  * Run it (works anywhere, no TTY needed — the spine is independently renderable):
  *
- *   yarn workspace @jsvision/examples demo:view
+ *   pnpm --filter @jsvision/examples run demo:view
  *
  * It builds a small app-shell tree (a desktop background, a menu-bar header, two body panels laid
  * out by the RD-02 reflow pass, and a reactive status line), mounts it through a `RenderRoot`,

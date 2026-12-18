@@ -4,7 +4,7 @@
 # Versioning is owned by @blendsdk/lockstep: it analyses conventional commits since the
 # last tag, bumps every public package to one shared version, and drafts the changelog
 # (OpenAI primary, Anthropic fallback). This workflow adds the pieces lockstep leaves to
-# the project: a full `yarn verify` gate BEFORE releasing, syncing each package's exported
+# the project: a full `pnpm verify` gate BEFORE releasing, syncing each package's exported
 # VERSION constant to the bumped manifests, a rebuild so the published dist carries the
 # new version, a single release commit + tag, and a public GitHub Release announcement.
 #
@@ -42,17 +42,20 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Node 22
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node 24
         uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Verify (lint + typecheck + build + tests + docs guards)
-        run: yarn verify
+        run: pnpm verify
 
       - name: Configure git identity
         run: |
@@ -60,7 +63,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
       - name: Prepare the release version and derived artifacts
-        run: yarn release:prepare
+        run: pnpm release:prepare
         env:
           # AI-drafted changelog notes: OpenAI primary, Anthropic fallback. With no
           # key, lockstep writes deterministic fallback entries and still proceeds.
@@ -69,7 +72,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 
       - name: Rebuild so published dist carries the new version
-        run: yarn build
+        run: pnpm build
 
       - name: Commit + tag the release
         run: |
@@ -79,15 +82,10 @@ jobs:
           git tag "v${VERSION}"
 
       - name: Publish to npm (lockstep, provenance, push the release commit)
-        # Run lockstep by putting node_modules/.bin on PATH and calling it directly,
-        # NOT via `yarn lockstep`. `yarn` forces npm_config_registry=registry.yarnpkg.com
-        # onto its child processes, which the spawned `npm publish` would then target —
-        # but the auth token setup-node wrote is scoped to registry.npmjs.org, so the
-        # publish would fail auth against the yarn mirror. Calling lockstep directly keeps
-        # the clean npmjs.org env (from .npmrc + npm_config_registry below).
-        run: |
-          export PATH="$(pwd)/node_modules/.bin:$PATH"
-          lockstep publish --tag "$RELEASE_DIST_TAG" --git-push --provenance
+        # lockstep detects pnpm from pnpm-lock.yaml and delegates publishing to the pnpm CLI.
+        # setup-node writes the npmjs auth token to .npmrc, and npm_config_registry below
+        # keeps the publish registry pinned to registry.npmjs.org for provenance.
+        run: pnpm exec lockstep publish --tag "$RELEASE_DIST_TAG" --git-push --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           npm_config_registry: 'https://registry.npmjs.org/'

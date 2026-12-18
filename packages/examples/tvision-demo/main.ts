@@ -3,7 +3,7 @@
  *
  * Run it (needs a real terminal):
  *
- *   yarn workspace @jsvision/examples demo:tvision
+ *   pnpm --filter @jsvision/examples run demo:tvision
  *
  * It composes a full application faithful to Turbo Vision's default palette — the steel blue-grey
  * patterned desktop (`cpAppColor` 0x71), a grey menu bar + status line with red hotkeys, blue
@@ -117,7 +117,7 @@ async function main(): Promise<number> {
   if (process.stdout.isTTY !== true) {
     process.stdout.write(
       'demo:tvision needs a real interactive terminal (TTY).\n' +
-        'Run it directly:  yarn workspace @jsvision/examples demo:tvision\n',
+        'Run it directly:  pnpm --filter @jsvision/examples run demo:tvision\n',
     );
     return 0;
   }

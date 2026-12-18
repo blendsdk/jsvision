@@ -8,7 +8,7 @@
  *
  * Run it:
  *
- *   yarn workspace @jsvision/examples demo:controls
+ *   pnpm --filter @jsvision/examples run demo:controls
  *
  * It builds a small form, mounts it through the loop-built `RenderRoot`, then: focuses the `Input`
  * and types `Al3x` (the `3` is rejected live by `filter('A-Za-z ')`), Shift-selects + pastes over the

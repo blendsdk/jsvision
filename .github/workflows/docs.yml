@@ -49,20 +49,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Set up Node 22
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          cache: true
+
+      - name: Set up Node 24
         uses: actions/setup-node@v5
         with:
-          node-version: 22
-          cache: yarn
+          node-version: 24
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Build site (base /jsvision/)
-        run: yarn docs:build
+        run: pnpm docs:build
 
       - name: Run the docs-build gate
-        run: yarn docs:check
+        run: pnpm docs:check
 
   production:
     name: Deploy production to GitHub Pages
@@ -77,17 +81,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Set up Node 22
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          cache: true
+
+      - name: Set up Node 24
         uses: actions/setup-node@v5
         with:
-          node-version: 22
-          cache: yarn
+          node-version: 24
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Build site (base /jsvision/)
-        run: yarn docs:build
+        run: pnpm docs:build
 
       - name: Publish to gh-pages root
         uses: peaceiris/actions-gh-pages@v4
@@ -111,22 +119,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Set up Node 22
+      - name: Install pnpm
+        if: github.event.action != 'closed'
+        uses: pnpm/action-setup@v6
+        with:
+          cache: true
+
+      - name: Set up Node 24
         if: github.event.action != 'closed'
         uses: actions/setup-node@v5
         with:
-          node-version: 22
-          cache: yarn
+          node-version: 24
 
       - name: Install dependencies
         if: github.event.action != 'closed'
-        run: yarn install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       # VitePress bakes `base` into absolute asset/page-data URLs, so a preview
       # must be built with its own subpath or it would load production assets.
       - name: Build site (preview base)
         if: github.event.action != 'closed'
-        run: yarn docs:build
+        run: pnpm docs:build
         env:
           DOCS_BASE: /jsvision/pr-preview/pr-${{ github.event.number }}/
 

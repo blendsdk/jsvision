@@ -62,5 +62,5 @@ or a bound signal. The recipe modules in `packages/examples/recipes/` and their
 ## In this monorepo
 
 - Start a new app with the repository generator; in the JSVision monorepo this creates `packages/<name>/` with a smoke test.
-- Run it: `yarn workspace @jsvision/<name> start` (needs a real terminal).
-- Verify it: `yarn verify` (typecheck + tests, including the app's smoke test).
+- Run it: `pnpm --filter @jsvision/<name> run start` (needs a real terminal).
+- Verify it: `pnpm verify` (typecheck + tests, including the app's smoke test).

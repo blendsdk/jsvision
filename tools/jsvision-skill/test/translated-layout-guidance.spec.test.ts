@@ -57,7 +57,7 @@ describe('canonical multilingual harness guidance', () => {
   // reconstruction, five-package composition, stress overrides, and the caller-data boundary.
   test('documents the demo command and complete reconstruction contract', () => {
     const guidance = `${reference('i18n.md')}\n${reference('running-and-testing.md')}`;
-    expect(guidance).toContain('yarn workspace @jsvision/examples demo:i18n');
+    expect(guidance).toContain('pnpm --filter @jsvision/examples run demo:i18n');
     expect(guidance).toMatch(
       /en[\s,|/]+nl[\s,|/]+de[\s,|/]+fr[\s,|/]+es[\s,|/]+it[\s,|/]+pt-PT[\s,|/]+pl[\s,|/]+ro[\s,|/]+sv/u,
     );

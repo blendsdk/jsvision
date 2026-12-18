@@ -90,9 +90,9 @@
     "check:docs": "node ../../scripts/check-jsdoc.mjs ."
   },
   "dependencies": {
-    "@jsvision/core": "1.7.1",
-    "@jsvision/i18n": "1.7.1",
-    "@jsvision/ui": "1.7.1"
+    "@jsvision/core": "workspace:*",
+    "@jsvision/i18n": "workspace:*",
+    "@jsvision/ui": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.1.1",

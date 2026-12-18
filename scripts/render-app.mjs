@@ -6,7 +6,7 @@
 // visual half of the write → see → fix loop that `paintedCells > 0` cannot give you.
 //
 // Run through tsx so it can import a TypeScript app module:
-//   yarn exec tsx scripts/render-app.mjs <module> [--export buildApp] [--pick root] [--size 80x24] [--keys "tab enter"]
+//   pnpm exec tsx scripts/render-app.mjs <module> [--export buildApp] [--pick root] [--size 80x24] [--keys "tab enter"]
 //
 // `bufferToText` is pure and exported for spec-testing; `renderModule` does the import + mount.
 

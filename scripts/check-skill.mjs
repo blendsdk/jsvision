@@ -1,6 +1,6 @@
 // Integrity gate for the canonical agent-neutral JSVision skill under tools/jsvision-skill/.
 //
-// Runs directly (not through turbo) as the last step of `yarn verify`, so a repo-root change can't
+// Runs directly (not through turbo) as the last step of `pnpm verify`, so a repo-root change can't
 // be masked by a cached package task. It guards five things and exits non-zero on any failure:
 //   1. link-graph           — every markdown link in the skill tree resolves; router paths exist
 //   2. snippet-drift        — each recipe page's embedded code equals its source module region

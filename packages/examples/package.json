@@ -55,13 +55,14 @@
     "playground": "tsx --watch playground/main.ts"
   },
   "dependencies": {
-    "@jsvision/core": "1.7.1",
-    "@jsvision/code-editor": "1.7.1",
-    "@jsvision/datagrid": "1.7.1",
-    "@jsvision/files": "1.7.1",
-    "@jsvision/forms": "1.7.1",
-    "@jsvision/ui": "1.7.1",
-    "@jsvision/web": "1.7.1",
+    "@jsvision/core": "workspace:*",
+    "@jsvision/code-editor": "workspace:*",
+    "@jsvision/datagrid": "workspace:*",
+    "@jsvision/files": "workspace:*",
+    "@jsvision/forms": "workspace:*",
+    "@jsvision/i18n": "workspace:*",
+    "@jsvision/ui": "workspace:*",
+    "@jsvision/web": "workspace:*",
     "zod": "^4.6.6"
   },
   "devDependencies": {

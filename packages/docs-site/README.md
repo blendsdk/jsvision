@@ -9,21 +9,21 @@ dependency graph.
 From the monorepo root:
 
 ```bash
-yarn docs:dev     # start the dev server (hot reload)
-yarn docs:build   # production build → packages/docs-site/.vitepress/dist
+pnpm docs:dev     # start the dev server (hot reload)
+pnpm docs:build   # production build → packages/docs-site/.vitepress/dist
 ```
 
 Or from this package:
 
 ```bash
-yarn dev          # vitepress dev
-yarn vp:build     # vitepress build  (deliberately NOT named `build`)
-yarn preview      # serve the built site locally
+pnpm dev          # vitepress dev
+pnpm vp:build     # vitepress build  (deliberately NOT named `build`)
+pnpm preview      # serve the built site locally
 ```
 
 > The build script is named `vp:build`, not `build`, so `turbo run build` (and therefore
-> `yarn verify`) skips this package entirely — the docs site is isolated from the shipped-package
-> pipeline. It builds only via `yarn docs:build` and the docs CI workflow.
+> `pnpm verify`) skips this package entirely — the docs site is isolated from the shipped-package
+> pipeline. It builds only via `pnpm docs:build` and the docs CI workflow.
 
 After a build, validate the output:
 

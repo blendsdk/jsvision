@@ -7,7 +7,7 @@
  *
  * Run it:
  *
- *   yarn workspace @jsvision/theme-designer start
+ *   pnpm --filter @jsvision/theme-designer run start
  *
  * Imported by name (`@jsvision/core` / `@jsvision/ui` / `@jsvision/files`), exactly as a consumer
  * would. The `.js` extension in import specifiers is required by NodeNext ESM resolution.

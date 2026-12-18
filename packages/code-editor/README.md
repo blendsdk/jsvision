@@ -108,7 +108,7 @@ and clamped scroll limits for custom passive chrome.
 Run the comprehensive, deterministic example:
 
 ```sh
-yarn workspace @jsvision/examples demo:code-editor
+pnpm --filter @jsvision/examples run demo:code-editor
 ```
 
 It includes direct and windowed editors, real structural folding, a capability-level inventory,

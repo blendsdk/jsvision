@@ -23,6 +23,11 @@ const SITE_URL = 'https://blendsdk.github.io/jsvision/';
 const OG_IMAGE = `${SITE_URL}og-placeholder.png`;
 const DEFAULT_DESCRIPTION = 'A TypeScript SDK for building classic terminal (TUI) applications.';
 
+// The browser build aliases Node built-ins imported by the engine graph to the throwing stubs
+// built by @jsvision/web. Resolve the file from this package's own workspace path: under pnpm's
+// strict layout, @jsvision/core cannot resolve its dependent @jsvision/web by bare specifier.
+const BROWSER_STUBS = fileURLToPath(new URL('../../web/dist/browser-stubs.js', import.meta.url));
+
 // The generated TypeDoc sidebar (produced by `docs:api`; gitignored). It is absent
 // on a fresh checkout or before the first generation, so fall back to an empty array
 // rather than hard-failing config load — `docs:dev` and a direct `vp:build` both start
@@ -128,6 +133,11 @@ export default withMermaid(
   defineConfig({
     base: BASE,
     vite: {
+      ssr: {
+        // @jsvision/ui lazily imports clipboardy only on the Node host; keeping this optional
+        // Node-only dependency external avoids bundling its Node built-ins into the SSR build.
+        external: ['clipboardy'],
+      },
       define: {
         // Build-time constant for the demo shell's About box.
         __JSVISION_VERSION__: JSON.stringify(ROOT_VERSION),
@@ -138,12 +148,12 @@ export default withMermaid(
         // The Node built-ins the @jsvision/core + @jsvision/files graphs pull in (the native tty host,
         // the logger's file sink, the opt-in input diagnostics, and the default Node filesystem) —
         // aliased to throwing browser stubs the live demos never call.
-        alias: {
-          'node:fs': '@jsvision/web/browser-stubs',
-          'node:tty': '@jsvision/web/browser-stubs',
-          'node:os': '@jsvision/web/browser-stubs',
-          'node:path': '@jsvision/web/browser-stubs',
-        },
+        alias: [
+          { find: /^node:fs(?:\/promises)?$/, replacement: BROWSER_STUBS },
+          { find: /^node:tty$/, replacement: BROWSER_STUBS },
+          { find: /^node:os$/, replacement: BROWSER_STUBS },
+          { find: /^node:path$/, replacement: BROWSER_STUBS },
+        ],
       },
     },
     lang: 'en-US',

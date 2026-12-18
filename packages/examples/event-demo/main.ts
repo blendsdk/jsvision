@@ -5,7 +5,7 @@
  *
  * Run it:
  *
- *   yarn workspace @jsvision/examples demo:events
+ *   pnpm --filter @jsvision/examples run demo:events
  *
  * It builds a small themed desktop (two focusable buttons + a modal dialog), mounts it through the
  * loop-built `RenderRoot`, then: focuses the first button, presses Enter to raise the `'ok'` command

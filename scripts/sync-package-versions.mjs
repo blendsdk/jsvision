@@ -11,7 +11,7 @@
  * so the package stays importable in the browser runtime, where `node:fs`/`require` are
  * stubbed — a load-time file read would throw. The release workflow runs this right after
  * `lockstep version`, so the literals ship in step with the manifests. A specification
- * test per package also asserts the two match, so drift fails `yarn verify`.
+ * test per package also asserts the two match, so drift fails `pnpm verify`.
  *
  * To cover a new runtime constant, add a `{ pkg, versionFile }` entry to
  * `VERSION_CONSTANT_TARGETS` below. Documentation literals belong in

@@ -84,5 +84,5 @@ test('runs the fixed internationalization benchmark from both performance and re
   };
   expect(performanceGate).toContain("'@jsvision/i18n'");
   expect(performanceGate).toContain('test/performance.spec.test.ts');
-  expect(rootManifest.scripts?.verify).toMatch(/(?:yarn\s+)?perf:check/u);
+  expect(rootManifest.scripts?.verify).toMatch(/pnpm run perf:check/u);
 });

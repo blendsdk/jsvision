@@ -92,7 +92,7 @@ const LAYOUT_ASSIGNMENT = /\.layout(\.\w+)*\s*=[^=]/;
  * covers whole pages, a page cannot show the assignment even as a labelled anti-pattern.
  *
  * Exempting the TypeDoc output matters for a second reason. It is gitignored and exists only after a
- * `yarn docs:api` run, so without this the test would pass or fail depending on whether a generated
+ * `pnpm docs:api` run, so without this the test would pass or fail depending on whether a generated
  * directory happened to be on disk — a verdict that changes with no change to any authored page.
  *
  * Separators are normalized first, or the exemption silently stops matching on Windows, where CI

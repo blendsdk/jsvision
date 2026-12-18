@@ -4,7 +4,7 @@
  * Piped (no TTY), `src/main.ts` runs the narrated walkthrough instead of the live app: it drives the
  * pure model through initial → alias edit → role override → preset load → depth change → contrast →
  * export, composing and printing a non-empty ASCII frame for each visual step, and exits 0. This is
- * the deterministic integration oracle; it spawns the entrypoint via `tsx`, exactly as `yarn start`
+ * the deterministic integration oracle; it spawns the entrypoint via `tsx`, exactly as `pnpm start`
  * would. `.js` is not used here (the child is the .ts entrypoint run through tsx).
  */
 import { test, expect } from 'vitest';

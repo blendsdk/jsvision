@@ -7,7 +7,7 @@
  *
  * Run it:
  *
- *   yarn workspace @jsvision/examples demo:router
+ *   pnpm --filter @jsvision/examples run demo:router
  *
  * It builds a router as the application `content` body, mounts it through `createApplication`
  * (headless — no `run()`/TTY), then drives a synthetic key sequence: focus the list, arrow down to

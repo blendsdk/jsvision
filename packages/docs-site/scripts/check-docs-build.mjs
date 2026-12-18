@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Structural assertions over the produced VitePress build (`.vitepress/dist`).
 //
-// Run this AFTER `yarn docs:build`; it never builds the site itself, it only
+// Run this AFTER `pnpm docs:build`; it never builds the site itself, it only
 // inspects the artifacts the build left behind. Each assertion is a small,
 // independent check so the suite can grow one site concern at a time. The
 // process exits non-zero if any check fails — this is the seed of the CI docs
@@ -231,7 +231,7 @@ function metaContent(html, keyAttr, keyVal) {
 // --- Build output and base-prefixed assets --------------------------------
 
 check('ST-1', 'Build output present + every root-absolute asset URL is base-prefixed', () => {
-  if (!existsSync(distDir)) fail(`no build output at ${relative(siteRoot, distDir)} — run \`yarn docs:build\` first`);
+  if (!existsSync(distDir)) fail(`no build output at ${relative(siteRoot, distDir)} — run \`pnpm docs:build\` first`);
   const home = join(distDir, 'index.html');
   if (!existsSync(home)) fail('dist/index.html is missing');
 

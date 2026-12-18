@@ -5,7 +5,7 @@
  *
  * Run it (needs a real terminal):
  *
- *   yarn workspace @jsvision/examples demo:matrix
+ *   pnpm --filter @jsvision/examples run demo:matrix
  *
  * Controls:
  *
@@ -78,7 +78,7 @@ async function main(): Promise<number> {
   if (process.stdout.isTTY !== true) {
     process.stdout.write(
       'demo:matrix needs a real interactive terminal (TTY).\n' +
-        'Run it directly:  yarn workspace @jsvision/examples demo:matrix\n',
+        'Run it directly:  pnpm --filter @jsvision/examples run demo:matrix\n',
     );
     return 0;
   }

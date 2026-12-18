@@ -60,11 +60,11 @@ ESM-only. Requires Node.js **≥ 22**. See the
 
 ## Development
 
-This is a yarn 1.x + Turborepo monorepo. From the repo root:
+This is a pnpm 12 + Turborepo monorepo. From the repo root:
 
 ```bash
-yarn install
-yarn verify   # lint + typecheck + build + test across all packages
+pnpm install
+pnpm verify   # lint + typecheck + build + test across all packages
 ```
 
 All public packages share one lockstep version. For the full workflow, see the

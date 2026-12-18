@@ -20,7 +20,7 @@ describe('release preflight', () => {
     const command = packageJson.scripts?.verify;
 
     expect(command).toBe(
-      'yarn check:commit-attribution && yarn lint && yarn check:i18n-literals && yarn i18n:locales:check && turbo run typecheck build check:docs && turbo run test && yarn perf:check && yarn skill:check',
+      'pnpm run check:commit-attribution && pnpm run lint && pnpm run check:i18n-literals && pnpm run i18n:locales:check && turbo run typecheck build check:docs && turbo run test && pnpm run perf:check && pnpm run skill:check',
     );
   });
 
@@ -31,7 +31,7 @@ describe('release preflight', () => {
     const command = packageJson.scripts?.['release:prepare'];
 
     expect(command).toBe(
-      'yarn lockstep:version --no-git-commit && node scripts/sync-package-versions.mjs && yarn skill:api && yarn skill:check',
+      'pnpm run lockstep:version --no-git-commit && node scripts/sync-package-versions.mjs && pnpm run skill:api && pnpm run skill:check',
     );
 
     const versionSync = readRepositoryFile('scripts/sync-package-versions.mjs');
@@ -41,8 +41,8 @@ describe('release preflight', () => {
   test('uses the shared preparation command in the publishing workflow', () => {
     const workflow = readRepositoryFile('.github/workflows/release.yml');
 
-    expect(workflow).toContain('run: yarn release:prepare');
-    expect(workflow).not.toContain('run: yarn lockstep:version --no-git-commit');
+    expect(workflow).toContain('run: pnpm release:prepare');
+    expect(workflow).not.toContain('run: pnpm lockstep:version --no-git-commit');
   });
 
   test('automatically releases only merged pull requests targeting master', () => {
@@ -79,7 +79,7 @@ describe('release preflight', () => {
     expect(workflow).toContain('release-preflight:');
     expect(workflow).toContain("github.event_name == 'pull_request' && github.base_ref == 'master'");
     expect(workflow).toContain('fetch-depth: 0');
-    expect(workflow).toContain('run: yarn release:prepare');
+    expect(workflow).toContain('run: pnpm release:prepare');
     expect(workflow).not.toContain('lockstep publish');
     expect(workflow).not.toContain('git push');
   });

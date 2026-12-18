@@ -31,9 +31,9 @@ describe('commit attribution policy', () => {
     const pushHook = readFileSync(resolve(monorepoRoot, '.husky/pre-push'), 'utf8');
 
     expect(packageJson.scripts?.['check:commit-attribution']).toBe('node scripts/check-commit-attribution.mjs');
-    expect(packageJson.scripts?.['verify:local']).toContain('yarn check:commit-attribution');
-    expect(packageJson.scripts?.verify).toContain('yarn check:commit-attribution');
-    expect(packageJson.scripts?.['verify:shipped']).toContain('yarn check:commit-attribution');
+    expect(packageJson.scripts?.['verify:local']).toContain('pnpm run check:commit-attribution');
+    expect(packageJson.scripts?.verify).toContain('pnpm run check:commit-attribution');
+    expect(packageJson.scripts?.['verify:shipped']).toContain('pnpm run check:commit-attribution');
     expect(hook).toContain('check-commit-attribution.mjs --message-file "$1"');
     expect(pushHook).toContain('check-commit-attribution.mjs --pushed-refs');
   });

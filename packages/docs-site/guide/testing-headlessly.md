@@ -92,7 +92,7 @@ The repository contains two parts:
 Run it with:
 
 ```sh
-yarn workspace @jsvision/docs-site vitest run --project unit \
+pnpm --filter @jsvision/docs-site exec vitest run --project unit \
   test/testing-headlessly-example.spec.test.ts
 ```
 

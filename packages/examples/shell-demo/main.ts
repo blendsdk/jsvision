@@ -5,7 +5,7 @@
  *
  * Run it:
  *
- *   yarn workspace @jsvision/examples demo:shell
+ *   pnpm --filter @jsvision/examples run demo:shell
  *
  * It composes an `Application` (menu bar · desktop · status line · overlay), opens three windows,
  * then: raises a background window by clicking it, drags one by its title bar, zooms one to fill the

@@ -8,7 +8,7 @@
  * mouse (down/up/move/drag, incl. beyond column 223), wheel, bracketed paste,
  * and focus — plus a live mouse marker, a clickable hit-zone, and a rolling log.
  *
- * Run: `yarn workspace @jsvision/examples demo:playground`
+ * Run: `pnpm --filter @jsvision/examples run demo:playground`
  * Quit: `q` or Ctrl-C.
  *
  * The `.js`-less bare specifier resolves to the built `@jsvision/core`

@@ -13,7 +13,7 @@ on **every component we implement ships with a live demo** in one growing showca
 one file) and have **good UX**. Bottom line: **a component is not "done" until its kitchen-sink story
 exists and passes the headless smoke test.**
 
-Location: `packages/examples/kitchen-sink/`. Run it: `yarn workspace @jsvision/examples demo:kitchen`.
+Location: `packages/examples/kitchen-sink/`. Run it: `pnpm --filter @jsvision/examples run demo:kitchen`.
 
 ## Architecture (so the enforcement makes sense)
 
@@ -88,7 +88,7 @@ That is the whole extensibility contract — no shell edits, no chrome, no host 
 
 `@jsvision/datagrid` is an enterprise component family in its own right, so its live demos ship in a
 **dedicated** Storybook-for-TUI app — `packages/examples/datagrid-showcase/`
-(run `yarn workspace @jsvision/examples demo:datagrid`) — **not** this general `@jsvision/ui`
+(run `pnpm --filter @jsvision/examples run demo:datagrid`) — **not** this general `@jsvision/ui`
 kitchen-sink. It reuses the same `Story` contract and a focused copy of this shell, and it carries its
 own headless gate (`test/datagrid-showcase.smoke.spec.test.ts` per-demo render +
 `test/datagrid-showcase.walkthrough.spec.test.ts` shell navigation). The principle is unchanged — a

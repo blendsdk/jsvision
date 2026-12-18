@@ -1,4 +1,4 @@
-<!-- GENERATED FILE — do not edit by hand. Regenerate with `yarn skill:api`. Source: @jsvision/* JSDoc. -->
+<!-- GENERATED FILE — do not edit by hand. Regenerate with `pnpm skill:api`. Source: @jsvision/* JSDoc. -->
 
 # API — Data views
 

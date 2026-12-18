@@ -4,7 +4,7 @@
  */
 import { access, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { createI18n, validateCatalog } from '../src/index.js';
 import type { AcceleratorManifest, Catalog, Message } from '../src/index.js';
@@ -24,9 +24,28 @@ const MANIFEST_EXPORTS: Readonly<Record<PackageName, string>> = {
   'code-editor': 'CODE_EDITOR_ACCELERATOR_MANIFEST',
 };
 
+interface PackageExportsManifest {
+  readonly exports?: Readonly<Record<string, { readonly types?: string; readonly import?: string }>>;
+}
+
+/**
+ * Load a public export target through the package manifest so this zero-dependency package can
+ * verify sibling packages without declaring them as (cyclic) dependencies of its own.
+ */
+async function loadPackageEntry(
+  packageName: PackageName,
+  exportKey: '.' | `./locales/${LocaleTag}`,
+): Promise<Record<string, unknown>> {
+  const manifestPath = resolve(PACKAGES_ROOT, packageName, 'package.json');
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as PackageExportsManifest;
+  const target = manifest.exports?.[exportKey]?.import;
+  if (target === undefined) throw new Error(`Missing ${packageName} export ${exportKey}`);
+  return (await import(pathToFileURL(resolve(PACKAGES_ROOT, packageName, target)).href)) as Record<string, unknown>;
+}
+
 /** Load the only catalog value exported by one public locale subpath. */
 async function loadCatalog(packageName: PackageName, locale: LocaleTag): Promise<Catalog> {
-  const module: Record<string, unknown> = await import(`@jsvision/${packageName}/locales/${locale}`);
+  const module = await loadPackageEntry(packageName, `./locales/${locale}`);
   const values = Object.values(module);
   expect(values, `${packageName}/${locale} exports`).toHaveLength(1);
   const catalog = values[0] as Catalog;
@@ -37,15 +56,13 @@ async function loadCatalog(packageName: PackageName, locale: LocaleTag): Promise
 /** Return the public export-map entry for one package locale. */
 async function localeExport(packageName: PackageName, locale: LocaleTag) {
   const manifestPath = resolve(PACKAGES_ROOT, packageName, 'package.json');
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {
-    readonly exports?: Readonly<Record<string, { readonly types?: string; readonly import?: string }>>;
-  };
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as PackageExportsManifest;
   return { manifestPath, mapping: manifest.exports?.[`./locales/${locale}`] };
 }
 
 /** Load the package's public accelerator topology from its main entry. */
 async function loadAcceleratorManifest(packageName: PackageName): Promise<AcceleratorManifest> {
-  const main: Record<string, unknown> = await import(`@jsvision/${packageName}`);
+  const main = await loadPackageEntry(packageName, '.');
   const manifest = main[MANIFEST_EXPORTS[packageName]] as AcceleratorManifest | undefined;
   expect(manifest).toEqual({ scopes: expect.any(Array) });
   return manifest as AcceleratorManifest;
@@ -150,7 +167,7 @@ describe.each(PACKAGE_NAMES)('@jsvision/%s locale exports', (packageName) => {
   });
 
   test('does not expose an eager locale registry or locale catalog data from the main entry', async () => {
-    const main: Record<string, unknown> = await import(`@jsvision/${packageName}`);
+    const main = await loadPackageEntry(packageName, '.');
     const { manifestPath } = await localeExport(packageName, 'en');
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {
       readonly exports?: Readonly<Record<string, unknown>>;

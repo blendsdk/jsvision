@@ -252,7 +252,7 @@ function compile(blocks) {
  * Fail loudly when a block imports a package whose `dist/` has not been built.
  *
  * Most blocks import `@jsvision/*` by bare specifier, which resolves to the
- * package's generated declarations. Through `yarn verify` the build always runs
+ * package's generated declarations. Through `pnpm verify` the build always runs
  * first, but a bare `vitest` on a fresh checkout would otherwise bury the real
  * cause under hundreds of unrelated "cannot find module" diagnostics. Only
  * *absence* is detected: a stale build still passes this check, and ordering the
@@ -278,7 +278,7 @@ function requireBuiltPackages(blocks) {
   if (unbuilt.length > 0) {
     throw new Error(
       `jsdoc-examples: examples import ${unbuilt.map((n) => `@jsvision/${n}`).join(', ')}, ` +
-        `whose dist/ is missing. Run \`yarn build\` first.`,
+        `whose dist/ is missing. Run \`pnpm build\` first.`,
     );
   }
 }

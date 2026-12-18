@@ -272,7 +272,7 @@ the map.
 ### 3. Doctor evidence
 
 The repository-tested JSVision doctor catches NodeNext relative imports that omit `.js`. Run it with
-`yarn doctor [path]`; the transcript is evidence, not a claim that the npm packages install a global
+`pnpm run doctor [path]`; the transcript is evidence, not a claim that the npm packages install a global
 doctor command.
 
 A correct file reports:

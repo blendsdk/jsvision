@@ -218,7 +218,7 @@ export function renderExport(e) {
 }
 
 const BANNER =
-  '<!-- GENERATED FILE — do not edit by hand. Regenerate with `yarn skill:api`. Source: @jsvision/* JSDoc. -->';
+  '<!-- GENERATED FILE — do not edit by hand. Regenerate with `pnpm skill:api`. Source: @jsvision/* JSDoc. -->';
 
 /** Render a full category page from its (name-sorted) export digests. */
 export function renderCategory(category, exportsInCat) {
@@ -349,11 +349,11 @@ export function checkApiDrift(rootDir = ROOT) {
   for (const [rel, content] of Object.entries(files)) {
     const path = join(dir, rel);
     if (!existsSync(path)) {
-      errors.push(`api/${rel}: missing (run \`yarn skill:api\`)`);
+      errors.push(`api/${rel}: missing (run \`pnpm skill:api\`)`);
     } else {
       const committed = readFileSync(path, 'utf8');
       if (committed !== content) {
-        errors.push(`api/${rel}: out of date — ${firstLineDifference(committed, content)} (run \`yarn skill:api\`)`);
+        errors.push(`api/${rel}: out of date — ${firstLineDifference(committed, content)} (run \`pnpm skill:api\`)`);
       }
     }
   }

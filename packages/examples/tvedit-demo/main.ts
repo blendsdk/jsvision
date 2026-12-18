@@ -15,7 +15,7 @@
  * Headless (no TTY): composes the app, prints ONE first frame, and exits 0 — the e2e smoke path;
  * full interactivity is the manual oracle.
  *
- * Run it:  yarn workspace @jsvision/examples demo:tvedit
+ * Run it:  pnpm --filter @jsvision/examples run demo:tvedit
  * `.js` per NodeNext.
  */
 import { resolveCapabilities, createKeymap, resolveCapabilitiesAsync, createTerminalQuery } from '@jsvision/core';

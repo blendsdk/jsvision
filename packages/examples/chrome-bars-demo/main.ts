@@ -3,7 +3,7 @@
  *
  * Run it (needs a real terminal):
  *
- *   yarn workspace @jsvision/examples demo:chrome-bars
+ *   pnpm --filter @jsvision/examples run demo:chrome-bars
  *
  * It composes a live application whose status line and menu bar pack through the layout engine:
  *
@@ -53,7 +53,7 @@ async function main(): Promise<number> {
   if (process.stdout.isTTY !== true) {
     process.stdout.write(
       'demo:chrome-bars needs a real interactive terminal (TTY).\n' +
-        'Run it directly:  yarn workspace @jsvision/examples demo:chrome-bars\n',
+        'Run it directly:  pnpm --filter @jsvision/examples run demo:chrome-bars\n',
     );
     return 0;
   }

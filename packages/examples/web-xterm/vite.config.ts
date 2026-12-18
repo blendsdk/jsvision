@@ -11,7 +11,7 @@
  *      to a constant (the `index.html` shim covers any residual `process` reads).
  *
  * `@jsvision/core`, `@jsvision/ui`, and `@jsvision/web` resolve through their workspace symlinks to
- * the built `dist/` (their package `exports`), so run `yarn build` first.
+ * the built `dist/` (their package `exports`), so run `pnpm build` first.
  */
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';

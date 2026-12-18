@@ -7,7 +7,7 @@
  *
  * Run it:
  *
- *   yarn workspace @jsvision/examples demo:table
+ *   pnpm --filter @jsvision/examples run demo:table
  *
  * Dev-only example — not part of the published package. Imported by name (`@jsvision/ui`), exactly as
  * a consumer would. `.js` per NodeNext.

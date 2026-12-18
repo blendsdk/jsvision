@@ -9,12 +9,12 @@
  * the DEFERRED set below are the single source of truth the doc table mirrors and
  * `gate.spec.test.ts` asserts against, so the doc and script never drift.
  *
- * Usage: `yarn gate` (or `node scripts/gate.mjs`), run from the monorepo root.
+ * Usage: `pnpm gate` (or `node scripts/gate.mjs`), run from the monorepo root.
  * Importing this module is side-effect-free (the gate only runs when invoked as
  * the main script), so tests can read `STEPS`/`DEFERRED`/`CRITERIA` directly.
  *
  * Exit codes: 0 = every non-deferred criterion passed; 1 = a required criterion
- * failed. Pure-Node ESM; yarn is shell-hopped on win32.
+ * failed. Pure-Node ESM; pnpm is shell-hopped on win32.
  *
  * Note: the probe step writes to the checked-in `terminal-matrix.json`; CI must
  * not assert a clean tree after `gate` (or pass `--no-matrix`).
@@ -39,14 +39,14 @@ export const CRITERIA = {
 
 /**
  * The automatable steps, each mapped to the criteria it provides evidence for.
- * Monorepo commands (yarn workspaces + turbo); the e2e step runs core's whole
+ * Monorepo commands (pnpm workspaces + turbo); the e2e step runs core's whole
  * vitest e2e project (host-tier3 + host-signals + safety-error-restore + install).
  */
 export const STEPS = [
-  { id: 'verify', cmd: 'yarn', args: ['verify'], criteria: [1, 2, 3, 4, 5, 7, 10, 11] },
-  { id: 'perf', cmd: 'yarn', args: ['perf:check'], criteria: [2] },
-  { id: 'e2e', cmd: 'yarn', args: ['workspace', '@jsvision/core', 'test:e2e'], criteria: [8] },
-  { id: 'probe', cmd: 'yarn', args: ['workspace', '@jsvision/examples', 'probe', '--auto'], criteria: [11] },
+  { id: 'verify', cmd: 'pnpm', args: ['run', 'verify'], criteria: [1, 2, 3, 4, 5, 7, 10, 11] },
+  { id: 'perf', cmd: 'pnpm', args: ['run', 'perf:check'], criteria: [2] },
+  { id: 'e2e', cmd: 'pnpm', args: ['--filter', '@jsvision/core', 'run', 'test:e2e'], criteria: [8] },
+  { id: 'probe', cmd: 'pnpm', args: ['--filter', '@jsvision/examples', 'run', 'probe', '--auto'], criteria: [11] },
 ];
 
 /** Criteria deferred under the local-no-remote boundary; printed DEFERRED, never failing. */

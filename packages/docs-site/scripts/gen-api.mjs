@@ -9,7 +9,7 @@
 // stale files — the determinism the build gate asserts. api/index.md (the committed
 // hand-written preface) is never touched, since it sits at api/, not api/<pkg>/.
 //
-// Usage:  node packages/docs-site/scripts/gen-api.mjs   (or `yarn docs:api`)
+// Usage:  node packages/docs-site/scripts/gen-api.mjs   (or `pnpm docs:api`)
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -147,7 +147,7 @@ function localeSuffix(locale) {
 function writeI18nEntryPointIndex() {
   const localeConfig = JSON.parse(readFileSync(join(repoRoot, 'tools', 'i18n-locale-exports.json'), 'utf8'));
   const lines = [
-    '<!-- GENERATED FILE — regenerate with `yarn docs:api`. -->',
+    '<!-- GENERATED FILE — regenerate with `pnpm docs:api`. -->',
     '',
     '# Internationalization entry points',
     '',

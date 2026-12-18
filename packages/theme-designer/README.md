@@ -20,10 +20,10 @@ dogfoods [`@jsvision/ui`](../ui) and [`@jsvision/files`](../files)).
 
 ```bash
 # live, interactive designer on a real terminal
-yarn workspace @jsvision/theme-designer start
+pnpm --filter @jsvision/theme-designer run start
 
 # piped / headless — a narrated walkthrough that renders composed frames
-yarn workspace @jsvision/theme-designer start | cat
+pnpm --filter @jsvision/theme-designer run start | cat
 ```
 
 For the wider project, see the
