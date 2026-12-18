@@ -1,13 +1,18 @@
-# Release Notes — v1.7.1
+# Release Notes — v1.8.0
 
-**Released**: 2026-09-08
+**Released**: 2026-12-18
 
-We are excited to announce the release of version 1.7.1, which brings important updates aimed at enhancing your experience with our application. In this release, we focused on improving the consistency of our examples and refining the functionality of user interface components, ensuring a smoother and more intuitive interaction.
+We’re excited to announce the release of version 1.8.0, which brings significant updates and improvements across multiple areas of our software. This update enhances the performance, user experience, and documentation to provide a more reliable and intuitive platform.
 
-Highlights of this release include:
+In this release, we have made a key transition to a new package management system which lays a more robust foundation for future updates and optimizations. The overall performance has been improved, particularly when dealing with text and emoji rendering, ensuring that everything appears correctly across devices and platforms. 
 
-- **Updated Examples**: We have pinned the GroupBox notes to a released version. This means that the examples you refer to will now better reflect the current functionality of the application, ensuring you are not working with outdated or inconsistent information.
+The addition of documentation for new features such as cell hyperlinks and updated emoji width policies greatly enhances our user support resources, making it easier for users to understand and utilize the functionalities available. We also updated several libraries to minimize vulnerabilities, ensuring that your experience is both safe and smooth.
 
-- **Improved UI Functionality**: The way popups behave inside modal windows has been enhanced. Now, when you encounter popups, they will anchor appropriately within modals, providing a more user-friendly experience and improving navigation. This change helps reduce confusion and keeps your focus on the task at hand.
+Here are some notable highlights of version 1.8.0:
 
-These enhancements are part of our ongoing commitment to provide a reliable and efficient user experience. We appreciate your feedback and look forward to continuing to improve our application for you. Thank you for your support!
+- Improved handling of hyperlinks and text rendering, making it easier to create and navigate linked content.
+- Enhanced performance for emoji display and text width management, ensuring accurate representation across different interfaces.
+- Updates to our documentation site, including focused guides and examples, which provide clearer instructions for using new features.
+- A shift to a new package management system that enhances the scalability and reliability of our platform.
+
+This release sets the stage for more exciting features in the future, and we’re committed to continuously improving your experience. Thank you for your support!

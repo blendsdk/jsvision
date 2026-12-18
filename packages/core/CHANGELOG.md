@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-18
+
+## Changed
+- Migrated the monorepo from Yarn 1 to pnpm 12, including updates to workspace links and lock files.
+- Refreshed API references for various components in the documentation and updated the capability model.
+
+## Added
+- Introduced a new text width policy and bounded measurement caches, enhancing emoji width handling.
+- Added keyboard probes with evidence-backed documentation for various terminal types.
+- Implemented a new cell link metadata feature and gated OSC 8 serialization.
+
+## Fixed
+- Sanitized applied constructor fill links for ScreenBuffer to ensure accurate rendering.
+- Addressed various Phase 1 review findings, improving the robustness of deep-freezing profiles and style caches.
+
+## Security
+- Added safe URL sanitation in hyperlink functionalities to prevent potential security vulnerabilities.
+
 ## [1.3.0] - 2026-07-28
 
 ## Added

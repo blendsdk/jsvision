@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-18
+
+Changed:
+- Migrated the monorepo from Yarn 1 to pnpm 12 for improved package management.
+
+Fixed:
+- Ensured compatibility and proper functionality in the theme-designer package post-migration.
+
+Removed:
+- Deprecated Yarn-related scripts and configurations in favor of pnpm workflows.
+
 ## [1.0.0] - 2026-07-22
 
 ## Added

@@ -1,6 +1,6 @@
 {
   "name": "@jsvision/files",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "jsvision files — a classic file-system dialog family (FileDialog/ChDirDialog + FileList/DirList/FileInput/FileInfoPane) for @jsvision/ui.",
   "keywords": [
     "tui",

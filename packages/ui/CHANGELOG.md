@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-18
+
+Changed:
+- Migrated monorepo dependencies from Yarn 1 to pnpm 12, updating related workspace configurations.
+- Updated various CI workflows and documentation to align with new migration strategy.
+
+Fixed:
+- Forwarded sanitized cell links through SurfaceView and improved showcase output.
+- Resolved phase 2 review findings and optimized cache bounds for DataGrid and Calendar.
+
+Added:
+- Propagated text width policy throughout UI layout and drawing processes.
+- Introduced new keyboard protocol activation and restore features for enhanced input handling.
+
+Deprecated:
+- Removed outdated guidance and consolidated documentation regarding Claude Code and Codex.
+
+Security:
+- Implemented additional boundary checks in occluded damage replay to prevent potential exploits.
+
 ## [1.7.1] - 2026-09-08
 
 ## Fixed

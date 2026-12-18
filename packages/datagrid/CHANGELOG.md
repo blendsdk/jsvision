@@ -12,6 +12,19 @@ first published release has an accurate history.
 > `[Unreleased]` is the authoritative surface; from 1.0.0 the package follows
 > [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-18
+
+Added:
+- Introduced Unicode width mode propagation to specialist packages. Closes #213.
+
+Changed:
+- Migrated the monorepo from Yarn 1 to pnpm 12, updating configuration and scripts accordingly.
+- Updated various documentation and workflow files for improved CI/CD processes.
+- Modified datagrid sort and width-mode examples for standalone compilation using relative imports.
+
+Fixed:
+- Compiled shipped JSDoc examples by removing the non-public makeDrawContext example.
+
 ## [1.6.0] - 2026-08-08
 
 Added:

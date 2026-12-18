@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-18
+
+Changed:
+- Migrated monorepo from Yarn 1 to pnpm 12, updating workspace configuration and scripts.
+- Updated documentation for technical enhancements, including cell hyperlinks and emoji width policy.
+
+Added:
+- Documented OSC 8 linked cells and new capability-gated serialization features.
+- Introduced keyboard probes and identified terminal truth documents.
+
+Fixed:
+- Addressed issues with Unicode width mode propagation, resolving #213.
+- Corrected guide spec oracles by splitting into focused files for better organization.
+
+Removed:
+- Consolidated configuration and removed the Claude Code project along with its related files and plugin distribution.
+
 ## [1.7.0] - 2026-09-05
 
 Changed:

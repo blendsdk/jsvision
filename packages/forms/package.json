@@ -1,6 +1,6 @@
 {
   "name": "@jsvision/forms",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "jsvision forms — a headless, reactive form/field store with synchronous Zod validation for @jsvision/ui.",
   "keywords": [
     "tui",

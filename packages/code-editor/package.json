@@ -1,6 +1,6 @@
 {
   "name": "@jsvision/code-editor",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "A terminal-native source code editor for JSVision applications.",
   "keywords": [
     "tui",

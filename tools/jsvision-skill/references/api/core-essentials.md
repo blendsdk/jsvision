@@ -1238,7 +1238,7 @@ interface UnicodeCaps {
 The published package version of `@jsvision/core`.
 
 ```ts
-const VERSION: "1.7.1"
+const VERSION: "1.8.0"
 ```
 
 ## VERSION
@@ -1246,7 +1246,7 @@ const VERSION: "1.7.1"
 The package version of `@jsvision/ui`.
 
 ```ts
-const VERSION: "1.7.1"
+const VERSION: "1.8.0"
 ```
 
 ## WIDTH_ADAPTED_MESSAGE

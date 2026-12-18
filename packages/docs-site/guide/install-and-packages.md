@@ -125,7 +125,7 @@ Use this minimal `package.json` shape:
     "start": "tsx src/main.ts"
   },
   "dependencies": {
-    "@jsvision/ui": "^1.7.1"
+    "@jsvision/ui": "^1.8.0"
   },
   "devDependencies": {
     "@types/node": "^22",

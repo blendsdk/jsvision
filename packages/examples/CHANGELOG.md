@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-18
+
+### Changed
+- Migrated monorepo from Yarn 1 to pnpm 12 for improved package management.
+- Consolidated Claude Code guidance into AGENTS.md and removed related project configuration.
+
+### Removed
+- Removed setup-node registry-url configuration to eliminate dummy NODE_AUTH issues.
+- Eliminated distribution of the Codex plugin and its related artifacts.
+
+### Fixed
+- Triggered releases on master pushes for OIDC by switching the Release workflow from pull_request_target to push on master.
+- Retained last accepted ready exact language result only for the same lineage and adapter in the code-editor showcase.
+- Implemented propagation of sanitized cell links through SurfaceView and DrawContext.
+- Dedupe cross-package re-exports in API reference to maintain singular entries for re-exports with identical declarations.
+- Typed API reference fixture helper parameters for strict type checking. 
+
+### Security
+- Updated vulnerable transitive dependencies, raising zod workspace dev ranges to ^4.6.6.
+
 ## [1.7.1] - 2026-09-08
 
 Changed:

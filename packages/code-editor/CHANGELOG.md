@@ -5,6 +5,20 @@ All notable changes to this package will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-18
+
+Added:
+- Propagate Unicode width mode to specialist packages, closing #213.
+- Added performance tests for syntax rebase boundaries and lifecycle.
+
+Changed:
+- Migrated monorepo from Yarn 1 to pnpm 12, including updated CI workflows and documentation.
+- Documented syntax continuity and recorded evidence for issue 194.
+
+Fixed:
+- Restored descriptor-safe own-data reads in syntax validation while maintaining validation performance.
+- Preserved syntax presentation across accepted edits with defensive validation and rebase logic.
+
 ## [1.4.0] - 2026-07-31
 
 Added:

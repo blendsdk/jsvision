@@ -5,6 +5,15 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-18
+
+### Changed
+- Migrated monorepo from Yarn 1 to pnpm 12 for improved dependency management.
+- Updated CI workflows and scripts to align with the new pnpm setup.
+
+### Fixed
+- Adjusted test files for compatibility with the pnpm migration.
+
 ## [1.6.0] - 2026-08-08
 
 Changed:
