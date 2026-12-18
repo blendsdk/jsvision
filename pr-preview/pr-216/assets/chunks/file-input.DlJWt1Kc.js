@@ -1,0 +1,1 @@
+import{I as u}from"./input.B1n6h1W0.js";import{u as i}from"./button.LOvTnJQN.js";class s extends u{constructor(a){super({value:a.value,maxLength:a.maxLength,validator:a.validator});const n=a.value;this.onMount(()=>{this.bind(()=>a.focusedEntry(),e=>{e!==void 0&&(this.state.focused||n.set(e.kind==="dir"?e.name+a.sep+i(()=>a.wildcard()):e.name))})})}}export{s as F};
