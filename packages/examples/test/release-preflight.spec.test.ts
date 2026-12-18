@@ -45,16 +45,23 @@ describe('release preflight', () => {
     expect(workflow).not.toContain('run: pnpm lockstep:version --no-git-commit');
   });
 
-  test('automatically releases only merged pull requests targeting master', () => {
+  test('automatically releases on master pushes using a trusted-publishing-compatible trigger', () => {
     const workflow = readRepositoryFile('.github/workflows/release.yml');
 
-    expect(workflow).toContain('pull_request_target:');
-    expect(workflow).toContain('branches: [master]');
-    expect(workflow).toContain('types: [closed]');
-    expect(workflow).toContain('if: github.event.pull_request.merged == true');
+    expect(workflow).toContain('push:\n    branches: [master]');
+    expect(workflow).not.toContain('pull_request_target:');
     expect(workflow).toContain('RELEASE_DIST_TAG: latest');
+    expect(workflow).toContain('[skip ci]');
     expect(workflow).not.toContain('workflow_dispatch:');
     expect(workflow).not.toContain('DRY_RUN');
+  });
+
+  test('does not export a conflict-prone static npm auth token for trusted publishing', () => {
+    const workflow = readRepositoryFile('.github/workflows/release.yml');
+
+    expect(workflow).toContain('id-token: write');
+    expect(workflow).not.toContain('registry-url:');
+    expect(workflow).not.toContain('NODE_AUTH_TOKEN');
   });
 
   // A public announcement must describe an artifact that npm and GitHub users can already fetch.
