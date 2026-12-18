@@ -30,9 +30,10 @@ package check must run under pnpm.
 
 ## Deployment note
 
-GitHub now blocks `pull_request_target` in public repositories by default unless an applicable
-Actions event policy allows it. The repository admin policy `Allow pull_request_target for Release
-workflow` (policy id 35802) allows the event only for `.github/workflows/release.yml`, which
-checks out the trusted default branch and never executes pull-request-head code.
+GitHub now blocks `pull_request_target` in public repositories by default, and npm trusted
+publishing rejects OIDC tokens issued for `pull_request_target` workflows. The Release workflow
+now triggers on pushes to `master` (the release commit carries `[skip ci]` to avoid retriggering).
+A temporary repository Actions policy allowing `pull_request_target` for `release.yml` was created
+during deployment and removed after the trigger switch.
 
 **Verify**: `pnpm verify`
