@@ -104,8 +104,12 @@ export function fallbackGlyph(char: string, caps: CapabilityProfile): string {
     return '#';
   }
   if (!caps.unicode.utf8) {
-    const cp = char.codePointAt(0) ?? 0;
-    if (cp > 0x7f) return '?';
+    // A cell may hold a whole grapheme cluster (e.g. a keycap whose base is ASCII): any non-ASCII
+    // code point in the cluster cannot render on a non-UTF-8 terminal, so fall back the whole cell.
+    for (const part of char) {
+      const cp = part.codePointAt(0) ?? 0;
+      if (cp > 0x7f) return '?';
+    }
   }
   return char;
 }

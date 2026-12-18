@@ -21,9 +21,9 @@
     "check:deps": "node ../../scripts/check-no-native-deps.mjs ."
   },
   "dependencies": {
-    "@jsvision/core": "1.7.1",
-    "@jsvision/ui": "1.7.1",
-    "@jsvision/files": "1.7.1"
+    "@jsvision/core": "workspace:*",
+    "@jsvision/ui": "workspace:*",
+    "@jsvision/files": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.1.1",

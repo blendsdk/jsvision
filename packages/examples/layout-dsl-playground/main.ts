@@ -3,7 +3,7 @@
  *
  * Run it (needs a real terminal):
  *
- *   yarn workspace @jsvision/examples demo:layout-dsl
+ *   pnpm --filter @jsvision/examples run demo:layout-dsl
  *
  * A split screen: a legend on the left listing every DSL parameter and the key that cycles it, and a
  * live preview on the right built entirely with the DSL (`col`/`row`/`grow`/`fixed`/`spacer`/`stack`
@@ -105,7 +105,7 @@ async function main(): Promise<number> {
   if (process.stdout.isTTY !== true) {
     process.stdout.write(
       'demo:layout-dsl needs a real interactive terminal (TTY).\n' +
-        'Run it directly:  yarn workspace @jsvision/examples demo:layout-dsl\n',
+        'Run it directly:  pnpm --filter @jsvision/examples run demo:layout-dsl\n',
     );
     return 0;
   }

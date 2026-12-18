@@ -2,7 +2,7 @@
 
 > **Status**: Standing convention (project-authored, not a CodeOps skill artifact)
 > **Applies to**: every `@jsvision/ui` component/widget/chrome that has a Turbo Vision counterpart.
-> **Canonical law**: the `## Turbo Vision fidelity (NON-NEGOTIABLE)` section of the repo `CLAUDE.md`
+> **Canonical law**: the `## Turbo Vision fidelity` section of the repo `AGENTS.md`
 > points here; this doc holds the operational detail + the copy-paste plan checklist.
 
 ## The principle
@@ -58,6 +58,23 @@ So for a TV-derived component, **if a spec oracle disagrees with a faithful C++ 
 is the defect** — correct it against the source and cite the `.cpp`. This is a deliberate, **narrow**
 exception to "spec tests are immutable oracles", scoped to TV-fidelity oracles only; it does **not**
 license editing behavioral/logic spec tests to match broken code.
+
+## Terminal-cell review checklist (all rendered surfaces)
+
+Phase reviewers include this checklist whenever a diff changes widget drawing, sizing, text
+measurement, clipping, frame/shadow composition, or rendered evidence:
+
+- Measure and map positions, carets, selections, hit zones, and clipping with terminal display
+  cells and grapheme boundaries — never UTF-16 offsets or `.length`. Wide or combining glyphs and
+  tab expansion must not split a cluster or overwrite adjacent cells.
+- Clip and wrap only at complete glyph boundaries. Preserve frame, gutter, padding, shadow, and
+  hit-zone geometry at 80×24 and constrained or wide viewports, including resize, maximize, and
+  restore.
+- Require rendered cell/frame assertions for new visual states (clipped edges, overlays,
+  focus/selection, wide glyphs) at affected color depths and monochrome; a self-reported state
+  probe without rendered cells is insufficient. Keep non-color and ASCII-safe reachability cues.
+- Check palette resolution, contrast, and mode-gated glyph behavior per the TV-fidelity gates
+  above, while exempting the deliberately DSL-laid-out dialogs listed in `AGENTS.md`.
 
 ## Plan-flow integration (make_plan / exec_plan)
 

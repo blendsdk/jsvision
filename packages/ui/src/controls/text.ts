@@ -7,7 +7,7 @@
  */
 import { View } from '../view/index.js';
 import type { DrawContext } from '../view/index.js';
-import type { Size2D } from '../layout/index.js';
+import type { LayoutMeasureContext, Size2D } from '../layout/index.js';
 import { stringWidth, wrapText } from './measure.js';
 
 /**
@@ -82,11 +82,11 @@ export class Text extends View {
    *
    * @returns The natural `{ width, height }` in terminal cells.
    */
-  override measure(): Size2D {
+  override measure(_available?: Size2D, context?: LayoutMeasureContext): Size2D {
     const content = typeof this.content === 'function' ? this.content() : this.content;
     const lines = content.split('\n');
     let width = 0;
-    for (const line of lines) width = Math.max(width, stringWidth(line));
+    for (const line of lines) width = Math.max(width, stringWidth(line, context));
     return { width, height: Math.max(1, lines.length) };
   }
 
@@ -97,7 +97,7 @@ export class Text extends View {
     const style = ctx.color(role);
     const { width, height } = ctx.size;
     ctx.fillRect(0, 0, width, height, ' ', style); // clear the whole field first
-    const lines = wrapText(content, width);
+    const lines = wrapText(content, width, ctx.caps.unicode);
     for (let y = 0; y < height && y < lines.length; y += 1) {
       const line = lines[y];
       if (line !== undefined && line !== '') ctx.text(0, y, line, style);

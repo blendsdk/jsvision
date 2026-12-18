@@ -9,11 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 
-import {
-  bufferToText,
-  parseKeys,
-  renderModule,
-} from '../../../plugins/jsvision-plugin/skills/jsvision-render/render-app.mjs';
+import { bufferToText, parseKeys, renderModule } from '../../../scripts/render-app.mjs';
 
 test('parseKeys turns a chord spec into dispatchable key events', () => {
   expect(parseKeys('')).toEqual([]);

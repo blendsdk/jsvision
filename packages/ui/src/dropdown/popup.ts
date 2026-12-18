@@ -17,6 +17,7 @@ import { cover } from '../view/dsl/index.js';
 import type { Rect, LayoutProps } from '../layout/index.js';
 import { effect, createRoot } from '../reactive/index.js';
 import { syncOverlayVisible } from '../app/index.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 
 /** Re-export the popup host seam (declared with the dispatch envelope) for the dropdown API. */
 export type { PopupHost } from '../view/index.js';
@@ -38,9 +39,10 @@ export const DROPDOWN_ICON = { left: '▐', arrow: '↓', right: '▌' } as cons
 export function drawDropdownIcon(ctx: DrawContext, x = 0): void {
   const sides = ctx.color('historyButtonSides');
   const arrow = ctx.color('historyButtonArrow');
-  ctx.text(x, 0, DROPDOWN_ICON.left, sides);
-  ctx.text(x + 1, 0, DROPDOWN_ICON.arrow, arrow);
-  ctx.text(x + 2, 0, DROPDOWN_ICON.right, sides);
+  const chrome = chromeOpsOf(ctx) ?? ctx;
+  chrome.text(x, 0, DROPDOWN_ICON.left, sides);
+  chrome.text(x + 1, 0, DROPDOWN_ICON.arrow, arrow);
+  chrome.text(x + 2, 0, DROPDOWN_ICON.right, sides);
 }
 
 /** A safe fallback viewport when the overlay has no rect yet (never reached once composed). */

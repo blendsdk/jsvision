@@ -9,6 +9,7 @@ import { View } from '../view/index.js';
 import type { DrawContext, DispatchEvent } from '../view/index.js';
 import { parseTilde, tildeSegments, accentStyle } from '../menu/index.js';
 import type { ParsedLabel } from '../menu/index.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 
 /**
  * Describes how a cluster row's marker box is drawn: a 5-cell bracket icon plus an ordered string of
@@ -97,6 +98,7 @@ export abstract class Cluster extends View {
     // Only an enabled item's accent takes the accelerator-overlay underline; `hotColor` below
     // already collapses a disabled row's hot run to its base color.
     const accent = accentStyle(ctx.color('clusterShortcut'), ctx.revealAccelerators);
+    const chrome = chromeOpsOf(ctx) ?? ctx;
     for (let i = 0; i < this.rawLabels.length && i < h; i += 1) {
       const role = !this.enabled[i]
         ? 'clusterDisabled'
@@ -107,8 +109,8 @@ export abstract class Cluster extends View {
       // A disabled row draws its hotkey run in the greyed colour too — only an enabled hotkey accents.
       const hotColor = this.enabled[i] ? accent : base;
       ctx.fillRect(0, i, w, 1, ' ', base);
-      ctx.text(0, i, icon, base); // the bracket box at columns 0..4
-      ctx.text(2, i, markers[this.markIndex(i)] ?? ' ', base); // state glyph overwrites the middle cell
+      chrome.text(0, i, icon, base); // the bracket box at columns 0..4
+      chrome.text(2, i, markers[this.markIndex(i)] ?? ' ', base); // state glyph overwrites the middle cell
       for (const seg of tildeSegments(this.rawLabels[i] ?? '')) {
         ctx.text(5 + seg.col, i, seg.text, seg.hot ? hotColor : base); // label starts at column 5
       }

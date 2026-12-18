@@ -12,6 +12,7 @@ import type { DrawContext, DispatchEvent } from '../view/index.js';
 import { signal } from '../reactive/index.js';
 import type { Signal } from '../reactive/index.js';
 import type { Direction } from '../layout/index.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 
 /** The slice of `SplitView` a {@link Splitter} drives — narrowed to avoid a runtime import cycle. */
 export interface SplitOwner {
@@ -56,10 +57,11 @@ export class Splitter extends View {
   override draw(ctx: DrawContext): void {
     const style = ctx.color(this.dragging() ? 'splitterDragging' : 'splitter');
     const row = this.direction === 'row';
-    ctx.fill(row ? '│' : '─', style);
+    const chrome = chromeOpsOf(ctx) ?? ctx;
+    chrome.fillRect(0, 0, ctx.size.width, ctx.size.height, row ? '│' : '─', style);
     if (this.owner.grabMark()) {
-      if (row) ctx.text(0, Math.floor(ctx.size.height / 2), '▓', style);
-      else ctx.text(Math.floor(ctx.size.width / 2), 0, '▓', style);
+      if (row) chrome.text(0, Math.floor(ctx.size.height / 2), '▓', style);
+      else chrome.text(Math.floor(ctx.size.width / 2), 0, '▓', style);
     }
   }
 

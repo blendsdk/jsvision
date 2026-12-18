@@ -5,6 +5,7 @@
  * for any month the user can navigate to, not only the month visible when it opens.
  */
 import type { I18n } from '@jsvision/i18n';
+import type { TextWidthPolicy, WidthMode } from '@jsvision/core';
 import { metricsFor } from './calendar-metrics.js';
 import type { CalendarDensity, CalendarMetrics } from './calendar-metrics.js';
 
@@ -92,6 +93,7 @@ export function localizedWeekdayNames(i18n: I18n): LocalizedWeekdayNames {
  * @param showWeekNumbers Whether to reserve the ISO week-number column.
  * @param monthNames Pre-resolved localized month names shared with drawing.
  * @param weekdayNames Pre-resolved localized weekday labels shared with drawing.
+ * @param policy Legacy width mode or text width policy; defaults to `'wcwidth'` with emoji `'unknown'`.
  * @returns One display-cell metric used for measurement, drawing, hit-testing, and popup allocation.
  */
 export function localizedCalendarMetrics(
@@ -100,7 +102,8 @@ export function localizedCalendarMetrics(
   showWeekNumbers = false,
   monthNames: readonly string[] = localizedMonthNames(i18n),
   weekdayNames: LocalizedWeekdayNames = localizedWeekdayNames(i18n),
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
 ): CalendarMetrics {
   const todayLabel = i18n.t('ui.calendar.today', { defaultMessage: 'Today' });
-  return metricsFor(density, showWeekNumbers, todayLabel, monthNames, weekdayNames);
+  return metricsFor(density, showWeekNumbers, todayLabel, monthNames, weekdayNames, policy);
 }

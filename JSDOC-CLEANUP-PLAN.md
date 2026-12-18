@@ -2,7 +2,7 @@
 
 > Systematically rewrite every JSDoc and code comment in shipped source (`packages/*/src`) so it
 > serves **framework users and AI agents**, not maintainers. Governed by the
-> **"Documentation for users & AI agents (NON-NEGOTIABLE)"** directive in `CLAUDE.md`.
+> **"Documentation for users & AI agents (NON-NEGOTIABLE)"** directive in `AGENTS.md`.
 >
 > **This plan lives outside `codeops/`** deliberately — `codeops/` is being removed, so the plan that
 > purges references to it cannot depend on it.
@@ -20,12 +20,12 @@ Transform the docs from maintainer-facing to consumer/agent-facing. The work is 
    - **Every public export** (each symbol re-exported from a package `index.ts`) has a lead sentence,
      `@param`/`@returns` where applicable, and an **`@example`**.
 2. Above-junior logic carries short _why_ comments a junior developer can follow.
-3. `yarn verify` passes (the guard is wired into it) and CI enforces it on every PR.
+3. `pnpm verify` passes (the guard is wired into it) and CI enforces it on every PR.
 
 **Scale (measured):** ~193 of 195 source files carry banned references (~2,730 code occurrences +
 693 C++ citations). This is effectively a whole-codebase pass.
 
-**Scope boundary:** shipped source only. Out of scope — `CLAUDE.md`, `codeops/`, `test/**`. Example
+**Scope boundary:** shipped source only. Out of scope — `AGENTS.md`, `codeops/`, `test/**`. Example
 code (`packages/examples/**`) follows the spirit but is not gated by the guard.
 
 ---
@@ -120,7 +120,7 @@ what makes examples trustworthy for agents. Can start as a warning, become an er
 - `packages/*/package.json`: add `"check:docs": "node ../../scripts/check-jsdoc.mjs <pkgDir>"`.
 - `turbo.json`: add a `check:docs` pipeline entry.
 - Root `package.json`: add `check:docs` and fold it into `verify` (`turbo run typecheck build test check:docs`).
-- `.github/workflows/ci.yml`: run `yarn check:docs` (or rely on `verify`).
+- `.github/workflows/ci.yml`: run `pnpm check:docs` (or rely on `verify`).
 - Enable `"stripInternal": true` in `tsconfig.base.json` (harmless now; useful later).
 
 ### 3.3 Establish the shared assets
@@ -144,7 +144,7 @@ user/agent touches the API (highest-traffic first).
 > 3. Rewrite banned-code sentences semantically (keep meaning, drop code); delete pure provenance.
 > 4. Add _why_ comments to above-junior logic; delete maintainer traceability comments.
 > 5. `node scripts/check-jsdoc.mjs packages/<pkg>/src/<dir>` → green.
-> 6. `yarn typecheck` (examples must still compile) and spot-run the example.
+> 6. `pnpm typecheck` (examples must still compile) and spot-run the example.
 
 ### `@jsvision/ui` (146 files) — user-facing first
 
@@ -196,7 +196,7 @@ The phases are independent, so this parallelizes cleanly:
   provenance, purge it; `@internal` is not an exemption from the ban (it only hides from published
   types).
 - **Don't break the examples package** — `packages/examples/**` imports these symbols; run
-  `yarn typecheck` after each phase so a doc edit that accidentally changes a signature is caught.
+  `pnpm typecheck` after each phase so a doc edit that accidentally changes a signature is caught.
 - **File-header JSDoc** is the densest jargon (whole paragraphs of RD/PA history) — budget the most
   rewrite time there; it's also the highest-value fix since it's the first thing a reader sees.
 

@@ -1,4 +1,4 @@
-<!-- GENERATED FILE — do not edit by hand. Regenerate with `yarn plugin:update`. Source: @jsvision/* JSDoc. -->
+<!-- GENERATED FILE — do not edit by hand. Regenerate with `pnpm skill:api`. Source: @jsvision/* JSDoc. -->
 
 # API — Layout & view system
 
@@ -71,8 +71,8 @@ The stateless, view-local, auto-clipped paint API handed to `View.draw(ctx)`.
 
 ```ts
 interface DrawContext {
-  text(x: number, y: number, str: string, style?: Style): void;
-  fillRect(x: number, y: number, w: number, h: number, char: string, style?: Style): void;
+  text(x: number, y: number, str: string, style?: Style): void;   // Draw one line of clipped text at view-local `(x, y)`. The optional `style` may carry a `link` URL; it is validated/sanitized and serialized as OSC 8 only when the terminal supports hyperlinks.
+  fillRect(x: number, y: number, w: number, h: number, char: string, style?: Style): void;   // Fill a rectangle with one glyph and style. `Style.link` applies to every written cell; a width-2 glyph that cannot fit its two-column footprint in the trailing column clips to a plain space. Out-of-clip writes drop.
   fill(char: string, style?: Style): void;   // Fill the whole view rect.
   box(x: number, y: number, w: number, h: number, style?: Style, title?: string): void;
   shadow(x: number, y: number, w: number, h: number, style?: Style): void;
@@ -134,7 +134,18 @@ A node in the layout input tree.
 interface LayoutBox {
   props: LayoutProps;
   children: readonly LayoutBox[];
-  measure?: (available: Size2D) => Size2D;   // Natural content size for an `auto` box given the available content space (e.g. a label measuring its text). Omitted ⇒ the natural size is derived from `children`; an `auto` leaf with no `measure` resolves to `{0,0}`.
+  measure?: (available: Size2D, context?: LayoutMeasureContext) => Size2D;   // Natural content size for an `auto` box given the available content space (e.g. a label measuring its text) and the active measurement context. Omitted ⇒ the natural size is derived from `children`; an `auto` leaf with no `measure` resolves to `{0,0}`.
+}
+```
+
+## LayoutMeasureContext
+
+Measurement context threaded through layout so auto-sized text agrees with the active text width policy (width mode plus optional emoji-width policy).
+
+```ts
+interface LayoutMeasureContext {
+  widthMode: WidthMode;   // Active Unicode width-resolution mode for East-Asian Ambiguous code points.
+  emoji?: EmojiWidthMode;   // Active emoji-presentation width policy; omitted contexts default to `'unknown'`.
 }
 ```
 
@@ -249,8 +260,10 @@ interface RenderRoot {
   mount(root: View): void;   // Mount a view tree: wire its scopes, run the first layout, and compose the first frame.
   unmount(): void;   // Unmount the mounted tree: dispose its reactive scope — which recursively disposes every descendant scope and runs their `onCleanup` — then drop the tree. Idempotent, and safe to call with nothing mounted. A host that detaches a still-live tree (the browser `mountApp` teardown) calls this so views release timers and subscriptions instead of leaking across a re-mount.
   resize(size: Size2D): void;   // Resize the viewport, triggering a full re-layout and recompose.
-  flush(): void;   // Force a synchronous frame now, running any pending scheduled repaint immediately.
-  serialize(): string;   // The last frame's damage-diff output (the escape sequences to apply); forces a flush if one is pending.
+  flush(): void;   // Force a synchronous frame now, running any pending scheduled repaint immediately. With no pending work this is a no-op: it clears `lastFrame` to `''` and does not compose, copy the baseline, or serialize. In host-managed mode any earlier unconsumed paint bytes from the same paint remain available to the package-internal consumer.
+  serialize(): string;   // The last frame's damage-diff output (the escape sequences to apply); forces pending work to flush first. Returns `''` after a no-op flush. Standalone mode already committed its baseline during a dirty flush; host-managed mode commits only when returning non-empty bytes.
+  setCaps(caps: CapabilityProfile): void;   // Update the terminal capability profile used for drawing and serialization. Compares profiles structurally: an equal profile is a no-op. A changed profile updates the active caps, updates the screen buffer's width policy, marks a full recompose pending, and invalidates the committed baseline so the next flush emits a full adapted frame. When `unicode.widthMode` or `unicode.emoji` changes, the next flush also re-runs layout so auto-sized bounds follow the new measurement policy; other capability changes stay recompose-only. This is a state mark only; call `flush()` or `serialize()` to apply it.
+  resetFrame(): void;   // Drop the committed previous-frame baseline so the next flush serializes a full frame for every cell. It does not reflow, recompose, reallocate the reusable baseline buffer, or schedule work; call `flush()` or `serialize()` to apply it.
   buffer(): ScreenBuffer;   // The live composed screen buffer — for host integration and tests.
   originOf(view: View): Point | null;   // The view's **absolute** top-left cell as of the last time it was composed, or `null` if it was never composed (unmounted / not visible). The event loop uses this to translate a focused view's `desiredCaret()` into an absolute terminal cell. An origin survives partial repaints — a view unchanged this frame keeps its last origin — so the caret is never lost just because the focused view was outside the changed region.
   setRevealAccelerators(on: boolean, scope?: View | null): void;   // Reveal (or hide) the hotkey-accelerator overlay for the next frame. While `on`, every widget that draws a `~X~` hotkey underlines its hot glyph. `scope` limits the reveal to a subtree (e.g. the active modal dialog); `null`/omitted reveals the whole tree. A change forces one coalesced full recompose on the next frame so the underlines appear/disappear together. Underlining does not change any cell width, so geometry never shifts.
@@ -461,7 +474,7 @@ intersect(a: Rect, b: Rect): Rect
 Lay out a box tree within a viewport.
 
 ```ts
-layout(root: LayoutBox, viewport: Size2D): LayoutResult
+layout(root: LayoutBox, viewport: Size2D, options?: Partial<LayoutMeasureContext>): LayoutResult
 ```
 
 ## place

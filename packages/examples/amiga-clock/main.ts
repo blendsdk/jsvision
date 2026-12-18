@@ -4,7 +4,7 @@
  *
  * Run it (needs a real terminal):
  *
- *   yarn workspace @jsvision/examples demo:amiga-clock
+ *   pnpm --filter @jsvision/examples run demo:amiga-clock
  *
  * The three windows are three takes on a clock, all live:
  *
@@ -82,7 +82,7 @@ async function main(): Promise<number> {
   if (process.stdout.isTTY !== true) {
     process.stdout.write(
       'demo:amiga-clock needs a real interactive terminal (TTY).\n' +
-        'Run it directly:  yarn workspace @jsvision/examples demo:amiga-clock\n',
+        'Run it directly:  pnpm --filter @jsvision/examples run demo:amiga-clock\n',
     );
     return 0;
   }

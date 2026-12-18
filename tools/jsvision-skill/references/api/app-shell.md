@@ -1,4 +1,4 @@
-<!-- GENERATED FILE — do not edit by hand. Regenerate with `yarn plugin:update`. Source: @jsvision/* JSDoc. -->
+<!-- GENERATED FILE — do not edit by hand. Regenerate with `pnpm skill:api`. Source: @jsvision/* JSDoc. -->
 
 # API — App shell
 
@@ -15,6 +15,7 @@ interface Application {
   i18n: I18n;   // Translation service used by framework-owned UI and modal helpers.
   desktop: Desktop | undefined;   // The desktop window manager, or `undefined` when the app was created with a custom `content` body (a router app manages its own body and registers no window commands). A no-`content` app always has one — and `createApplication` returns the precise DesktopApplication type there, so you never need a null check for the default case.
   loop: EventLoop;   // The underlying event loop. Use it to emit commands, manage focus, or run modals.
+  textWidthPolicy?: TextWidthPolicy;   // The active text-width policy resolved from the application capabilities. Framework modal and popup helpers read it so their geometry agrees with rendered cells; optional for backward compatibility with custom ModalDialogHost objects.
   onCommand(command: string, handler: () => void): () => void;   // Register an app-wide handler for a named command; returns a function that unregisters it. Every handler registered for a command runs when that command is emitted, and a handled command is consumed there. Forwards to `loop.onCommand` — see it for the pre-process ordering and the modal-open caveat.
   setTheme(theme: Theme): void;   // Replace the active theme at runtime and repaint every view with the new colors in one coalesced frame. Forwards to `loop.setTheme`, so it is safe to call from a command handler or a bare imperative call — the repainted frame reaches the terminal even outside an input tick.
   statusBase(): View[];   // A **fresh** copy of the application's base status items — the global affordances (e.g. quit/help) a screen composes with its own hints via `withBase`. Each call rebuilds new item views, because a view has a single parent: composing with the live base bar's own instances would re-parent them and corrupt the fallback bar. Only command items are reproduced (spacers/widgets are not part of a composable base).
@@ -32,6 +33,7 @@ interface ApplicationOptions {
   i18n?: I18n;   // Translation service shared by framework-owned UI. The exact supplied instance is exposed on the returned application. Omit it to create an isolated English service for this application.
   content?: View;   // The app body: the single view that fills the middle of the shell (below the menu bar, above the status line). Defaults to a Desktop window manager — the classic overlapping-windows shape. Pass any view (e.g. a router) for a full-screen, non-windowed app; when you do, the app exposes no `desktop` and does not register the window-management commands.
   caps?: CapabilityProfile | 'auto';   // Terminal capability profile that drives color-depth encoding for every painted frame. Defaults to `'auto'`, which detects the running terminal's capabilities via `resolveCapabilities()`. Pass an explicit profile to override the detection (used verbatim, no re-resolution).
+  keyboardProtocol?: KeyboardProtocolMode;   // Opt-in enhanced keyboard protocol. Defaults to `'off'` (no protocol bytes). `'auto'` selects Kitty keyboard protocol when the effective `caps` profile (explicit or detected) supports `keyboard.kittyFlags`, otherwise xterm `modifyOtherKeys` when `keyboard.modifyOtherKeys` is true, otherwise none. The selection is restored on normal exit, stop, signal, and suspend/resume paths; unknown runtime values fail safe to no protocol.
   viewport?: Size2D;   // Initial viewport size in cells. Defaults to the output terminal's size, or 80×24 if unknown.
   theme?: Theme;   // Color/style theme applied to every view; defaults to the built-in `defaultTheme`.
   logger?: Logger;   // Logger that receives errors thrown from a view's `draw()`/`onEvent()`; defaults to a no-op logger.
@@ -470,7 +472,7 @@ findDuplicateAccelerators(chars: readonly string[]): DuplicateAccelerator[]
 Minimum full frame width that preserves a complete centered title.
 
 ```ts
-frameTitleMinimumWidth(title: string, numbered = false): number
+frameTitleMinimumWidth(title: string, numbered = false, policy: WidthMode | TextWidthPolicy = 'wcwidth'): number
 ```
 
 ## item

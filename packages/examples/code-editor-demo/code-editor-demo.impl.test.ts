@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { resolveCapabilities } from '@jsvision/core';
-import { CodeEditor, CodeEditorWindow } from '@jsvision/code-editor';
+import { CodeEditor, CodeEditorWindow, LanguageScheduler } from '@jsvision/code-editor';
 import { createRoot } from '@jsvision/ui';
 import { codeEditorStory } from '../kitchen-sink/stories/code-editor.story.js';
 import {
@@ -9,6 +9,7 @@ import {
   inspectCodeEditorScenario,
   runCodeEditorScenarioAction,
   runCodeEditorScenarioJourney,
+  waitForCodeEditorScenario,
 } from './scenarios.js';
 import { createCodeEditorDemoSession } from './session.js';
 import { createCodeEditorShowcase } from './shell.js';
@@ -168,6 +169,10 @@ describe('Code Editor showcase implementation', () => {
 
     expect(editor.layout.rect).toEqual({ x: 1, y: 1, width: 52, height: 12 });
     expect(showcase.app.loop.getFocused()).toBe(showcase.navigator.rows);
+    await waitForCodeEditorScenario(editor);
+    await vi.waitFor(() => {
+      expect(editor.controller.languageResult?.syntax.length).toBeGreaterThan(0);
+    });
 
     showcase.app.loop.focusNext();
     expect(showcase.app.loop.getFocused()).toBe(editor);
@@ -182,12 +187,11 @@ describe('Code Editor showcase implementation', () => {
 
     expect(editor.controller.document.text).toBe(`Z${initialText}`);
     expect(editor.controller.languageResult).toBeUndefined();
-    expect(
-      editor
-        .project({ width: 52, height: 12, caps: profiles[0] })
-        .cells[0]?.map((cell) => cell.text)
-        .join(''),
-    ).toContain('Zinterface User');
+    const immediate = editor.project({ width: 52, height: 12, caps: profiles[0] });
+    expect(immediate.cells[0]?.map((cell) => cell.text).join('')).toContain('Zinterface User');
+    // Unaffected syntax roles remain on the immediate frame before fresh analysis settles.
+    expect(immediate.cellAtDocumentOffset(1)?.role).toBe('keyword');
+    expect(immediate.cellAtDocumentOffset(0)?.role).not.toBe('keyword');
     await vi.waitFor(() => {
       expect(editor.controller.languageResult?.syntax.length).toBeGreaterThan(0);
       expect(editor.controller.languageResult?.identity).toEqual(editor.controller.document.identity);
@@ -201,6 +205,54 @@ describe('Code Editor showcase implementation', () => {
         .join(''),
     ).toContain('Zinterface User');
     editor.dispose();
+  });
+
+  test('passes the previous exact result for the same lineage and adapter when re-analyzing', async () => {
+    const original = LanguageScheduler.prototype.analyze;
+    const calls: Parameters<LanguageScheduler['analyze']>[] = [];
+    const spy = vi.spyOn(LanguageScheduler.prototype, 'analyze').mockImplementation(function (
+      this: LanguageScheduler,
+      ...args: Parameters<LanguageScheduler['analyze']>
+    ) {
+      calls.push(args);
+      return original.apply(this, args);
+    });
+    try {
+      const showcase = createCodeEditorShowcase(profiles[0]);
+      const editor = showcase.activeEditor();
+      await waitForCodeEditorScenario(editor);
+      await vi.waitFor(() => {
+        expect(editor.controller.languageResult?.syntax.length).toBeGreaterThan(0);
+      });
+      calls.length = 0;
+      showcase.app.loop.focusNext();
+      showcase.app.loop.dispatch({
+        type: 'key',
+        key: 'z',
+        codepoint: 'Z'.codePointAt(0),
+        ctrl: false,
+        alt: false,
+        shift: true,
+      });
+      await vi.waitFor(() => {
+        expect(calls.length).toBeGreaterThan(0);
+        expect(editor.controller.languageResult?.identity).toEqual(editor.controller.document.identity);
+      });
+      const previous = calls.at(-1)?.[3] as
+        | {
+            readonly adapterId?: string;
+            readonly identity?: { readonly lineage?: string };
+            readonly syntax?: readonly unknown[];
+          }
+        | undefined;
+      expect(previous).toBeDefined();
+      expect(previous?.adapterId).toBe('typescript');
+      expect(previous?.identity?.lineage).toBe(editor.controller.document.identity.lineage);
+      expect(previous?.syntax?.length).toBeGreaterThan(0);
+      editor.dispose();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   test('refits every showcase pane when the terminal viewport changes', () => {

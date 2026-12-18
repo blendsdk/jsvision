@@ -75,7 +75,7 @@ describe('multilingual harness documentation', () => {
   // clearly excludes caller-owned content from translation.
   test('documents demo:i18n, all locales, five catalogs, and fresh reconstruction', () => {
     const documentation = `${read(I18N_GUIDE)}\n${read(THEME_PAGE)}`;
-    expect(documentation).toContain('yarn workspace @jsvision/examples demo:i18n');
+    expect(documentation).toContain('pnpm --filter @jsvision/examples run demo:i18n');
     expect(documentation).toMatch(
       /en[\s,|/]+nl[\s,|/]+de[\s,|/]+fr[\s,|/]+es[\s,|/]+it[\s,|/]+pt-PT[\s,|/]+pl[\s,|/]+ro[\s,|/]+sv/u,
     );

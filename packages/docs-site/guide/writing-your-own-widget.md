@@ -266,6 +266,14 @@ widget.invalidate(); // Visual state changed; keep the current rectangle.
 widget.invalidateLayout(); // Natural size or layout participation changed.
 ```
 
+A bounded dirty repaint stays local even when views overlap: the changed view is drawn once, and
+only the paint operations whose clip regions intersect its damage (including shadows and overlays
+above or below it) are replayed. Unrelated views keep their last frame; the framework falls back to
+a full recompose for layout, theme, reveal, capability, and visibility changes or when a wide glyph
+pair must be restored across a damage-region boundary. Because `draw()` may run for a changed view
+or an intersecting later-painted view (and a fallback frame may redraw the tree), keep it
+deterministic and free of side effects outside the view.
+
 The `layout` field is read-only. Never assign it or mutate `layout.rect` directly. Change layout
 through `setLayout()`, which preserves omitted properties and requests reflow:
 

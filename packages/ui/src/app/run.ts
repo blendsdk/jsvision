@@ -8,9 +8,10 @@
  * re-positions the cursor afterward. This backs {@link Application.run}.
  */
 import { createHost, cursor, assertEssentials, detectTty, setClipboard } from '@jsvision/core';
-import type { CapabilityProfile, Logger, RuntimeAdapter, ScreenBuffer } from '@jsvision/core';
+import type { CapabilityProfile, KeyboardProtocolMode, Logger, RuntimeAdapter, ScreenBuffer } from '@jsvision/core';
 import type { Point } from '../view/index.js';
 import type { EventLoop } from '../event/index.js';
+import { consumePaintBytes, enableHostFrameConsumption, peekPaintBytes } from '../view/render-root.js';
 import { beginScreenSession, endScreenSession } from '../shared/warnings.js';
 import { createSystemClipboardAdapter } from './system-clipboard.js';
 
@@ -37,6 +38,18 @@ export interface RunContext {
   readonly loop: EventLoop;
   /** Terminal capability profile for the host's encoding and mode setup. */
   readonly caps: CapabilityProfile;
+  /**
+   * Opt-in enhanced keyboard protocol forwarded to the host. Defaults to `'off'` (no protocol
+   * bytes). `'auto'` selects Kitty when `caps.keyboard.kittyFlags` is true, else xterm
+   * `modifyOtherKeys` when `caps.keyboard.modifyOtherKeys` is true, else none; the selected
+   * protocol is restored on stop, exit, signal, and suspend/resume paths.
+   *
+   * @example
+   * import { createApplication } from '@jsvision/ui';
+   *
+   * const app = createApplication({ keyboardProtocol: 'auto' });
+   */
+  readonly keyboardProtocol?: KeyboardProtocolMode;
   /** OS boundary the host runs against; defaults to the real Node runtime. */
   readonly runtime?: RuntimeAdapter;
   /** Input stream; defaults to `process.stdin`. */
@@ -84,8 +97,10 @@ export async function runApplication(ctx: RunContext): Promise<number> {
     assertEssentials(ctx.caps, { isTTY: detectTty({ input: ctx.input, output: ctx.output }) });
   }
 
+  const renderRoot = ctx.loop.renderRoot;
   const host = createHost({
     caps: ctx.caps,
+    keyboardProtocol: ctx.keyboardProtocol,
     runtime: ctx.runtime,
     input: ctx.input,
     output: ctx.output,
@@ -116,18 +131,33 @@ export async function runApplication(ctx: RunContext): Promise<number> {
   // sequence the loop reports immediately afterward, so the screen update and the cursor move go out
   // as one write — splitting them lets the terminal briefly show the cursor parked at the last
   // updated cell, which flickers while typing.
+  let started = false;
   let pendingFrame: ScreenBuffer | null = null;
+  let pendingBytes = '';
   ctx.loop.onFrame = (buffer) => {
+    // Startup and pre-start deferred paints are ignored as host consumption until the first paint.
+    if (!started) return;
+    const bytes = peekPaintBytes(renderRoot);
+    if (bytes === '') {
+      pendingFrame = null;
+      pendingBytes = '';
+      return;
+    }
     pendingFrame = buffer;
+    pendingBytes = bytes;
   };
-  // Fired right after each frame: paint the held frame together with the caret sequence in one write.
-  // A caret-only report (the initial cursor placement) writes just the sequence.
+  // Fired right after each frame: paint the held frame together with the caret sequence in one write,
+  // then commit the consumed baseline. A caret-only report writes just the sequence.
   ctx.loop.onCaret = (cell) => {
+    if (!started) return;
     lastCaret = cell;
     if (pendingFrame !== null) {
       const frame = pendingFrame;
+      const bytes = pendingBytes;
       pendingFrame = null;
-      host.render(frame, caretSequence(cell));
+      pendingBytes = '';
+      host.renderSerialized(frame, bytes, caretSequence(cell));
+      consumePaintBytes(renderRoot);
     } else {
       output.write(caretSequence(cell));
     }
@@ -161,12 +191,26 @@ export async function runApplication(ctx: RunContext): Promise<number> {
   beginScreenSession(log === undefined ? undefined : (line) => log.warn('devwarn', line));
   try {
     await host.start(); // enter raw mode + the alternate screen
-    host.render(ctx.loop.renderRoot.buffer()); // paint the first frame
+    // Pre-start paints stay in standalone diff mode and are ignored by the gated callbacks; enable
+    // host-managed baseline consumption only now so the startup paint owns the first full frame.
+    enableHostFrameConsumption(renderRoot);
+    // Sync post-probe effective caps, reset the baseline, and write one full first frame before
+    // activating normal frame/caret delivery.
+    renderRoot.setCaps(host.effectiveCaps);
+    renderRoot.resetFrame();
+    renderRoot.flush();
+    const firstBytes = peekPaintBytes(renderRoot);
+    host.renderSerialized(renderRoot.buffer(), firstBytes);
+    consumePaintBytes(renderRoot);
+    started = true;
     ctx.loop.refreshCaret(); // position the initial cursor (the first paint is not a loop tick)
     return await quitPromise;
   } finally {
     // Invalidate asynchronous clipboard work before terminal restoration yields. A slow host stop
     // must never leave a window where late host callbacks can still adopt, route, warn, or repaint.
+    started = false;
+    pendingFrame = null;
+    pendingBytes = '';
     systemClipboardAdapter?.stop();
     ctx.loop.stop();
     await host.stop(); // always restore the terminal — on normal exit, a throw, or a signal

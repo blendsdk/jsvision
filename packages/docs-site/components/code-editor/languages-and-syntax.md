@@ -58,6 +58,53 @@ const i18n = createI18n({ locale: 'nl', catalogs: [codeEditorNl] });
   blurb="Inspect tabs, trailing spaces, and CRLF metadata through visible markers without changing the source model."
 />
 
+## Scheduling analysis and syntax continuity
+
+The controller keeps exact local language results separate from revision-current presentation
+syntax. `languageResult` remains exact-revision-only and is the only input for folds, bracket pairs,
+and incremental parser state. After an accepted edit, the controller linearly rebases unaffected
+presentation syntax across the edit so terminal cells keep their colors while analysis is pending;
+source, caret, and selection repaint immediately. `presentationSyntax` exposes a frozen snapshot for
+inspection, while stale, foreign, degraded, cleared, replaced, disposed, and out-of-band history
+states never retain unrelated syntax. Folds and bracket pairs disappear immediately when their exact
+result becomes stale.
+
+Schedule analysis from `onDocumentChange`, retain the previous exact result only for the same
+document lineage and adapter, and pass it to `LanguageScheduler.analyze()` for incremental parser
+reuse. Never pass provisional presentation spans as parser state.
+
+```ts
+import {
+  createLanguageScheduler,
+  type CodeEditorController,
+  type CodeEditorDocumentModel,
+  type LanguageAdapter,
+} from '@jsvision/code-editor';
+
+const scheduler = createLanguageScheduler();
+let previousExactResult: Awaited<ReturnType<typeof scheduler.analyze>> | undefined;
+
+export function analyzeDocument(
+  adapter: LanguageAdapter,
+  document: CodeEditorDocumentModel,
+  controller: CodeEditorController,
+  invalidate: () => void,
+): void {
+  const previous =
+    previousExactResult !== undefined &&
+    previousExactResult.adapterId === adapter.id &&
+    previousExactResult.identity.lineage === document.identity.lineage
+      ? previousExactResult
+      : undefined;
+  void scheduler.analyze(adapter, document.text, document.identity, previous).then((result) => {
+    if (result.identity.lineage !== document.identity.lineage) return;
+    controller.setLanguageResult(result);
+    if (controller.languageResult?.identity.revision === result.identity.revision) previousExactResult = result;
+    invalidate();
+  });
+}
+```
+
 ## Limits and practices
 
 - Keep parser work revision-aware; discard stale results rather than applying them to newer text.

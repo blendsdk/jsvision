@@ -112,6 +112,7 @@ function makeAppWithInput() {
 test('run() writes the focused Input absolute caret cell to the terminal (show + move)', async () => {
   const { app, output, field } = makeAppWithInput();
   const runP = app.run();
+  await new Promise((resolve) => setImmediate(resolve));
   app.loop.focusView(field); // curPos 0 → local {x:1,y:0}; origin (5,3) → absolute {x:6,y:3}
   // The combined show+move is unique to run()'s caret write (serialize never emits ?25h).
   expect(output.data).toContain(CARET_AT_FIELD);
@@ -122,6 +123,7 @@ test('run() writes the focused Input absolute caret cell to the terminal (show +
 test('run() re-applies the last caret sequence on host resume (SIGCONT)', async () => {
   const { app, runtime, output, field } = makeAppWithInput();
   const runP = app.run();
+  await new Promise((resolve) => setImmediate(resolve));
   app.loop.focusView(field);
   const before = output.countOf(CARET_AT_FIELD);
   runtime.emit('continue'); // host re-asserts modes + repaints, then onResume re-positions the cursor
@@ -133,6 +135,7 @@ test('run() re-applies the last caret sequence on host resume (SIGCONT)', async 
 test('run() hides the cursor when no view requests a caret', async () => {
   const { app, output } = makeAppWithInput();
   const runP = app.run(); // nothing focused into the Input yet → the initial refreshCaret hides it
+  await new Promise((resolve) => setImmediate(resolve));
   expect(output.data).toContain(cursor.hide());
   app.loop.emitCommand('quit');
   await runP;
@@ -141,6 +144,7 @@ test('run() hides the cursor when no view requests a caret', async () => {
 test('run() streams an OSC-52 clipboard sequence to the output on copy', async () => {
   const { app, output, field, value } = makeAppWithInput();
   const runP = app.run();
+  await new Promise((resolve) => setImmediate(resolve));
   value.set('hello'); // setValue() is protected — drive the field through its bound two-way signal instead
   app.loop.focusView(field);
   app.loop.dispatch({ type: 'key', key: 'a', ctrl: true, alt: false, shift: false }); // select-all

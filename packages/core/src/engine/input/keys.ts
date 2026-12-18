@@ -1,13 +1,22 @@
 /**
- * The classic xterm keyboard grammar: decodes one keyboard token at a byte offset.
+ * The keyboard decoder grammar: decodes one keyboard token at a byte offset.
  *
  * A pure, allowlist-only decoder covering single control/printable bytes, CSI/SS3
- * cursor & function keys, xterm `CSI 1;<mod>` modifier encodings, Alt-prefixed
- * printables, and UTF-8 multibyte printables. Every sequence is matched against
- * explicit tables — no `eval`, no dynamic dispatch — so untrusted input can only
- * ever produce a recognised event, a drop, or an incomplete carry.
+ * cursor & function keys, xterm `CSI 1;<mod>` modifier encodings, Kitty CSI-u and
+ * xterm modifyOtherKeys sequences, Alt-prefixed printables, and UTF-8 multibyte
+ * printables. Every sequence is matched against explicit tables — no `eval`, no
+ * dynamic dispatch — so untrusted input can only ever produce a recognised event,
+ * a drop, or an incomplete carry.
  */
 import type { DecodeOptions, KeyEvent } from './events.js';
+import type { Modifiers } from './enhanced-keys.js';
+import {
+  decodeKittyCsi,
+  decodeLegacyModifiers,
+  decodeXtermModifiedKey,
+  isLegacyModifier,
+  NO_MODS,
+} from './enhanced-keys.js';
 
 /** Outcome of attempting to decode one keyboard token at an offset. */
 export type KeyDecode =
@@ -87,20 +96,6 @@ const LINUX_FUNCTION_KEYS: ReadonlyMap<number, string> = new Map([
   [0x45, 'f5'],
 ]);
 
-/** Kitty functional key identifiers for F1–F12. */
-const KITTY_FUNCTION_KEYS: ReadonlyMap<number, string> = new Map(
-  Array.from({ length: 12 }, (_, index) => [57364 + index, `f${index + 1}`] as const),
-);
-
-/** Decoded xterm modifier bits (the `<mod>` parameter is `1 + bitmask`). */
-interface Modifiers {
-  readonly ctrl: boolean;
-  readonly alt: boolean;
-  readonly shift: boolean;
-}
-
-const NO_MODS: Modifiers = { ctrl: false, alt: false, shift: false };
-
 /**
  * Decode one keyboard token starting at `buf[i]`.
  *
@@ -167,22 +162,48 @@ function decodeLinuxFunctionKey(buf: Uint8Array, i: number): KeyDecode {
   return name !== undefined ? namedKey(name, NO_MODS, end) : { status: 'drop', end };
 }
 
-/** Decode an SS3 sequence: `ESC O <final>` (cursor keys and f1–f4). */
+/**
+ * Decode an SS3 sequence: exact `ESC O <final>` cursor/f1–f4 forms, or a parameterized /
+ * intermediate form that is consumed through its final byte and dropped whole.
+ */
 function decodeSs3(buf: Uint8Array, i: number): KeyDecode {
   if (i + 2 >= buf.length) {
     return { status: 'incomplete' };
   }
-  const final = buf[i + 2];
-  const end = i + 3;
-  const cursor = FINAL_KEYS.get(final);
-  if (cursor !== undefined) {
-    return namedKey(cursor, NO_MODS, end);
+  const third = buf[i + 2];
+  if (third >= 0x40 && third <= 0x7e) {
+    const end = i + 3;
+    const cursor = FINAL_KEYS.get(third);
+    if (cursor !== undefined) {
+      return namedKey(cursor, NO_MODS, end);
+    }
+    const fn = SS3_FUNCTION_KEYS.get(third);
+    if (fn !== undefined) {
+      return namedKey(fn, NO_MODS, end);
+    }
+    return { status: 'drop', end }; // unknown SS3 final — consume, emit nothing
   }
-  const fn = SS3_FUNCTION_KEYS.get(final);
-  if (fn !== undefined) {
-    return namedKey(fn, NO_MODS, end);
+  // The remaining range covers parameter bytes (0x30–0x3f) and intermediates (0x20–0x2f).
+  if (third < 0x20 || third > 0x3f) {
+    return { status: 'drop', end: i + 3 }; // malformed immediate byte — consume as before
   }
-  return { status: 'drop', end }; // unknown SS3 final — consume, emit nothing
+  let j = i + 2;
+  while (j < buf.length) {
+    const byte = buf[j];
+    if ((byte >= 0x30 && byte <= 0x3f) || (byte >= 0x20 && byte <= 0x2f)) {
+      j += 1;
+      continue;
+    }
+    break;
+  }
+  if (j >= buf.length) {
+    return { status: 'incomplete' }; // parameterized SS3 still waiting for its final byte
+  }
+  const final = buf[j];
+  if (final >= 0x40 && final <= 0x7e) {
+    return { status: 'drop', end: j + 1 }; // consume the whole unsupported sequence safely
+  }
+  return { status: 'drop', end: j }; // malformed byte before a final — leave it for resync
 }
 
 /**
@@ -231,31 +252,28 @@ function classifyCsi(
       return namedKey(functionFinal, NO_MODS, end);
     }
     if (exactParams?.length === 2 && exactParams[0] === 1 && isLegacyModifier(exactParams[1])) {
-      return namedKey(functionFinal, decodeModifiers(exactParams[1]), end);
+      return namedKey(functionFinal, decodeLegacyModifiers(exactParams[1]), end);
     }
     return { status: 'drop', end };
   }
 
   if (final === 0x75) {
-    if (exactParams === null || exactParams.length < 1 || exactParams.length > 2) {
+    if (hasIntermediates) {
       return { status: 'drop', end };
     }
-    const name = KITTY_FUNCTION_KEYS.get(exactParams[0]);
-    if (name === undefined) {
-      return { status: 'drop', end };
-    }
-    if (exactParams.length === 1) {
-      return namedKey(name, NO_MODS, end);
-    }
-    const modifier = exactParams[1];
-    return isKittyModifier(modifier) ? namedKey(name, decodeModifiers(modifier), end) : { status: 'drop', end };
+    const parsed = decodeKittyCsi(buf, paramsStart, paramsEnd);
+    return parsed.status === 'event' ? { status: 'event', event: parsed.event, end } : { status: 'drop', end };
   }
 
   // Modified cursor/edit form: `CSI 1 ; <mod> <letter>` or `CSI <n> ; <mod> ~`.
-  const mods = params.length >= 2 ? decodeModifiers(params[1]) : NO_MODS;
+  const mods = params.length >= 2 ? decodeLegacyModifiers(params[1]) : NO_MODS;
 
   if (final === 0x7e) {
     // '~'
+    if (exactParams?.length === 3 && exactParams[0] === 27) {
+      const parsed = decodeXtermModifiedKey(exactParams[1], exactParams[2]);
+      return parsed.status === 'event' ? { status: 'event', event: parsed.event, end } : { status: 'drop', end };
+    }
     const name = TILDE_KEYS.get(params[0] ?? 0);
     if (name?.startsWith('f')) {
       const validShape = exactParams?.length === 1 || (exactParams?.length === 2 && isLegacyModifier(exactParams[1]));
@@ -317,16 +335,6 @@ function parseExactParams(buf: Uint8Array, start: number, end: number): number[]
   return params;
 }
 
-/** Legacy xterm modifiers use `1 + bitmask` for Shift, Alt, Ctrl, and Meta. */
-function isLegacyModifier(value: number): boolean {
-  return Number.isInteger(value) && value >= 1 && value <= 16;
-}
-
-/** Kitty modifiers are accepted only when representable by the public key event. */
-function isKittyModifier(value: number): boolean {
-  return Number.isInteger(value) && value >= 1 && value <= 8;
-}
-
 /** Parse `;`-separated numeric CSI parameters from a byte range. */
 function parseParams(buf: Uint8Array, start: number, end: number): number[] {
   const params: number[] = [];
@@ -347,23 +355,6 @@ function parseParams(buf: Uint8Array, start: number, end: number): number[] {
   }
   params.push(seen ? current : 0);
   return params;
-}
-
-/**
- * Decode the xterm modifier parameter: the value is `1 + bitmask`, where bit 1
- * = Shift, bit 2 = Alt, bit 4 = Ctrl (bit 8 = Meta is folded into Alt). A value
- * < 1 yields no modifiers.
- */
-function decodeModifiers(mod: number): Modifiers {
-  if (mod <= 1) {
-    return NO_MODS;
-  }
-  const bits = mod - 1;
-  return {
-    shift: (bits & 1) !== 0,
-    alt: (bits & 2) !== 0 || (bits & 8) !== 0,
-    ctrl: (bits & 4) !== 0,
-  };
 }
 
 /** Decode one single (non-ESC) byte: named control, Ctrl-letter, or UTF-8 printable. */

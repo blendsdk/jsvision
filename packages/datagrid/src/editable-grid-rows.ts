@@ -876,6 +876,8 @@ export class EditableGridRows<T> extends GridRows<T> {
    */
   override draw(ctx: DrawContext): void {
     const width = ctx.size.width;
+    const widthMode = ctx.caps.unicode.widthMode;
+    const measure = (text: string): number => stringWidth(text, widthMode);
     const rows = ctx.size.height;
     const display = this.display();
     const range = display.length;
@@ -971,7 +973,7 @@ export class EditableGridRows<T> extends GridRows<T> {
           };
           safeRender(ctx, x, i, w, cellStyle, tcol.render, cell); // draw-error isolated
         } else {
-          const text = alignCell(col.accessor(row), w, col.align ?? 'left', stringWidth);
+          const text = alignCell(col.accessor(row), w, col.align ?? 'left', measure);
           ctx.text(x, i, text, cellStyle); // ctx clips off-screen cells (H-scroll)
         }
         if (this.dividers) ctx.text(x + w, i, DIVIDER, divider); // divider at the column right edge (compact skips it)
@@ -1063,7 +1065,8 @@ export class EditableGridRows<T> extends GridRows<T> {
         const x = geom.starts[c] - indent;
         ctx.fillRect(x, i, w, 1, ' ', style);
         const col = this.columns[c];
-        const text = alignCell(col.accessor(row), w, col.align ?? 'left', stringWidth);
+        const measure = (text: string): number => stringWidth(text, ctx.caps.unicode.widthMode);
+        const text = alignCell(col.accessor(row), w, col.align ?? 'left', measure);
         ctx.text(x, i, text, style);
       }
     }
@@ -1161,7 +1164,8 @@ export class EditableGridRows<T> extends GridRows<T> {
     const style = ctx.color('gridCursor');
     ctx.fillRect(x, y, w, 1, ' ', style);
     const col = this.columns[c];
-    const cell = alignCell(col.accessor(focusedRowValue), w, col.align ?? 'left', stringWidth);
+    const measure = (text: string): number => stringWidth(text, ctx.caps.unicode.widthMode);
+    const cell = alignCell(col.accessor(focusedRowValue), w, col.align ?? 'left', measure);
     ctx.text(x, y, cell, style);
   }
 }

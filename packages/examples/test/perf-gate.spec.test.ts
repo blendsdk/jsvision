@@ -53,7 +53,7 @@ test('the acceptance gate runs the serial performance check after parallel verif
 
   expect(perfIndex).toBeGreaterThan(verifyIndex);
   expect(STEPS[perfIndex]).toMatchObject({
-    cmd: 'yarn',
-    args: ['perf:check'],
+    cmd: 'pnpm',
+    args: ['run', 'perf:check'],
   });
 });

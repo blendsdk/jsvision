@@ -24,6 +24,7 @@ import type { Signal } from '../reactive/index.js';
 import type { KeyEvent } from '@jsvision/core';
 import type { ScrollBar } from '../scroll/index.js';
 import { clampIndex, keepVisible } from './virtual.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 
 /** The text drawn once, top-left, for an empty list. */
 const EMPTY_TEXT = '<empty>';
@@ -208,6 +209,7 @@ export class ListRows<T> extends View {
     const active = this.state.focused;
     const selected = this.selected();
     const divider = ctx.color('listDivider');
+    const chrome = chromeOpsOf(ctx) ?? ctx;
     // Text spans from column 1 of each column band; the `│` divider sits at the band's right edge. For
     // a single column that edge is at `size.x` (off-screen), so the clip drops it — no visible divider.
     const colWidth = Math.floor(ctx.size.width / this.numCols) + 1;
@@ -236,7 +238,7 @@ export class ListRows<T> extends View {
           ctx.text(curCol + 1, i, text, style); // row text at column 1 (sanitized by ctx.text)
         }
         // The `│` divider at each column's right edge (in the `listDivider` role).
-        ctx.text(curCol + colWidth - 1, i, '│', divider);
+        chrome.text(curCol + colWidth - 1, i, '│', divider);
       }
     }
   }

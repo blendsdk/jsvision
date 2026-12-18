@@ -11,6 +11,84 @@ the deprecation policy.
 
 ### Added
 
+- **OSC 8 cell hyperlinks in the cell pipeline (`@jsvision/core` + `@jsvision/ui`).**
+  `Cell` and `Style` gain an optional `link` URL; `ScreenBuffer` writes, `DrawContext` paints
+  (including masked dirty replay), and `Surface` operations propagate sanitized link metadata
+  through normal and wide glyphs while clearing stale links on plain writes and orphan repairs.
+  New `sanitizeHyperlinkUrl()` strips terminal controls, rejects whitespace/controls, and allows
+  absolute `http:`/`https:`/`mailto:` URLs only; `hyperlink()` uses the same validation. The
+  serializer emits coalesced OSC 8 open/close runs only under `caps.osc.hyperlink8`, closes links
+  before resets/frame end, treats link changes as damage, and keeps existing link-free bytes
+  unchanged; unsupported terminals receive identical plain-text layout. Docs-site guides, JSDoc,
+  generated surfaces, and the `foundations/hyperlinks` kitchen-sink story cover the capability.
+
+- **Explicit text width policy, emoji width capability, and bounded text measurement caches
+  (`@jsvision/core` + `@jsvision/ui`).** `@jsvision/core` adds `TextWidthPolicy`,
+  `ResolvedTextWidthPolicy`, `EmojiWidthMode`, and `resolveTextWidthPolicy()`; `charWidth`,
+  `graphemeWidth`, and `stringWidth` accept a legacy `WidthMode` or policy object, and
+  `ScreenBuffer` gains policy-aware constructors/writes/overrides plus `setTextWidthPolicy()`.
+  `emoji: 'narrow'` measures emoji-presentation clusters as one cell while `'wide'`/`'unknown'`
+  preserve the wide-compatible two-cell behavior; `caps.unicode` now drives `RenderRoot`,
+  `DrawContext`, `Surface`, layout contexts, controls, and geometry helpers (reflowing when
+  `widthMode` or `emoji` changes). Repeated non-ASCII segmentation and measurement reuse bounded
+  deterministic LRU caches with strict input validation; default `wcwidth`/emoji behavior remains
+  compatible, and specialist package geometry keeps its existing width-mode contract.
+
+
+- **Active Unicode width mode propagated through `@jsvision/datagrid` and `@jsvision/code-editor`.**
+  `EditableDataGrid` now tracks `caps.unicode.widthMode` from the render host and draw context for
+  auto-width/autoFit/declared column sizing, frozen-panel geometry, headers, rows, footers, custom
+  cell clipping, filter/value-list popups, and personalization sizing (with `widthMode` providers on
+  `FilterPopupConfig`, `FilterPopupContext`, and `ValueListConfig` and a public `widthMode` getter).
+  `CodeEditorDocumentModel` gains an optional initial `widthMode`, `widthMode` getter, and additive
+  `setWidthMode(widthMode)` that rebuilds line geometry without changing text, revision, selection,
+  or history; `CodeEditor`/`projectCodeEditor` sync it from caps, and document positions, line
+  extents, projection, caret/mouse mapping, search/status/assistance presentation, and
+  `CodeEditorWindow` status use the active mode. All existing `'wcwidth'` defaults and signatures
+  remain compatible; the internal `ViewHost` gains optional `widthMode()` for mount-time sync.
+
+
+- **Opt-in enhanced keyboard protocol and truthful capability detection (`@jsvision/core` + `@jsvision/ui`).**
+  `KeyboardProtocolMode` (`'off'` default or `'auto'`) and `keyboardProtocol` activate Kitty keyboard
+  protocol (`CSI > 1 u` / `CSI < u`) or xterm modifyOtherKeys (`CSI > 4 ; 2 m` / `CSI > 4 ; 0 m`)
+  based on detected support, with guaranteed restoration on stop, exit, signal, and suspend/resume
+  paths. The decoder adds strict Kitty CSI-u and xterm modified-key parsing, whole-drop
+  parameterized-SS3 hardening, bounded query-response kinds, live keyboard/sync capability queries,
+  evidence-backed WezTerm/Ghostty/Windows Terminal/VS Code/iTerm2/Alacritty table updates, and
+  truthful capability guides plus regenerated API/skill surfaces for `unicode.widthMode` consumption
+  and advisory `unicode.emoji` metadata.
+
+- **Unicode grapheme text, width-mode propagation, and grapheme-aware Input (`@jsvision/core` + `@jsvision/ui`).**
+  `@jsvision/core` adds `graphemeSegments`, `nextGraphemeBoundary`, `prevGraphemeBoundary`,
+  `graphemeWidth`, and `stringWidth`, backed by strict generated Unicode 15.1 width/property tables and
+  one reusable `Intl.Segmenter`. `charWidth(codepoint, widthMode = 'wcwidth')` now defaults to
+  `wcwidth`, and `ScreenBuffer` gains constructor/setter width-mode policy plus cluster-aware
+  `set`/`text`/`fillRect`/`box`/serialization behavior (width-0 `set` no-op, whole-cluster clipping,
+  single-cell chrome borders, whole-cell non-UTF-8 fallback). `@jsvision/ui` delegates measurement,
+  wrapping, and clipping to the shared engine, adds `LayoutMeasureContext` across layout/reflow/
+  `View.measure`, propagates `caps.unicode.widthMode` through `RenderRoot`, `DrawContext`, controls,
+  surfaces, calendars, frames, tables, tabs, and editor geometry (with a pending reflow when
+  `RenderRoot.setCaps` changes `unicode.widthMode`), and makes `Input` grapheme-aware for editing,
+  selection, clipboard, `maxLength`, caret/selection rendering, display-column horizontal scrolling,
+  and mouse mapping while keeping `caretPos`/`selection` as UTF-16 cluster-boundary offsets. Guides,
+  component pages, JSDoc, generated API/skill surfaces, and limitation tests are updated; emoji
+  clusters now measure as one 2-column cluster and strict East-Asian Ambiguous widths follow the
+  active mode.
+
+- **Render pipeline single-owner frame output and snapshot reuse (`@jsvision/core` + `@jsvision/ui`).**
+  `RenderRoot` now owns UI diff bytes and the committed baseline, skips no-op flushes, and hands
+  pre-serialized frames to `Application.run()` once per paint without per-frame `ScreenBuffer.clone()`.
+  New APIs: `Host.renderSerialized(buffer, bytes, trailer?)` (trusted raw `bytes`+`trailer` written
+  verbatim without sanitization; `buffer` must represent the same frame for resume), `Host.effectiveCaps`
+  (deeply frozen adapted profile), `RenderRoot.setCaps(caps)` (structural profile equality; changed
+  caps recompose and invalidate the baseline), `RenderRoot.resetFrame()` (baseline invalidation for a
+  full frame without reflow/recompose/allocation), and `ScreenBuffer.copyFrom(other)` (same-size field
+  copy; mismatch throws `TuiError` before mutation). Serializer hot paths use non-copying row access,
+  a collision-free bounded per-call style cache, and a sanitize fast path while preserving exact
+  changed-frame bytes; `Host.render` reuses its snapshot; `rows()` keeps its existing behavior.
+  `Host` and `RenderRoot` are exported interfaces: the new required members are additive for API
+  consumers but source-breaking for external interface implementers/mocks.
+
 - **Theme accelerator aliases — dedicated hotkey colors for `@jsvision/core`.** `ThemeColors` gains
   two semantic aliases: `accelerator` (the highlighted hotkey letter of an in-dialog control — a
   focused button, a tab, a label/cluster shortcut; default `#f59e0b`) and `menuAccelerator` (the
@@ -242,6 +320,12 @@ offLabel?, disabled? })`. Toggle it with `Space`/`Enter`, a click, or — when `
 
 ### Changed
 
+- **`@jsvision/ui`: bounded repaint for occluded dirty views.** Dirty frames now replay only the
+  paint operations intersecting the dirty regions through a cell-write mask, so editing a partly
+  covered window or control no longer recomposes the full view tree. Overlapping windows, shadows,
+  modal and popup overlays, partially clipped children, wide glyphs, and transparent or shrinking
+  draws match full-compose output; reflow, theme, capability, reveal, and visibility changes still
+  perform a full recompose. No public API change.
 - **`@jsvision/ui`: a focused editable widget now consumes `Ctrl+C` (and `Ctrl+A`/`X`/`V`).**
   Behavioral change from the global clipboard feature: under the default `clipboardKeys: 'both'`,
   these chords are captured as copy/select-all/cut/paste when an `Input`/`Editor`/etc. holds focus,
@@ -318,6 +402,23 @@ value })`, and the same for `CheckGroup`. New exported option types `RadioGroupO
 - **Test runner migrated `node:test` → vitest** (two projects: `unit` + `e2e`).
 
 ### Fixed
+
+- **`@jsvision/code-editor` keeps syntax styling stable during stale local analysis.** The
+  controller now maintains a revision-current presentation snapshot rebased linearly across
+  accepted edits and installs validated exact parser output when analysis completes, so typing no
+  longer flashes unaffected tokens back to base editor styles while parser work is pending. Exact
+  `languageResult` and structural folds/brackets remain revision-strict and safe; degraded,
+  cleared, replaced, disposed, and out-of-band history revisions never retain unrelated syntax.
+  Additive `CodeEditorController.presentationSyntax` exposes the frozen revision-current spans. The
+  code-editor showcase reuses its previous exact result for matching lineage and adapter, and
+  generated API/docs plus near-ceiling performance coverage are updated.
+
+- **Generated skill API reference no longer duplicates cross-package re-exports.** The API
+  generator now keeps one entry per declaration on its canonical package page (for example
+  `KeyboardProtocolMode`, the core capability types, and the i18n surface re-exported by
+  `@jsvision/ui`), and the generated index counts match the rendered sections. Distinct same-name
+  declarations such as `setClipboard` (`@jsvision/core` vs `@jsvision/web`), `stringWidth`, and
+  `VERSION` remain documented.
 
 - **`createTheme` dark-mode surfaces sit deeper on the ramp.** A generated dark theme took its
   background from the ramp's mid-gray, so it read washed-out and flat. The dark surfaces now sit near

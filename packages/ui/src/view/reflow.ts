@@ -9,7 +9,7 @@
  * fires any pending `onMount` callbacks once the views finally have bounds.
  */
 import { layout } from '../layout/index.js';
-import type { LayoutBox, Size2D } from '../layout/index.js';
+import type { LayoutBox, LayoutMeasureContext, Size2D } from '../layout/index.js';
 import { View } from './view.js';
 import { Group } from './group.js';
 import { checkLayoutFootguns } from './layout-warnings.js';
@@ -20,13 +20,15 @@ import { checkLayoutFootguns } from './layout-warnings.js';
  *
  * @param root     The root view of the tree to lay out.
  * @param viewport The available size in cells.
+ * @param context  Optional measurement context (width mode plus optional emoji policy); defaults to
+ *   `'wcwidth'` with `emoji: 'unknown'`.
  */
-export function reflow(root: View, viewport: Size2D): void {
+export function reflow(root: View, viewport: Size2D, context?: LayoutMeasureContext): void {
   const boxToView = new Map<LayoutBox, View>();
   const rootBox = buildBox(root, boxToView);
   if (rootBox === null) return; // root itself is hidden — nothing to lay out
 
-  const rects = layout(rootBox, viewport);
+  const rects = layout(rootBox, viewport, context);
   for (const [box, rect] of rects) {
     const view = boxToView.get(box);
     if (view === undefined) continue;

@@ -1,4 +1,4 @@
-<!-- GENERATED FILE — do not edit by hand. Regenerate with `yarn plugin:update`. Source: @jsvision/* JSDoc. -->
+<!-- GENERATED FILE — do not edit by hand. Regenerate with `pnpm skill:api`. Source: @jsvision/* JSDoc. -->
 
 # API — @jsvision/core — engine, capabilities & themes
 
@@ -20,28 +20,6 @@ The 16 ANSI names in palette-index order: 0–7 normal, 8–15 bright.
 
 ```ts
 const ANSI16_ORDER: readonly Ansi16Name[]
-```
-
-## AcceleratorManifest
-
-Accelerator topology used by strict catalog validation.
-
-```ts
-interface AcceleratorManifest {
-  scopes: readonly AcceleratorScope[];   // Every independently validated group of co-visible labels.
-}
-```
-
-## AcceleratorScope
-
-A named group of labels that can appear together and must have unique accelerators.
-
-```ts
-interface AcceleratorScope {
-  name: string;   // Stable developer-facing scope identifier.
-  keys: readonly string[];   // Message keys whose labels coexist in this scope.
-  requiredKeys?: readonly string[];   // Labels that must contain one accelerator marker. Omit this property to require every key. Supply a subset when a translated label is intentionally reachable without a keyboard accelerator.
-}
 ```
 
 ## Ansi16Name
@@ -75,23 +53,6 @@ Attribute bit constants.
 const Attr: { readonly none: 0; readonly bold: number; readonly dim: number; readonly italic: number; readonly underline: number; readonly blink: number; readonly reverse: number; readonly strike: number; }
 ```
 
-## Attr
-
-Attribute bit constants.
-
-```ts
-const Attr: {
-    readonly none: 0;
-    readonly bold: number;
-    readonly dim: number;
-    readonly italic: number;
-    readonly underline: number;
-    readonly blink: number;
-    readonly reverse: number;
-    readonly strike: number;
-}
-```
-
 ## AttrMask
 
 Text-attribute bitmask.
@@ -119,40 +80,12 @@ interface BoundedPasteText {
 }
 ```
 
-## CATALOG_SCHEMA_VERSION
-
-Schema version understood by this release.
-
-```ts
-const CATALOG_SCHEMA_VERSION: 1
-```
-
 ## CSI
 
 Control Sequence Introducer (`ESC [`).
 
 ```ts
 const CSI: "\u001B["
-```
-
-## CapabilityProfile
-
-The immutable, detected description of the running terminal.
-
-```ts
-interface CapabilityProfile {
-  colorDepth: ColorDepth;
-  mouse: MouseCaps;
-  unicode: UnicodeCaps;
-  osc: OscCaps;
-  sync2026: boolean;
-  altScreen: boolean;
-  bracketedPaste: boolean;
-  keyboard: KeyboardCaps;
-  glyphs: GlyphCaps;
-  platform: Platform;
-  multiplexer: boolean;   // True when running under tmux/screen; consumers apply passthrough policy.
-}
 ```
 
 ## CapabilityProfile
@@ -207,87 +140,6 @@ interface CapabilityResolution {
 }
 ```
 
-## Catalog
-
-A validated, locale-scoped message catalog.
-
-```ts
-interface Catalog {
-  schema: typeof CATALOG_SCHEMA_VERSION;   // Exact schema version used by this catalog.
-  locale: string;   // Canonical BCP-47 catalog locale without Unicode or private-use extensions.
-  messages: Readonly<Record<string, Message>>;   // Flat namespaced message-key map.
-}
-```
-
-## CatalogInput
-
-Untrusted value supplied at a catalog validation or publication boundary.
-
-```ts
-type CatalogInput = unknown
-```
-
-## CatalogIssue
-
-One structural catalog problem.
-
-```ts
-interface CatalogIssue {
-  code: I18nCode;   // Machine-stable issue category.
-  severity: I18nSeverity;   // Whether the issue blocks publication in the selected validation mode.
-  path: readonly string[];   // Structural path within the catalog input.
-  locale?: string;   // Canonical locale when it was safely available.
-  key?: string;   // Message key when it was safely available.
-  source?: string;   // Caller-supplied source identifier when one was provided.
-}
-```
-
-## CatalogSource
-
-An asynchronous provider of one or more catalog inputs.
-
-```ts
-interface CatalogSource {
-  name: string;   // Stable value-free identifier used by diagnostics.
-  required?: boolean;   // Whether a failure aborts loading. Defaults to `true`.
-  load(context: CatalogSourceContext): Promise<CatalogInput | readonly CatalogInput[]>;   // Loads catalog inputs for one atomic service publication.
-}
-```
-
-## CatalogSourceContext
-
-Context shared by every catalog source participating in one atomic load.
-
-```ts
-interface CatalogSourceContext {
-  signal: AbortSignal;   // Caller-owned or service-created cancellation signal.
-}
-```
-
-## CatalogValidationMode
-
-Completeness policy used by catalog validation.
-
-```ts
-type CatalogValidationMode = 'partial' | 'strict'
-```
-
-## CatalogValidationOptions
-
-Options controlling structural and cross-catalog validation.
-
-```ts
-interface CatalogValidationOptions {
-  mode?: CatalogValidationMode;   // Partial application validation or complete official-catalog validation.
-  referenceCatalog?: CatalogInput;   // English or other authoritative catalog used for parity checks.
-  referenceKeys?: readonly string[];   // Optional reference-key set when a full catalog object is not available.
-  placeholderManifest?: PlaceholderManifest;   // Required placeholder names per reference key.
-  acceleratorManifest?: AcceleratorManifest;   // Co-visible labels used for accelerator validation.
-  official?: boolean;   // Treat accelerator warnings as blocking official-catalog errors.
-  source?: string;   // Value-free identifier included in returned issues.
-}
-```
-
 ## Cell
 
 A single screen cell.
@@ -299,6 +151,7 @@ interface Cell {
   bg: Color;
   attrs: AttrMask;
   width: 0 | 1 | 2;   // Display width: 1 = normal, 2 = lead of a wide glyph, 0 = trailing continuation.
+  link?: string;   // Optional sanitized OSC 8 target URL; absent or `undefined` means no hyperlink.
 }
 ```
 
@@ -345,19 +198,6 @@ Whether a color is a foreground or background (selects the SGR base code).
 
 ```ts
 type ColorRole = 'fg' | 'bg'
-```
-
-## CreateI18nOptions
-
-Options used to synchronously create an internationalization service.
-
-```ts
-interface CreateI18nOptions {
-  locale?: string | 'auto';   // Explicit locale, or `auto` to opt into environment detection. Defaults to `en`.
-  fallbackLocales?: readonly string[];   // Ordered locale fallbacks. English remains the final implicit fallback.
-  catalogs?: readonly CatalogInput[];   // Ordered catalog layers; later layers win within the same locale.
-  diagnosticSink?: DiagnosticSink;   // Optional observer for each new recoverable diagnostic.
-}
 ```
 
 ## CursorPosition
@@ -437,20 +277,20 @@ interface Degradation {
 }
 ```
 
-## DiagnosticSink
-
-Receives each new deduplicated diagnostic after it enters the bounded store.
-
-```ts
-type DiagnosticSink = (diagnostic: I18nDiagnostic) => void
-```
-
 ## ESC_TIMEOUT_MS
 
 Lone-`ESC` disambiguation window, in milliseconds — the recommended delay before calling `flush()`.
 
 ```ts
 const ESC_TIMEOUT_MS: 50
+```
+
+## EmojiWidthMode
+
+Emoji-presentation width policy.
+
+```ts
+type EmojiWidthMode = 'narrow' | 'wide' | 'unknown'
 ```
 
 ## EssentialsNotMetError
@@ -519,6 +359,17 @@ interface GlyphCaps {
 }
 ```
 
+## GraphemeSegment
+
+One grapheme cluster in a string and the UTF-16 index where it starts.
+
+```ts
+interface GraphemeSegment {
+  index: number;   // UTF-16 code-unit index of the cluster's first code unit.
+  segment: string;   // The full grapheme cluster text.
+}
+```
+
 ## Host
 
 A running terminal host, returned by createHost .
@@ -526,9 +377,11 @@ A running terminal host, returned by createHost .
 ```ts
 interface Host {
   isTTY: boolean;   // True when both the bound output and input are a real TTY.
+  effectiveCaps: CapabilityProfile;   // The effective capability profile actually used for serialization, including startup width-probe and `JSVISION_ASCII` adaptation. Deeply frozen; the same immutable profile can be shared with a render root.
   start(): Promise<void>;   // Take over the terminal: bind streams, enter raw mode + the configured screen modes, install handlers. Idempotent.
   stop(): Promise<void>;   // Give the terminal back: leave modes, restore cooked mode / main screen / cursor, remove handlers. Idempotent; does not exit.
   render(buffer: ScreenBuffer, trailer?: string): void;   // Paint a frame. Diffs `buffer` against the previously rendered frame and writes only the changed cells as one coalesced write. `trailer` (optional) is appended to that same write — typically the show-and-move-cursor sequence — so the terminal never repaints between the damage and the cursor move (a separate write would flash the cursor at the last damaged cell for one frame). A trailer is written even when the diff is empty.
+  renderSerialized(buffer: ScreenBuffer, bytes: string, trailer?: string): void;   // Write pre-serialized frame bytes (and an optional trailer) as one trusted output write, without re-diffing or cloning. When called while ready, records `buffer` as the resume frame and clears the internal diff baseline so a later render repaints a full frame. Both `bytes` and `trailer` are treated as trusted raw terminal output and are written verbatim without sanitization; callers passing untrusted values violate the contract. `buffer` must be the same frame `bytes` represents because suspend/resume repaints `lastBuffer` directly.
 }
 ```
 
@@ -559,6 +412,7 @@ interface HostOptions {
   onBeforeExit?: (code: number) => void;   // Runs just before the host calls `process.exit` on a signal or crash path (receives the exit code).
   exitOnSignal?: boolean;   // When false, terminating signals restore the terminal but do not call `process.exit`. Default true.
   focus?: boolean;   // Enable focus reporting (the terminal reports when it gains/loses focus). No capability models this, so it is a host policy rather than caps-gated. Default `true`.
+  keyboardProtocol?: KeyboardProtocolMode;   // Opt-in enhanced keyboard protocol. Defaults to `'off'` (no protocol bytes). `'auto'` selects Kitty keyboard protocol when `caps.keyboard.kittyFlags` is true, otherwise xterm `modifyOtherKeys` when `caps.keyboard.modifyOtherKeys` is true, otherwise none. The selection is resolved once from `caps` and restored on stop, exit, signal, and suspend/resume paths; unknown runtime values fail safe to no protocol.
   warnAmbiguousWidth?: boolean;   // Probe the terminal at startup for double-width chrome glyphs — East-Asian *Ambiguous* code points (e.g. `▲◄■▒`) that a font fallback or CJK locale renders two cells wide, shifting box/scroll chrome — and warn via onWidthWarning when found. Real TTY only; runs after raw mode and before the alternate screen, so the probe and its erase stay off your UI. Default `false` (the higher-level app runner turns this on). Detection is best-effort — a silent or non-TTY terminal never warns.
   adaptAmbiguousWidth?: boolean;   // Automatically switch to ASCII-safe chrome when the startup width probe finds that box/scroll glyphs render two cells wide: wide arrows turn on the `ambiguousWide` glyph flag, wide box/shade glyphs turn `boxDrawing`/`halfBlocks` off — so every frame stays aligned instead of shearing. Downgrade-only; the original caps are still used for input decoding, mode setup, and restore. Real TTY only, and it shares the single probe run with warnAmbiguousWidth. Default `false` (the higher-level app runner turns this on).
   env?: NodeJS.ProcessEnv;   // Environment to read the `JSVISION_ASCII` force switch from (NO_COLOR-style: its mere presence, with any value, turns it on). When set, the host renders fully ASCII-safe chrome and skips the width probe entirely. Default `process.env`. Presence-checked only — the value is never parsed or logged.
@@ -573,77 +427,6 @@ The abstract, payload-free signal set the host reacts to.
 
 ```ts
 type HostSignal = 'resize' | 'interrupt' | 'terminate' | 'hangup' | 'suspend' | 'continue'
-```
-
-## I18n
-
-Locale-bound translation and formatting service.
-
-```ts
-interface I18n {
-  locale: string;   // Canonical requested locale used for formatting.
-  fallbackLocales: readonly string[];   // Canonical configured fallbacks including final English.
-  availableLocales: readonly string[];   // Sorted catalog locales currently available to lookup.
-  diagnostics: readonly I18nDiagnostic[];   // Deduplicated recoverable diagnostics, bounded to 100 records.
-  t(key: string, options?: TranslateOptions): string;   // Resolves and evaluates one translated message.
-  number(value: number | bigint, options?: Intl.NumberFormatOptions): string;   // Formats a finite number or bigint for the service locale.
-  date(value: Date | number, options?: Intl.DateTimeFormatOptions): string;   // Formats a valid date or finite epoch milliseconds for the service locale.
-  compare(left: string, right: string, options?: Intl.CollatorOptions): number;   // Compares normalized strings with a locale-bound collator.
-  has(key: string, locale?: string): boolean;   // Reports whether a key exists in the selected locale's catalog fallback path.
-  setCatalog(catalog: CatalogInput): void;   // Atomically replaces the highest-priority runtime overlay for one locale.
-}
-```
-
-## I18nCode
-
-Stable code shared by thrown errors, validation issues, and runtime diagnostics.
-
-```ts
-type I18nCode = 'INVALID_LOCALE' | 'UNSUPPORTED_SCHEMA' | 'INVALID_CATALOG' | 'INVALID_KEY' | 'INVALID_MESSAGE' | 'INVALID_PARAMETER' | 'MISSING_TRANSLATION' | 'MISSING_PARAMETER' | 'INVALID_CONTROLLER' | 'UNSAFE_TEXT' | 'CATALOG_LIMIT_EXCEEDED' | 'ABORTED' | 'SOURCE_FAILED' | 'INVALID_FORMATTER_OPTIONS' | 'INVALID_NUMBER' | 'INVALID_DATE' | 'INVALID_PATH' | 'INVALID_JSON' | 'INVALID_UTF8'
-```
-
-## I18nDiagnostic
-
-One recoverable translation fault retained by a service.
-
-```ts
-interface I18nDiagnostic {
-  code: I18nCode;   // Machine-stable diagnostic category.
-  severity: 'warning';   // Runtime diagnostics are warnings because translation returns a safe fallback.
-  key: string;   // Message key involved in the fault.
-  locale: string;   // Locale being evaluated when the fault occurred.
-  source?: string;   // Optional source identifier inherited from the catalog layer.
-}
-```
-
-## I18nError
-
-Typed configuration, validation, formatter, and loading error.
-
-```ts
-new I18nError()   // extends Error
-// methods & signals:
-code: I18nCode
-issues: readonly CatalogIssue[]
-```
-
-## I18nErrorOptions
-
-Immutable options accepted when constructing an I18nError.
-
-```ts
-interface I18nErrorOptions {
-  issues?: readonly CatalogIssue[];   // Structured validation issues related to the failure.
-  cause?: unknown;   // Lower-level error retained without exposing it in the public message.
-}
-```
-
-## I18nSeverity
-
-Severity attached to a validation issue or recoverable diagnostic.
-
-```ts
-type I18nSeverity = 'warning' | 'error'
 ```
 
 ## InitialRoute
@@ -705,13 +488,21 @@ interface KeyEvent {
 
 ## KeyboardCaps
 
-Keyboard-protocol capabilities.
+Detected enhanced-keyboard protocol support, not whether the host enabled a protocol.
 
 ```ts
 interface KeyboardCaps {
-  kittyFlags: boolean;
-  modifyOtherKeys: boolean;
+  kittyFlags: boolean;   // Whether Kitty keyboard protocol support is advertised (enable with `keyboardProtocol`).
+  modifyOtherKeys: boolean;   // Whether xterm `modifyOtherKeys` support is advertised (enable with `keyboardProtocol`).
 }
+```
+
+## KeyboardProtocolMode
+
+Enhanced keyboard protocol activation mode for createHost and applications. - `'off'` (default) emits no protocol bytes and keeps legacy key decoding. - `'auto'` selects Kitty keyboard protocol when `caps.keyboard.kittyFlags` is true, otherwise xterm `modifyOtherKeys` when `caps.keyboard.modifyOtherKeys` is true, otherwise none.
+
+```ts
+type KeyboardProtocolMode = 'off' | 'auto'
 ```
 
 ## Keymap
@@ -721,27 +512,6 @@ A compiled keymap: a pure lookup from a decoded KeyEvent to a bound name.
 ```ts
 interface Keymap {
   lookup(event: KeyEvent): string | undefined;   // Return the bound name for the event's chord, or `undefined` if unbound.
-}
-```
-
-## Keymap
-
-A compiled keymap: a pure lookup from a decoded KeyEvent to a bound name.
-
-```ts
-interface Keymap {
-  lookup(event: KeyEvent): string | undefined;   // Return the bound name for the event's chord, or `undefined` if unbound.
-}
-```
-
-## LoadI18nOptions
-
-Options used to create a service from asynchronous catalog sources.
-
-```ts
-interface LoadI18nOptions {
-  sources: readonly CatalogSource[];   // Sources whose results are merged in declaration order; at most 256 sources may be started.
-  signal?: AbortSignal;   // Optional caller-owned cancellation signal.
 }
 ```
 
@@ -836,40 +606,6 @@ A TerminalQuery with an explicit ManagedTerminalQuery.close to detach the input 
 interface ManagedTerminalQuery {
   close(): void;   // Detach the input 'data' listener and end any active `read()` iterator. Idempotent.
 }
-```
-
-## Message
-
-A catalog message supported by the version-1 JSON schema.
-
-```ts
-type Message = string | PluralMessage | SelectMessage
-```
-
-## MessageCases
-
-A case map with a mandatory fallback.
-
-```ts
-type MessageCases = Readonly<Record<string, string>> & {
-    readonly other: string;
-}
-```
-
-## MessageParameter
-
-A primitive value that can be inserted into a message without user-defined coercion.
-
-```ts
-type MessageParameter = string | number | boolean | bigint
-```
-
-## MessageParams
-
-Named values available to interpolation and structured-message controllers.
-
-```ts
-type MessageParams = Readonly<Record<string, MessageParameter>>
 ```
 
 ## MouseCaps
@@ -986,32 +722,12 @@ interface PasteState {
 }
 ```
 
-## PlaceholderManifest
-
-Placeholder names expected for each reference message key.
-
-```ts
-type PlaceholderManifest = Readonly<Record<string, readonly string[]>>
-```
-
 ## Platform
 
 Host platform, mirroring the supported values of `process.platform`.
 
 ```ts
 type Platform = 'linux' | 'darwin' | 'win32'
-```
-
-## PluralMessage
-
-A cardinal plural selected with `Intl.PluralRules`.
-
-```ts
-interface PluralMessage {
-  kind: 'plural';   // Discriminator for cardinal plural selection.
-  parameter: string;   // Name of the finite numeric parameter controlling the selected case.
-  cases: MessageCases;   // Locale-valid plural cases with a mandatory `other` fallback.
-}
 ```
 
 ## QueryResponse
@@ -1021,7 +737,7 @@ A recognised terminal query reply (device attributes, version, mode report), use
 ```ts
 interface QueryResponse {
   raw: Uint8Array;   // The raw recognised bytes, for the capability layer to parse further.
-  kind: 'da1' | 'da2' | 'xtversion' | 'decrpm' | 'unknown';   // The reply classification.
+  kind: 'da1' | 'da2' | 'xtversion' | 'decrpm' | 'kitty-flags' | 'xtqmodkeys' | 'unknown';   // The reply classification; keyboard reports use `kitty-flags` or `xtqmodkeys`.
 }
 ```
 
@@ -1087,6 +803,17 @@ interface ResolveOptions {
   query?: TerminalQuery;   // Live-query seam for runtime probing; when absent, the live probe is skipped.
   timeoutMs?: number;   // Live-query timeout in milliseconds (default 200).
   refresh?: boolean;   // Force re-detection, ignoring the per-process cache.
+}
+```
+
+## ResolvedTextWidthPolicy
+
+A normalized policy with both width fields resolved to concrete literals.
+
+```ts
+interface ResolvedTextWidthPolicy {
+  widthMode: WidthMode;   // Resolved width-resolution mode.
+  emoji: EmojiWidthMode;   // Resolved emoji-presentation width policy.
 }
 ```
 
@@ -1224,17 +951,20 @@ const SYNC_END: "\u001B[?2026l"
 A mutable 2-D grid of styled cells — the surface you draw a frame onto before handing it to serialize for painting.
 
 ```ts
-new ScreenBuffer(width: number, height: number, fill: Style & { char?: string })
+new ScreenBuffer(width: number, height: number, fill: Style & { char?: string }, policy: WidthMode | TextWidthPolicy = DEFAULT_WIDTH_POLICY)
 // methods & signals:
 width: number
 height: number
-set(x: number, y: number, char: string, style: Style, widthMode: WidthMode = DEFAULT_WIDTH_MODE): void
+setWidthMode(widthMode: WidthMode): void
+setTextWidthPolicy(policy: WidthMode | TextWidthPolicy): void
+set(x: number, y: number, char: string, style: Style, policy: WidthMode | TextWidthPolicy = this.activeTextWidthPolicy): void
 get(x: number, y: number): Cell | undefined
 fillRect(x: number, y: number, w: number, h: number, char: string, style: Style): void
-text(x: number, y: number, str: string, style: Style, widthMode: WidthMode = DEFAULT_WIDTH_MODE): number
+text(x: number, y: number, str: string, style: Style, policy: WidthMode | TextWidthPolicy = this.activeTextWidthPolicy): number
 box(x: number, y: number, w: number, h: number, style: Style, variant: 'single' | 'double' = 'single', title?: string): void
 shadow(x: number, y: number, w: number, h: number, style: Style): void
 rows(): readonly Cell[][]
+copyFrom(other: ScreenBuffer): void
 clone(): ScreenBuffer
 ```
 
@@ -1247,18 +977,6 @@ interface ScreenBundle {
   view: View;   // The full-screen view for this screen.
   status?: View[];   // Optional status-line items for this screen; omit to keep the app base.
   menu?: MenuItem[];   // Optional menu-bar items for this screen; omit to keep the app base.
-}
-```
-
-## SelectMessage
-
-A message selected by exact primitive string matching.
-
-```ts
-interface SelectMessage {
-  kind: 'select';   // Discriminator for exact select matching.
-  parameter: string;   // Name of the safe primitive parameter controlling the selected case.
-  cases: MessageCases;   // Exact case names with a mandatory `other` fallback.
 }
 ```
 
@@ -1283,18 +1001,7 @@ interface Style {
   fg: Color;
   bg: Color;
   attrs?: AttrMask;   // Attribute bitmask; defaults to `Attr.none`.
-}
-```
-
-## Style
-
-A foreground/background/attribute style; used by every drawing helper.
-
-```ts
-interface Style {
-  fg: Color;
-  bg: Color;
-  attrs?: AttrMask;   // Attribute bitmask; defaults to `Attr.none`.
+  link?: string;   // Optional OSC 8 hyperlink target for written cells. URLs are validated and sanitized at the write boundary; empty, invalid, or unsupported values clear the link and render plain text.
 }
 ```
 
@@ -1333,6 +1040,17 @@ Options for createTerminalQuery.
 interface TerminalQueryOptions {
   input?: NodeJS.ReadableStream;   // Stream to read terminal responses from. Default: `process.stdin`.
   output?: NodeJS.WritableStream;   // Stream to write query requests to. Default: `process.stdout`.
+}
+```
+
+## TextWidthPolicy
+
+Explicit text-width policy combining the East-Asian width mode with the emoji-presentation width policy.
+
+```ts
+interface TextWidthPolicy {
+  widthMode?: WidthMode;   // Width-resolution mode for East-Asian Ambiguous code points; defaults to `'wcwidth'`.
+  emoji?: EmojiWidthMode;   // Emoji-presentation width policy; defaults to `'unknown'` (wide-compatible, 2 columns).
 }
 ```
 
@@ -1487,17 +1205,6 @@ Opaque timer handle returned by RuntimeAdapter.setTimer.
 type TimerHandle = unknown
 ```
 
-## TranslateOptions
-
-Options accepted by I18n.t.
-
-```ts
-interface TranslateOptions {
-  params?: MessageParams;   // Safe named values used by interpolation and structured-message controllers.
-  defaultMessage?: Message;   // English fallback evaluated after every catalog locale.
-}
-```
-
 ## TuiError
 
 Base class for every error the SDK throws.
@@ -1520,9 +1227,9 @@ Unicode rendering capabilities.
 
 ```ts
 interface UnicodeCaps {
-  utf8: boolean;
-  widthMode: 'wcwidth' | 'ambiguous-wide';
-  emoji: 'narrow' | 'wide' | 'unknown';
+  utf8: boolean;   // Whether the terminal/process locale supports UTF-8 text output.
+  widthMode: 'wcwidth' | 'ambiguous-wide';   // Cluster-width policy consumed by JSVision's grapheme measurement, layout, cells, and rendering controls.
+  emoji: 'narrow' | 'wide' | 'unknown';   // Emoji-presentation width policy consumed by JSVision's shared text-width policy. `'narrow'` measures emoji-presentation clusters as one cell; `'wide'` and `'unknown'` measure them as two cells (the wide-compatible fallback). No live probe infers emoji width: refine it through capability overrides or pass a caller `TextWidthPolicy`.
 }
 ```
 
@@ -1663,10 +1370,10 @@ boundPasteText(text: string, capBytes = PASTE_CAP_BYTES): BoundedPasteText
 
 ## charWidth
 
-Display width of a Unicode code point.
+Display width of a Unicode code point under strict Unicode 15.1 width tables and an optional text width policy.
 
 ```ts
-charWidth(codepoint: number, widthMode: WidthMode): 0 | 1 | 2
+charWidth(codepoint: number, policy: WidthMode | TextWidthPolicy = 'wcwidth'): 0 | 1 | 2
 ```
 
 ## classicTheme
@@ -1699,22 +1406,6 @@ Create a terminal host.
 
 ```ts
 createHost(options: HostOptions): Host
-```
-
-## createI18n
-
-Create a synchronous locale-bound internationalization service.
-
-```ts
-createI18n(options?: CreateI18nOptions): I18n
-```
-
-## createKeymap
-
-Build a keymap from chord→name bindings.
-
-```ts
-createKeymap(bindings: Readonly<Record<string, string>>): Keymap
 ```
 
 ## createKeymap
@@ -1805,14 +1496,6 @@ The classic DOS text-mode look — a "gray dialog / blue window" theme ready to 
 const defaultTheme: Theme
 ```
 
-## defineCatalog
-
-Validate and deep-copy one catalog for safe publication.
-
-```ts
-defineCatalog(input: CatalogInput, options?: CatalogValidationOptions): Catalog
-```
-
 ## degradeCapsForWidth
 
 Apply a probe outcome to a capability profile — downgrade only, never upgrade.
@@ -1901,12 +1584,20 @@ Resolve a held, ambiguous trailing `ESC` as a standalone Escape keypress.
 flush(state: DecoderState, options?: DecodeOptions): DecodeResult
 ```
 
-## formatCatalogIssue
+## graphemeSegments
 
-Format a structural issue without including translated text or parameter values.
+Iterate the grapheme clusters of `text` in UTF-16 order with their start indices.
 
 ```ts
-formatCatalogIssue(issue: CatalogIssue): string
+graphemeSegments(text: string): Iterable<GraphemeSegment>
+```
+
+## graphemeWidth
+
+Display width of one grapheme cluster under the given width policy.
+
+```ts
+graphemeWidth(cluster: string, policy: WidthMode | TextWidthPolicy = 'wcwidth'): 0 | 1 | 2
 ```
 
 ## gruvboxDarkTheme
@@ -1941,14 +1632,6 @@ Whether a capability profile already renders as pure ASCII, so the width probe c
 isAsciiSafe(caps: CapabilityProfile): boolean
 ```
 
-## isI18nError
-
-Narrows an unknown caught value to I18nError.
-
-```ts
-isI18nError(value: unknown): value is I18nError
-```
-
 ## janusTheme
 
 A retro PC-desktop theme — a teal field, silver 3D chrome, black text, and a navy highlight for the primary button, focus, and selection.
@@ -1963,22 +1646,6 @@ Lighten a color by raising its OKLab lightness.
 
 ```ts
 lighten(color: Color, amount: number): Color
-```
-
-## loadI18n
-
-Load caller-owned asynchronous catalog sources and publish one complete service.
-
-```ts
-loadI18n(options: LoadI18nOptions): Promise<I18n>
-```
-
-## mergeCatalogs
-
-Merge ordered locale-scoped catalogs into one validated catalog per locale.
-
-```ts
-mergeCatalogs(inputs: readonly CatalogInput[]): readonly Catalog[]
 ```
 
 ## mix
@@ -2011,6 +1678,14 @@ Find the xterm-256 palette index (0–255) closest to an RGB color.
 
 ```ts
 nearest256(rgb: Rgb): number
+```
+
+## nextGraphemeBoundary
+
+Find the next grapheme boundary after (or at) a UTF-16 index.
+
+```ts
+nextGraphemeBoundary(text: string, index: number): number
 ```
 
 ## nordTheme
@@ -2053,12 +1728,12 @@ A classic-Mac Platinum theme — crisp grayscale surfaces with a restrained high
 const platinumTheme: Theme
 ```
 
-## plural
+## prevGraphemeBoundary
 
-Create the exact JSON representation of a cardinal plural message.
+Find the previous grapheme boundary at or before a UTF-16 index.
 
 ```ts
-plural(parameter: string, cases: MessageCases): PluralMessage
+prevGraphemeBoundary(text: string, index: number): number
 ```
 
 ## probeAmbiguousWidth
@@ -2093,14 +1768,6 @@ Detect the running terminal's capabilities **synchronously** from environment va
 resolveCapabilities(options: SyncResolveOptions = {}): CapabilityResolution
 ```
 
-## resolveCapabilities
-
-Detect the running terminal's capabilities **synchronously** from environment variables and the known-terminal table.
-
-```ts
-resolveCapabilities(options?: SyncResolveOptions): CapabilityResolution
-```
-
 ## resolveCapabilitiesAsync
 
 Detect the running terminal's capabilities **asynchronously**, additionally probing the terminal live when you pass a TerminalQuery seam (the most accurate detection available).
@@ -2109,12 +1776,12 @@ Detect the running terminal's capabilities **asynchronously**, additionally prob
 resolveCapabilitiesAsync(options: ResolveOptions = {}): Promise<CapabilityResolution>
 ```
 
-## resolveCapabilitiesAsync
+## resolveTextWidthPolicy
 
-Detect the running terminal's capabilities **asynchronously**, additionally probing the terminal live when you pass a TerminalQuery seam (the most accurate detection available).
+Normalize a legacy width-mode string or a TextWidthPolicy object into concrete policy values.
 
 ```ts
-resolveCapabilitiesAsync(options?: ResolveOptions): Promise<CapabilityResolution>
+resolveTextWidthPolicy(policy?: WidthMode | TextWidthPolicy | null): ResolvedTextWidthPolicy
 ```
 
 ## rgb256
@@ -2141,12 +1808,12 @@ Remove escape and other terminal-control bytes from untrusted text, returning a 
 sanitize(text: string): string
 ```
 
-## select
+## sanitizeHyperlinkUrl
 
-Create the exact JSON representation of an exact select message.
+Validate and sanitize a candidate OSC 8 hyperlink URL at a trust boundary.
 
 ```ts
-select(parameter: string, cases: MessageCases): SelectMessage
+sanitizeHyperlinkUrl(url: unknown): string | undefined
 ```
 
 ## serialize
@@ -2205,6 +1872,14 @@ A Unix-workstation theme in the CDE / OpenWindows spirit — a sage field, warm 
 const solsticeTheme: Theme
 ```
 
+## stringWidth
+
+Display width of a string, measured in whole grapheme clusters under a text width policy.
+
+```ts
+stringWidth(text: string, policy: WidthMode | TextWidthPolicy = 'wcwidth'): number
+```
+
 ## styleKey
 
 Build a stable string key that is identical for cells sharing the same style — use it to cache encoded sequences or merge adjacent same-style runs.
@@ -2219,22 +1894,6 @@ Validate a `Color` and parse it to RGB components.
 
 ```ts
 toRgb(color: Color): Rgb | null
-```
-
-## validateCatalog
-
-Validate one untrusted catalog without throwing.
-
-```ts
-validateCatalog(input: CatalogInput, options?: CatalogValidationOptions): readonly CatalogIssue[]
-```
-
-## validateCatalogs
-
-Validate an ordered catalog collection with one shared policy.
-
-```ts
-validateCatalogs(inputs: readonly CatalogInput[], options?: CatalogValidationOptions): readonly CatalogIssue[]
 ```
 
 ## warnIfAmbiguousWide

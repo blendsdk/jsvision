@@ -4,7 +4,7 @@
  *
  * Run it (needs a real terminal):
  *
- *   yarn workspace @jsvision/examples demo:controls-live
+ *   pnpm --filter @jsvision/examples run demo:controls-live
  *
  * It builds the classic grey Turbo Vision **parameters dialog** (see `form.ts`) — a {@link Dialog}
  * hosting every Tier-1 leaf control at once so each can be checked against the original:
@@ -68,8 +68,8 @@ async function main(): Promise<number> {
   if (process.stdout.isTTY !== true) {
     process.stdout.write(
       'demo:controls-live needs a real interactive terminal (TTY).\n' +
-        'Run it directly:  yarn workspace @jsvision/examples demo:controls-live\n' +
-        '(For a headless, scripted walkthrough instead, use:  yarn workspace @jsvision/examples demo:controls)\n',
+        'Run it directly:  pnpm --filter @jsvision/examples run demo:controls-live\n' +
+        '(For a headless, scripted walkthrough instead, use:  pnpm --filter @jsvision/examples run demo:controls)\n',
     );
     return 0;
   }

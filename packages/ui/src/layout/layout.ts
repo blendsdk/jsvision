@@ -19,7 +19,17 @@
  */
 import { apportion, solveTrack, type TrackItem } from './apportion.js';
 import { naturalSize } from './measure.js';
-import type { Align, Direction, Justify, LayoutBox, LayoutResult, Rect, ResolvedProps, Size2D } from './types.js';
+import type {
+  Align,
+  Direction,
+  Justify,
+  LayoutBox,
+  LayoutMeasureContext,
+  LayoutResult,
+  Rect,
+  ResolvedProps,
+  Size2D,
+} from './types.js';
 import { crossOf, mainOf, normalizeProps, sizeFromAxis, toCells } from './types.js';
 
 /**
@@ -34,6 +44,8 @@ import { crossOf, mainOf, normalizeProps, sizeFromAxis, toCells } from './types.
  * @param viewport The available area; clamped to integers ≥ 0. The root is
  *   placed at origin `(0,0)` with this size (its own `size` prop is not used —
  *   the root always fills the viewport).
+ * @param options Optional measurement options; `widthMode` defaults to `'wcwidth'` and `emoji` to
+ *   `'unknown'`.
  * @returns A {@link LayoutResult} mapping every box to its parent-relative rect.
  * @example
  * import { layout, type LayoutBox } from '@jsvision/ui';
@@ -46,9 +58,14 @@ import { crossOf, mainOf, normalizeProps, sizeFromAxis, toCells } from './types.
  * const rects = layout(root, { width: 80, height: 24 });
  * rects.get(sidebar); // → { x: 0,  y: 0, width: 20, height: 24 }
  * rects.get(main);    // → { x: 21, y: 0, width: 59, height: 24 }  (fills the rest exactly)
+ * layout(root, { width: 80, height: 24 }, { widthMode: 'ambiguous-wide' }); // auto sizes widen
  */
-export function layout(root: LayoutBox, viewport: Size2D): LayoutResult {
+export function layout(root: LayoutBox, viewport: Size2D, options?: Partial<LayoutMeasureContext>): LayoutResult {
   const result: LayoutResult = new Map();
+  const context: LayoutMeasureContext = {
+    widthMode: options?.widthMode ?? 'wcwidth',
+    emoji: options?.emoji ?? 'unknown',
+  };
   const rootRect: Rect = {
     x: 0,
     y: 0,
@@ -56,7 +73,7 @@ export function layout(root: LayoutBox, viewport: Size2D): LayoutResult {
     height: toCells(viewport.height),
   };
   result.set(root, rootRect);
-  layoutContainer(root, { width: rootRect.width, height: rootRect.height }, result);
+  layoutContainer(root, { width: rootRect.width, height: rootRect.height }, result, context);
   return result;
 }
 
@@ -70,7 +87,7 @@ export function layout(root: LayoutBox, viewport: Size2D): LayoutResult {
  *   within its parent is not needed here — children are placed relative to this
  *   box's origin, keeping every rect parent-relative.
  */
-function layoutContainer(box: LayoutBox, size: Size2D, result: LayoutResult): void {
+function layoutContainer(box: LayoutBox, size: Size2D, result: LayoutResult, context: LayoutMeasureContext): void {
   if (box.children.length === 0) {
     return;
   }
@@ -86,7 +103,7 @@ function layoutContainer(box: LayoutBox, size: Size2D, result: LayoutResult): vo
   const childAvailable: Size2D = { width: content.width, height: content.height };
   const resolved = box.children.map((child) => ({ child, props: normalizeProps(child.props) }));
   const flowChildren = resolved.filter((c) => c.props.position === 'flow').map((c) => c.child);
-  const mainSizes = solveMainSizes(flowChildren, contentMain, props, childAvailable);
+  const mainSizes = solveMainSizes(flowChildren, contentMain, props, childAvailable, context);
   const mainOffsets = mainAxisOffsets(mainSizes, props.gap, contentMain, props.justify);
 
   let flowIndex = 0;
@@ -98,12 +115,13 @@ function layoutContainer(box: LayoutBox, size: Size2D, result: LayoutResult): vo
         child,
         { x: content.x + rect.x, y: content.y + rect.y, width: rect.width, height: rect.height },
         result,
+        context,
       );
       continue;
     }
     if (childProps.position === 'fill') {
       // A fill overlay takes the whole content box (padding honored via the content origin).
-      placeOutOfFlow(child, { ...content }, result);
+      placeOutOfFlow(child, { ...content }, result, context);
       continue;
     }
     const main = mainSizes[flowIndex];
@@ -113,11 +131,12 @@ function layoutContainer(box: LayoutBox, size: Size2D, result: LayoutResult): vo
       direction,
       props.align,
       contentCross,
+      context,
     );
 
     const childRect = assembleRect(content, mainOffsets[flowIndex], crossOffset, main, cross, direction);
     result.set(child, childRect);
-    layoutContainer(child, { width: childRect.width, height: childRect.height }, result);
+    layoutContainer(child, { width: childRect.width, height: childRect.height }, result, context);
     flowIndex += 1;
   }
 }
@@ -128,9 +147,9 @@ function layoutContainer(box: LayoutBox, size: Size2D, result: LayoutResult): vo
  * that rect. Out-of-flow children overlap freely and may overflow the parent (any overflow is clipped
  * later, when the tree is composed).
  */
-function placeOutOfFlow(child: LayoutBox, childRect: Rect, result: LayoutResult): void {
+function placeOutOfFlow(child: LayoutBox, childRect: Rect, result: LayoutResult, context: LayoutMeasureContext): void {
   result.set(child, childRect);
-  layoutContainer(child, { width: childRect.width, height: childRect.height }, result);
+  layoutContainer(child, { width: childRect.width, height: childRect.height }, result, context);
 }
 
 /**
@@ -158,6 +177,7 @@ function solveMainSizes(
   contentMain: number,
   props: ResolvedProps,
   available: Size2D,
+  context: LayoutMeasureContext,
 ): number[] {
   const direction = props.direction;
   const items: TrackItem[] = children.map((child) => {
@@ -169,7 +189,7 @@ function solveMainSizes(
       return { kind: 'flex', weight: size.weight, min: size.min };
     }
     // auto → measure the child's natural content extent and treat it as fixed.
-    return { kind: 'fixed', size: mainOf(naturalSize(child, available), direction) };
+    return { kind: 'fixed', size: mainOf(naturalSize(child, available, context), direction) };
   });
   return solveTrack(contentMain, items, props.gap);
 }
@@ -222,11 +242,12 @@ function crossPlacement(
   direction: Direction,
   align: Align,
   contentCross: number,
+  context: LayoutMeasureContext,
 ): { size: number; offset: number } {
   if (align === 'stretch') {
     return { size: contentCross, offset: 0 };
   }
-  const natural = crossOf(naturalSize(child, available), direction);
+  const natural = crossOf(naturalSize(child, available, context), direction);
   const size = Math.min(natural, contentCross);
   if (align === 'center') {
     return { size, offset: Math.floor((contentCross - size) / 2) };

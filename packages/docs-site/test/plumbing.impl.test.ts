@@ -2,7 +2,7 @@
  * Plumbing smoke test: the docs-site vitest project runs and resolves the built
  * `@jsvision/*` dist through the workspace symlinks. This is the guard that
  * docs-site's tests see FRESH built dist — turbo orders the engine packages'
- * `build` before `docs-site#test`, so a clean-`dist` `yarn verify` must rebuild
+ * `build` before `docs-site#test`, so a clean-`dist` `pnpm verify` must rebuild
  * them first and these imports must resolve to the just-built output.
  *
  * Importing `buildBrowserCaps` (not the xterm-touching host surface) keeps this

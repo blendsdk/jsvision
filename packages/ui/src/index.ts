@@ -22,9 +22,18 @@ export { UI_ACCELERATOR_MANIFEST } from './i18n/scopes.js';
 // hello-world app imports from one package: terminal capability detection (`createApplication`
 // auto-detects, but a power user can resolve a profile to override it), the chord `createKeymap`
 // builder, and the `Attr` style-attribute constants (a runtime object used by value in a custom
-// `draw()`), plus the `CapabilityProfile`/`Style`/`Keymap` types.
+// `draw()`), plus the `CapabilityProfile`/`Style`/`Keymap`/`KeyboardProtocolMode` types.
 export { resolveCapabilities, resolveCapabilitiesAsync, createKeymap, Attr } from '@jsvision/core';
-export type { CapabilityProfile, Style, Keymap } from '@jsvision/core';
+export type {
+  CapabilityProfile,
+  Style,
+  Keymap,
+  KeyboardProtocolMode,
+  WidthMode,
+  EmojiWidthMode,
+  TextWidthPolicy,
+  ResolvedTextWidthPolicy,
+} from '@jsvision/core';
 
 // Layout engine — flexbox-style layout that works in whole terminal cells, so
 // boxes always fill their container exactly with no rounding gaps.
@@ -35,6 +44,7 @@ export type {
   Direction,
   Justify,
   LayoutBox,
+  LayoutMeasureContext,
   LayoutProps,
   LayoutResult,
   Padding,

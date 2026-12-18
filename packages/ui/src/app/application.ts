@@ -7,7 +7,15 @@
  * `desktop` and `loop` for you to populate, and a `run()` that connects everything to a real terminal.
  */
 import { resolveCapabilities } from '@jsvision/core';
-import type { CapabilityProfile, Theme, Logger, Keymap, RuntimeAdapter } from '@jsvision/core';
+import type {
+  CapabilityProfile,
+  KeyboardProtocolMode,
+  TextWidthPolicy,
+  Theme,
+  Logger,
+  Keymap,
+  RuntimeAdapter,
+} from '@jsvision/core';
 import type { I18n } from '@jsvision/i18n';
 import type { Size2D } from '../layout/index.js';
 import { CLEARED_LAYOUT } from '../layout/index.js';
@@ -51,6 +59,20 @@ export interface ApplicationOptions {
    * explicit profile to override the detection (used verbatim, no re-resolution).
    */
   caps?: CapabilityProfile | 'auto';
+  /**
+   * Opt-in enhanced keyboard protocol. Defaults to `'off'` (no protocol bytes).
+   *
+   * `'auto'` selects Kitty keyboard protocol when the effective `caps` profile (explicit or
+   * detected) supports `keyboard.kittyFlags`, otherwise xterm `modifyOtherKeys` when
+   * `keyboard.modifyOtherKeys` is true, otherwise none. The selection is restored on normal exit,
+   * stop, signal, and suspend/resume paths; unknown runtime values fail safe to no protocol.
+   *
+   * @example
+   * import { createApplication } from '@jsvision/ui';
+   *
+   * const app = createApplication({ keyboardProtocol: 'auto' });
+   */
+  readonly keyboardProtocol?: KeyboardProtocolMode;
   /** Initial viewport size in cells. Defaults to the output terminal's size, or 80×24 if unknown. */
   viewport?: Size2D;
   /** Color/style theme applied to every view; defaults to the built-in `defaultTheme`. */
@@ -159,6 +181,12 @@ export interface Application {
   readonly desktop: Desktop | undefined;
   /** The underlying event loop. Use it to emit commands, manage focus, or run modals. */
   readonly loop: EventLoop;
+  /**
+   * The active text-width policy resolved from the application capabilities. Framework modal and
+   * popup helpers read it so their geometry agrees with rendered cells; optional for backward
+   * compatibility with custom {@link ModalDialogHost} objects.
+   */
+  readonly textWidthPolicy?: TextWidthPolicy;
   /**
    * Register an app-wide handler for a named command; returns a function that unregisters it. Every
    * handler registered for a command runs when that command is emitted, and a handled command is
@@ -536,6 +564,7 @@ export function createApplication<O extends ApplicationOptions = ApplicationOpti
     desktop: isDesktop ? (body as Desktop) : undefined,
     i18n,
     loop,
+    textWidthPolicy: caps.unicode,
     onCommand: (command, handler) => loop.onCommand(command, handler),
     setTheme: (theme) => loop.setTheme(theme), // forwards to the loop seam so the swap repaints from any call site
     statusBase, // fresh copies of the base command items, for `withBase` composition
@@ -544,6 +573,7 @@ export function createApplication<O extends ApplicationOptions = ApplicationOpti
       runApplication({
         loop,
         caps,
+        keyboardProtocol: opts.keyboardProtocol,
         runtime: opts.runtime,
         input: opts.input,
         output: opts.output,

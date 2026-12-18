@@ -98,10 +98,20 @@ test('should decode Kitty functional identifiers for F1 through F12', () => {
   expectKey('\x1b[57373;5u', { key: 'f10', ctrl: true });
 });
 
+test('should decode a valid printable Kitty CSI-u scalar above the BMP', () => {
+  expect(decodeOne('\x1b[99999u')).toEqual({
+    type: 'key',
+    key: String.fromCodePoint(99999),
+    ctrl: false,
+    alt: false,
+    shift: false,
+    codepoint: 99999,
+  });
+});
+
 test('should consume unsupported functional-key forms without emitting keys', () => {
   const invalid = [
     '\x1b[57376u',
-    '\x1b[99999u',
     '\x1b[57364;0u',
     '\x1b[57364;9u',
     '\x1b[57364;2;3u',

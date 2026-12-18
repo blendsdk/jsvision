@@ -89,7 +89,7 @@ describe('CodeEditor terminal implementation', () => {
     expect(Number(view.controller.document.selection.head)).toBe(5);
   });
 
-  it('drops syntax spans as soon as an edit makes their document identity stale', () => {
+  it('drops exact syntax identity while keeping rebased presentation syntax after an edit', () => {
     const view = editor('const value = 1;');
     const identity = view.controller.document.identity;
     view.controller.setLanguageResult({
@@ -107,6 +107,8 @@ describe('CodeEditor terminal implementation', () => {
 
     expect(view.controller.document.text.startsWith(' ')).toBe(true);
     expect(view.controller.languageResult).toBeUndefined();
+    expect(view.controller.presentationSyntax).toEqual([{ from: 1, to: 6, category: 'keyword' }]);
+    expect(view.project({ width: 20, height: 1, caps }).cellAtDocumentOffset(1)?.role).toBe('keyword');
   });
 
   it('bounds completion and snippet input without consuming unrelated keys', () => {

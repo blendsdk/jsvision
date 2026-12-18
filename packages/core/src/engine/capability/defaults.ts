@@ -5,7 +5,8 @@
  * (override, live probe, environment, or known-terminal table) determines falls
  * back to a safe, minimal assumption. `colorDepth` is `'16'` (the widely-safe
  * baseline), all capability booleans are `false`, Unicode width is `wcwidth`, and
- * `emoji` is `unknown`. `platform` here is a placeholder — the resolver always
+ * `emoji` is `unknown` (the conservative wide-compatible fallback; no live emoji-width
+ * probe is performed). `platform` here is a placeholder — the resolver always
  * replaces it with the real platform.
  */
 import type { CapabilityProfile, DeepPartial, Platform } from './profile.js';

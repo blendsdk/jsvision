@@ -29,7 +29,10 @@ test('CJK boundary: U+4DFF narrow, U+4E00 wide', () => {
 });
 
 test('fullwidth and CJK ideographs are width 2', () => {
-  expect(charWidth(0xff00, 'wcwidth')).toBe(2);
+  // U+FF00 is unassigned and stays width 1 under strict Unicode 15.1 East-Asian Width tables;
+  // FULLWIDTH EXCLAMATION MARK at U+FF01 is the first width-2 code point of the block.
+  expect(charWidth(0xff00, 'wcwidth')).toBe(1);
+  expect(charWidth(0xff01, 'wcwidth')).toBe(2);
   expect(charWidth(0x4e16, 'wcwidth')).toBe(2);
   expect(charWidth(0xac00, 'wcwidth')).toBe(2);
 });

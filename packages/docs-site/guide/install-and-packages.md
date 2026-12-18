@@ -271,9 +271,9 @@ the map.
 
 ### 3. Doctor evidence
 
-The repository-tested JSVision doctor catches NodeNext relative imports that omit `.js`. Codex users
-run it through the supported [Codex plugin](/guide/codex-plugin); the transcript is evidence, not a
-claim that the npm packages install a global doctor command.
+The repository-tested JSVision doctor catches NodeNext relative imports that omit `.js`. Run it with
+`pnpm run doctor [path]`; the transcript is evidence, not a claim that the npm packages install a global
+doctor command.
 
 A correct file reports:
 

@@ -1,8 +1,8 @@
 # Portfolio Roadmap: Ink
 
 > **Status**: Active
-> **Last Updated**: 2026-07-30
-> **Features**: 0 / 2 done — 8 completed features were archived on 2026-07-21, leaving `bun-runtime` and `docs-website` active (plus `kanban-app`, a parked exploration with no roadmap, and the `_maintenance` feature). Deferred datagrid follow-ons (CSV/paste import · windowed-source row export · treeshake check) and the layout-DSL follow-on GH #131 now live on their archived roadmaps
+> **Last Updated**: 2026-12-17 23:50
+> **Features**: 6 / 8 done — 8 completed features were archived on 2026-07-21, leaving `bun-runtime` and `docs-website` active while `runtime-enhancements`, `width-mode-propagation`, `occluded-damage-tracking`, `text-width-policy`, `osc8-cell-hyperlinks`, and `syntax-continuity` are complete (plus `kanban-app`, a parked exploration with no roadmap, and the `_maintenance` feature). Deferred datagrid follow-ons (CSV/paste import · windowed-source row export · treeshake check) and the layout-DSL follow-on GH #131 now live on their archived roadmaps
 > **CodeOps Skills Version**: 3.0.0
 
 ## Legend
@@ -15,6 +15,12 @@
 |---------|---------|---------------|----------|--------|--------------|
 | bun-runtime | [→](features/bun-runtime/00-roadmap.md) | RD-01 ✏️ drafted (Bun runtime support & self-contained executables) | 0/1 RDs | ⬜ | 2026-07-03 |
 | docs-website | [→](features/docs-website/00-roadmap.md) | RD-01/02/03/06 ✅ Done · RD-05 🔄 executing (187/193 tasks) · RD-08 🔄 executing (246/246 Guide tasks complete; separate Reference/trust planning remains) · RD-04/07/09/10 ✏️ drafted | 4/10 RDs | 🔄 | 2026-07-30 |
+| runtime-enhancements | [→](features/runtime-enhancements/00-roadmap.md) | RD-01 ✅ Done (render pipeline) · RD-02 ✅ Done (Unicode text & Input) · RD-03 ✅ Done (keyboard protocol & capability truth) | 3/3 RDs | ✅ | 2026-12-17 |
+| width-mode-propagation | [→](features/width-mode-propagation/00-roadmap.md) | GH #213 ✅ Done (datagrid + code-editor active width-mode propagation) | 1/1 issue | ✅ | 2026-12-17 |
+| occluded-damage-tracking | [→](features/occluded-damage-tracking/00-roadmap.md) | T-01 ✅ Done (gh:215 occluded-window damage tracking) | 1/1 issue | ✅ | 2026-12-17 |
+| text-width-policy | [→](features/text-width-policy/00-roadmap.md) | RD-01 ✅ Done (gh:212 emoji width policy + bounded text measurement cache) | 1/1 RDs | ✅ | 2026-12-17 |
+| osc8-cell-hyperlinks | [→](features/osc8-cell-hyperlinks/00-roadmap.md) | T-01 ✅ Done (gh:214 OSC 8 cell hyperlinks) | 1/1 issues | ✅ | 2026-12-17 |
+| syntax-continuity | [→](features/syntax-continuity/00-roadmap.md) | GH #194 ✅ Done (15/15 tasks; code-editor syntax continuity) | 1/1 issues | ✅ | 2026-12-17 |
 
 ## Archived
 

@@ -14,7 +14,7 @@ import { bindStreams } from './streams.js';
 import type { BoundStreams } from './streams.js';
 import { createTerminalQuery } from './terminal-query.js';
 import { warnIfAmbiguousWide, degradeCapsForWidth, degradeCapsFully, isAsciiSafe } from './width-probe.js';
-import { enterMode, leaveMode } from './modes.js';
+import { enterMode, leaveMode, resolveKeyboardProtocol } from './modes.js';
 import { realRuntime } from './platform.js';
 import { createRestore } from './restore.js';
 import type { GuaranteedRestore } from './restore.js';
@@ -51,6 +51,28 @@ function isEpipe(err: unknown): boolean {
 /** A warning sink that swallows the message — used when adaptation runs but warning is off. */
 const noopWarn = (): void => {};
 
+/** Return a deeply frozen copy of a capability profile, or the same object when already deeply frozen. */
+function freezeProfile(profile: CapabilityProfile): CapabilityProfile {
+  if (
+    Object.isFrozen(profile) &&
+    Object.isFrozen(profile.mouse) &&
+    Object.isFrozen(profile.unicode) &&
+    Object.isFrozen(profile.osc) &&
+    Object.isFrozen(profile.keyboard) &&
+    Object.isFrozen(profile.glyphs)
+  ) {
+    return profile;
+  }
+  return Object.freeze({
+    ...profile,
+    mouse: Object.freeze({ ...profile.mouse }),
+    unicode: Object.freeze({ ...profile.unicode }),
+    osc: Object.freeze({ ...profile.osc }),
+    keyboard: Object.freeze({ ...profile.keyboard }),
+    glyphs: Object.freeze({ ...profile.glyphs }),
+  });
+}
+
 /**
  * Create a terminal host. It wires the capability profile to the terminal modes
  * it enables, stdin to the input decoder, and each frame to a diffed write, and
@@ -81,13 +103,14 @@ const noopWarn = (): void => {};
  */
 export function createHost(options: HostOptions): Host {
   const caps = options.caps;
-  const modeOpts = { focus: options.focus };
+  const keyboardProtocol = resolveKeyboardProtocol(caps, options.keyboardProtocol);
+  const modeOpts = { focus: options.focus, keyboardProtocol };
 
   // The EFFECTIVE serialize caps: what render() and the resume repaint emit with.
   // `JSVISION_ASCII` (presence = on, NO_COLOR-style) forces full ASCII-safe chrome at
   // creation and skips the probe; otherwise start()'s probe may adapt it.
   const forceAscii = (options.env ?? process.env).JSVISION_ASCII !== undefined;
-  let effectiveCaps: CapabilityProfile = forceAscii ? degradeCapsFully(caps) : caps;
+  let effectiveCaps: CapabilityProfile = freezeProfile(forceAscii ? degradeCapsFully(caps) : caps);
 
   let running = false;
   // True only once start() has finished its terminal setup (raw mode, the width probe, and — on a
@@ -191,7 +214,7 @@ export function createHost(options: HostOptions): Host {
         adapted: adapt,
       });
       if (adapt) {
-        effectiveCaps = degradeCapsForWidth(effectiveCaps, result);
+        effectiveCaps = freezeProfile(degradeCapsForWidth(effectiveCaps, result));
       }
     } catch {
       // Best-effort: a probe failure must never block or crash startup.
@@ -227,6 +250,7 @@ export function createHost(options: HostOptions): Host {
       input: streams.input,
       caps,
       focus: options.focus,
+      keyboardProtocol,
       isTTY,
     });
     unsubUncaught = adapter.onUncaughtException((err) => handleFatal(err));
@@ -334,16 +358,32 @@ export function createHost(options: HostOptions): Host {
     // (e.g. the UI loop's `renderRoot.buffer()`), so aliasing it as `prev` would diff the next frame
     // against itself — an empty diff that freezes the screen. `lastBuffer` may stay a live reference:
     // the resume path full-repaints it against `null`, so it should reflect the latest screen state.
-    prev = next.clone();
+    if (prev === null || prev.width !== next.width || prev.height !== next.height) {
+      prev = next.clone();
+    } else {
+      prev.copyFrom(next);
+    }
     lastBuffer = next;
+  }
+
+  function renderSerialized(next: ScreenBuffer, bytes: string, trailer?: string): void {
+    if (!streams || !ready) return;
+    const payload = trailer === undefined ? bytes : bytes + trailer;
+    if (payload) streams.output.write(payload);
+    lastBuffer = next;
+    prev = null;
   }
 
   return {
     get isTTY(): boolean {
       return isTTY;
     },
+    get effectiveCaps(): CapabilityProfile {
+      return effectiveCaps;
+    },
     start,
     stop,
     render,
+    renderSerialized,
   };
 }

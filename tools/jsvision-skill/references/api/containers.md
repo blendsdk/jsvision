@@ -1,4 +1,4 @@
-<!-- GENERATED FILE — do not edit by hand. Regenerate with `yarn plugin:update`. Source: @jsvision/* JSDoc. -->
+<!-- GENERATED FILE — do not edit by hand. Regenerate with `pnpm skill:api`. Source: @jsvision/* JSDoc. -->
 
 # API — Containers, scrolling, lists & tabs
 
@@ -207,6 +207,7 @@ interface ModalDialogHost {
   i18n: I18n;   // Translation service for package-owned dialog text.
   loop: Pick<EventLoop, 'execView'>;   // Runs a view modally, resolving to the command that closed it.
   desktop: Pick<Desktop, 'addWindow' | 'removeWindow' | 'bounds'>;   // The desktop the modal mounts into (and whose extent bounds it).
+  textWidthPolicy?: WidthMode | TextWidthPolicy;   // Optional active text-width policy for capability-consistent modal geometry.
 }
 ```
 

@@ -3,7 +3,7 @@
  * `@jsvision/datagrid` capability, one navigable demo at a time (a Storybook-for-TUI). Run it in a real
  * terminal:
  *
- *   yarn workspace @jsvision/examples demo:datagrid
+ *   pnpm --filter @jsvision/examples run demo:datagrid
  *
  * Navigate with the sidebar or the menu bar (F10 / Alt-letter → a category → a demo), the clickable
  * status hints, or Ctrl+→ / Ctrl+← to cycle demos; F1 returns to the welcome catalog; Alt-X exits.
@@ -20,7 +20,7 @@ async function main(): Promise<number> {
   if (process.stdout.isTTY !== true) {
     process.stdout.write(
       'demo:datagrid needs a real interactive terminal (TTY).\n' +
-        'Run it directly:  yarn workspace @jsvision/examples demo:datagrid\n',
+        'Run it directly:  pnpm --filter @jsvision/examples run demo:datagrid\n',
     );
     return 0;
   }

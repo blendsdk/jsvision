@@ -34,46 +34,42 @@ const ATTR_SGR: readonly { readonly bit: number; readonly code: number }[] = [
   { bit: Attr.strike, code: 9 },
 ];
 
-/** The SGR parameter list for a set attribute bitmask (empty when none set). */
-function attrParams(attrs: AttrMask): number[] {
-  const out: number[] = [];
-  for (const { bit, code } of ATTR_SGR) {
-    if ((attrs & bit) !== 0) out.push(code);
+/** Join SGR parameter fragments, omitting empty parts. */
+function joinParams(parts: readonly string[]): string {
+  let out = '';
+  for (const part of parts) {
+    if (part === '') continue;
+    out = out === '' ? part : `${out};${part}`;
   }
   return out;
 }
 
-/**
- * The SGR parameter list for one color at `depth`. Empty for `'default'` (keep
- * the terminal default) or `mono` (no color at all). Throws `InvalidColorError`
- * on a malformed color (via {@link toRgb}).
- */
-function colorParams(color: Color, role: ColorRole, depth: ColorDepth): number[] {
-  if (depth === 'mono') return [];
+/** Attribute SGR parameters as one semicolon-delimited fragment. */
+function attrParamText(attrs: AttrMask): string {
+  let out = '';
+  for (const { bit, code } of ATTR_SGR) {
+    if ((attrs & bit) !== 0) out = out === '' ? String(code) : `${out};${code}`;
+  }
+  return out;
+}
+
+/** Color SGR parameters as one semicolon-delimited fragment. */
+function colorParamText(color: Color, role: ColorRole, depth: ColorDepth): string {
+  if (depth === 'mono') return '';
   const rgb = toRgb(color);
-  if (!rgb) return []; // 'default' → terminal default (no SGR)
+  if (!rgb) return ''; // 'default' → terminal default (no SGR)
   const base = role === 'fg' ? 38 : 48;
-  if (depth === 'truecolor') return [base, 2, rgb.r, rgb.g, rgb.b];
-  if (depth === '256') return [base, 5, nearest256(rgb)];
+  if (depth === 'truecolor') return `${base};2;${rgb.r};${rgb.g};${rgb.b}`;
+  if (depth === '256') return `${base};5;${nearest256(rgb)}`;
   // depth === '16': 30–37/40–47 (normal) or 90–97/100–107 (bright)
   const idx = nearest16(rgb);
-  if (role === 'fg') return [idx < 8 ? 30 + idx : 90 + (idx - 8)];
-  return [idx < 8 ? 40 + idx : 100 + (idx - 8)];
+  if (role === 'fg') return String(idx < 8 ? 30 + idx : 90 + (idx - 8));
+  return String(idx < 8 ? 40 + idx : 100 + (idx - 8));
 }
 
-/** Like {@link colorParams} but never throws — a malformed color yields `[]`. */
-function colorParamsSafe(color: Color, role: ColorRole, depth: ColorDepth): number[] {
-  try {
-    return colorParams(color, role, depth);
-  } catch (err) {
-    if (err instanceof InvalidColorError) return []; // degrade (render-loop safety)
-    throw err;
-  }
-}
-
-/** Wrap an SGR parameter list in `CSI … m`, or `''` when empty. */
-function sgr(params: readonly number[]): string {
-  return params.length > 0 ? `${CSI}${params.join(';')}m` : '';
+/** Wrap an SGR parameter fragment in `CSI … m`, or `''` when empty. */
+function sgrText(params: string): string {
+  return params === '' ? '' : `${CSI}${params}m`;
 }
 
 /**
@@ -98,7 +94,7 @@ function sgr(params: readonly number[]): string {
  * encode('default', 'fg', 'truecolor');  // → ''
  */
 export function encode(color: Color, role: ColorRole, depth: ColorDepth): string {
-  return sgr(colorParams(color, role, depth));
+  return sgrText(colorParamText(color, role, depth));
 }
 
 /**
@@ -126,12 +122,19 @@ export function encode(color: Color, role: ColorRole, depth: ColorDepth): string
  * // → '\x1b[1;4m'  (attributes only)
  */
 export function encodeStyle(fg: Color, bg: Color, attrs: AttrMask, caps: CapabilityProfile): string {
-  const params = [
-    ...attrParams(attrs),
-    ...colorParamsSafe(fg, 'fg', caps.colorDepth),
-    ...colorParamsSafe(bg, 'bg', caps.colorDepth),
-  ];
-  return sgr(params);
+  const fgText = safeColorText(fg, 'fg', caps.colorDepth);
+  const bgText = safeColorText(bg, 'bg', caps.colorDepth);
+  return sgrText(joinParams([attrParamText(attrs), fgText, bgText]));
+}
+
+/** Like {@link colorParamText} but degrades malformed colors to no color. */
+function safeColorText(color: Color, role: ColorRole, depth: ColorDepth): string {
+  try {
+    return colorParamText(color, role, depth);
+  } catch (err) {
+    if (err instanceof InvalidColorError) return ''; // degrade (render-loop safety)
+    throw err;
+  }
 }
 
 /**

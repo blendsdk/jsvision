@@ -19,6 +19,7 @@ import { Commands } from '../status/index.js';
 import { applyMove, applyResize, applyResizeLeft, MIN_WIDTH, MIN_HEIGHT } from './gestures.js';
 import type { Gesture } from './gestures.js';
 import { cascade, tile, nextWindow, prevWindow, windowByNumber } from './arrange.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 
 /**
  * The slice of the event loop the desktop needs, injected by `createApplication`: pointer capture for
@@ -112,7 +113,7 @@ export class Desktop extends Group {
   /** Paint the desktop background: fill the whole area with the repeating desktop pattern. */
   override draw(ctx: DrawContext): void {
     const role = ctx.role('desktop');
-    ctx.fill(role.pattern, ctx.color('desktop'));
+    (chromeOpsOf(ctx) ?? ctx).fillRect(0, 0, ctx.size.width, ctx.size.height, role.pattern, ctx.color('desktop'));
   }
 
   /**

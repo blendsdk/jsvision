@@ -4,7 +4,7 @@
  *
  * Run it (works anywhere, no TTY needed — the layout engine is UI-independent):
  *
- *   yarn workspace @jsvision/examples demo:layout
+ *   pnpm --filter @jsvision/examples run demo:layout
  *
  * It steps through integer-exact `fr` apportionment, `auto` content sizing,
  * `gap`/`padding`, `justify`/`align`, overflow, and a nested app-shell tree —

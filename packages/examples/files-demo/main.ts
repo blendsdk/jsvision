@@ -7,7 +7,7 @@
  *
  * Run it:
  *
- *   yarn workspace @jsvision/examples demo:files
+ *   pnpm --filter @jsvision/examples run demo:files
  *
  * Dev-only example — not part of the published package. Imports `@jsvision/files`/`@jsvision/ui` by
  * name, exactly as a consumer would. `.js` per NodeNext.

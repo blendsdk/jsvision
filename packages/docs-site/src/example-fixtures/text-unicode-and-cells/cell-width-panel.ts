@@ -48,7 +48,7 @@ export class CellWidthPanel extends View {
   }
 
   /**
-   * Select the joined-emoji sample so its code-point wrapping boundary is visible.
+   * Select the joined-emoji sample so its grapheme-cluster wrapping boundary is visible.
    *
    * @param source Whether a keyboard command or mouse-accessible button invoked the action.
    */
@@ -93,7 +93,7 @@ export class CellWidthPanel extends View {
     ctx.text(0, 4, `Last-column wide: ${buffer.get(3, 0)?.char === ' ' ? 'space' : 'unexpected glyph'}`, style);
     ctx.text(0, 5, `Wrap width: ${this.wrapWidth} cells · Lines: ${wrapped.length}`, style);
     ctx.text(0, 6, `Sample: ${sample.name} · ${sample.text}`, style);
-    ctx.text(0, 7, 'Wrap boundary: code points (not graphemes)', style);
+    ctx.text(0, 7, 'Wrap boundary: grapheme clusters', style);
     ctx.text(0, 8, `Action source: ${this.actionSource}`, style);
   }
 }

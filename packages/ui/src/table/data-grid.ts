@@ -9,6 +9,8 @@
  * horizontal bar each sit in an `fr` band beside a fixed 1-cell sibling (the vertical bar, or a blank
  * corner) so all three resolve to the same data width and their columns line up exactly.
  */
+import { resolveTextWidthPolicy } from '@jsvision/core';
+import type { ResolvedTextWidthPolicy, WidthMode } from '@jsvision/core';
 import { Group } from '../view/index.js';
 import { col, row, grow, fixed } from '../view/dsl/index.js';
 import { signal } from '../reactive/index.js';
@@ -123,9 +125,18 @@ export class DataGrid<T> extends Group {
     this.indent = opts.indent ?? signal(0);
     const columns = opts.columns;
 
-    // The O(rows) auto-width measure re-runs only when the data changes; the sorted display re-runs
-    // on a data or sort change. Both are shared by the header and the rows so they never disagree.
-    const autoWidths = this.derived(() => measureAutoWidths(columns, opts.rows(), stringWidth));
+    // The O(rows) auto-width measure re-runs when data changes; measurements are cached lazily per
+    // canonical width policy object identity so the active caps policy picks matching widths.
+    const autoWidthsByPolicy = new Map<ResolvedTextWidthPolicy, () => (number | null)[]>();
+    const autoWidths = (widthMode?: WidthMode, policy?: ResolvedTextWidthPolicy): (number | null)[] => {
+      const resolved = policy ?? resolveTextWidthPolicy(widthMode);
+      let accessor = autoWidthsByPolicy.get(resolved);
+      if (accessor === undefined) {
+        accessor = this.derived(() => measureAutoWidths(columns, opts.rows(), (s) => stringWidth(s, resolved)));
+        autoWidthsByPolicy.set(resolved, accessor);
+      }
+      return accessor();
+    };
     const display = this.derived(() => sortRows(opts.rows(), columns, this.sort()));
 
     this.header = new GridHeader<T>({ columns, autoWidths, indent: this.indent, sort: this.sort });

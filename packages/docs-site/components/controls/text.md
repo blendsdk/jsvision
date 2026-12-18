@@ -121,7 +121,7 @@ wrapText('supercalifragilistic', 6);
 // ['superc', 'alifra', 'gilist', 'ic']
 ```
 
-Widths are terminal display cells. Wide CJK characters and emoji normally occupy two cells, while
+Widths are terminal display cells. Wide CJK characters and emoji clusters occupy two cells, while
 combining marks occupy zero, so wrapping agrees with the screen buffer:
 
 ```ts
@@ -129,12 +129,13 @@ import { wrapText } from '@jsvision/ui';
 
 wrapText('日本語', 4); // ['日本', '語']
 wrapText('😀😀😀', 4); // ['😀😀', '😀']
+wrapText('👨‍👩‍👧', 2); // ['👨‍👩‍👧']
 ```
 
-The scan keeps Unicode code points intact and never splits a surrogate pair. A multi-code-point
-grapheme—such as a family emoji joined with zero-width joiners, a skin-tone sequence, or a flag—may
-still wrap between its code points. Allow extra width when those sequences must remain visually
-indivisible.
+The scan breaks only at grapheme-cluster boundaries, so combining sequences, flags, skin-tone
+modifiers, and ZWJ emoji stay whole. `wrapText(content, width, widthMode?)` defaults to `'wcwidth'`;
+`Text` wraps and measures with the active `caps.unicode.widthMode`, keeping auto-sized bounds and
+rendered cells consistent.
 
 ## Reactive content
 

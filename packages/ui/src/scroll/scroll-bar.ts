@@ -13,6 +13,7 @@ import type { Signal } from '../reactive/index.js';
 import type { DispatchEvent, DrawContext } from '../view/index.js';
 import { View } from '../view/index.js';
 import { valueToOffset, offsetToValue } from '../controls/track.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 
 /** Vertical scroll glyphs: start ▲, end ▼. */
 const V_START = '\u25B2'; // ▲ BLACK UP-POINTING TRIANGLE
@@ -211,8 +212,9 @@ export class ScrollBar extends View {
 
   /** Write one glyph at axis index `i` (col 0 / row 0 on the cross axis). */
   protected put(ctx: DrawContext, i: number, char: string, style: ReturnType<DrawContext['color']>): void {
-    if (this.vertical) ctx.text(0, i, char, style);
-    else ctx.text(i, 0, char, style);
+    const chrome = chromeOpsOf(ctx) ?? ctx;
+    if (this.vertical) chrome.text(0, i, char, style);
+    else chrome.text(i, 0, char, style);
   }
 
   /**

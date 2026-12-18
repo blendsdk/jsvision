@@ -46,6 +46,6 @@ test('should block release preparation on translation review evidence before ver
     readonly scripts?: Readonly<Record<string, string>>;
   };
 
-  expect(manifest.scripts?.['release:prepare']).toMatch(/^yarn lockstep:version /u);
-  expect(manifest.scripts?.['lockstep:version']).toMatch(/^yarn i18n:reviews:check &&/u);
+  expect(manifest.scripts?.['release:prepare']).toMatch(/^pnpm run lockstep:version /u);
+  expect(manifest.scripts?.['lockstep:version']).toMatch(/^pnpm run i18n:reviews:check &&/u);
 });

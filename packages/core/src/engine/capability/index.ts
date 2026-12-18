@@ -114,6 +114,14 @@ export function resolveCapabilities(options: SyncResolveOptions = {}): Capabilit
  * This path never touches the sync cache — a live probe is always a fresh, per-call
  * result.
  *
+ * The probe requests DA1/DA2, XTVERSION, DECRQM `?2026`, Kitty keyboard flags (`CSI ? u`), and
+ * xterm XTQMODKEYS (`CSI ? 4 m`). Recognized replies are exact and bounded: Kitty flags `0–65535`
+ * and XTQMODKEYS `0–3` (value `0` means supported but currently off). Values outside those ranges
+ * (including XTQMODKEYS `65535` unavailable), overflow, malformed, or oversized replies add no
+ * hint, and unrelated input passes through. Capability probing through this function is explicit
+ * and opt-in; `createApplication()` resolves capabilities synchronously and never calls
+ * `resolveCapabilitiesAsync()` automatically.
+ *
  * If the probe captured bytes the user typed while it was in flight, they are
  * returned as `resolution.passthrough` — feed those into your input decoder first,
  * before reading further stdin, so no keystrokes are lost.

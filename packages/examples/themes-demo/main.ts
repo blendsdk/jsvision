@@ -4,12 +4,12 @@
  * It drives the pure {@link DesignerState} machine through a theme switch (accent cycle), a mode
  * toggle, a depth change, a contrast check, and a JSON export, composing and printing a representative
  * widget frame after each step. The full interactive theme designer now lives in its own app,
- * `@jsvision/theme-designer` (`yarn workspace @jsvision/theme-designer start`); this demo is the
+ * `@jsvision/theme-designer` (`pnpm --filter @jsvision/theme-designer run start`); this demo is the
  * headless tour that runs anywhere.
  *
  * Run it:
  *
- *   yarn workspace @jsvision/examples demo:themes
+ *   pnpm --filter @jsvision/examples run demo:themes
  *
  * Dev-only example — not part of the published package. Imported by name (`@jsvision/ui` /
  * `@jsvision/core`), exactly as a consumer would. The `.js` extension in import specifiers is

@@ -62,7 +62,6 @@ const SPECIALIST_CONTRACTS = [
 const EXPECTED_IDS = [
   'introduction',
   'install-and-packages',
-  'codex-plugin',
   'layout',
   'reactive-state',
   'views-and-focus',
@@ -125,11 +124,10 @@ describe('Guide curriculum catalog', () => {
   test('declares the complete confirmed curriculum in stable order', () => {
     expect(CATALOG.schemaVersion).toBe(1);
     expect(CATALOG.entries.map((entry) => entry.id)).toEqual(EXPECTED_IDS);
-    expect(CATALOG.entries).toHaveLength(31);
+    expect(CATALOG.entries).toHaveLength(30);
     expect(CATALOG.entries.filter((entry) => entry.stage === 'complete').map((entry) => entry.id)).toEqual([
       'introduction',
       'install-and-packages',
-      'codex-plugin',
       'layout',
       'reactive-state',
       'views-and-focus',
@@ -278,7 +276,7 @@ describe('Guide course prime directive', () => {
       'Data Grid',
       'Code Editor',
       'guides.json',
-      'yarn verify',
+      'pnpm verify',
     ];
     for (const term of requiredTerms) expect(DIRECTIVE).toContain(term);
   });

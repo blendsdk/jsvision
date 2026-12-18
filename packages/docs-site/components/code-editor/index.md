@@ -90,7 +90,7 @@ Run the complete terminal showcase when you want to explore the component outsid
 documentation:
 
 ```sh
-yarn workspace @jsvision/examples demo:code-editor
+pnpm --filter @jsvision/examples run demo:code-editor
 ```
 
 The showcase is deterministic and uses bounded in-process language services—no compiler,

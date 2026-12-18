@@ -12,14 +12,16 @@
  *   or the {@link Surface.getDrawContext} paint facade.
  *
  * Every write path sanitizes control bytes at write time, so a surface cell can never hold a raw
- * control byte. A private version counter bumps on every mutation, so a bound {@link SurfaceView}
- * repaints automatically when the surface changes.
+ * control byte. Style `link` URLs are validated/sanitized at writes and preserved through
+ * {@link Surface.at} and {@link Surface.resize}. A private version counter bumps on every
+ * mutation, so a bound {@link SurfaceView} repaints automatically when the surface changes.
  */
-import { ScreenBuffer, resolveCapabilities, defaultTheme, charWidth } from '@jsvision/core';
-import type { Cell, Style, Theme, CapabilityProfile } from '@jsvision/core';
+import { ScreenBuffer, resolveCapabilities, defaultTheme, stringWidth as coreStringWidth } from '@jsvision/core';
+import type { Cell, Style, Theme, CapabilityProfile, TextWidthPolicy, WidthMode } from '@jsvision/core';
 import { signal } from '../reactive/index.js';
 import type { Signal } from '../reactive/index.js';
 import { makeDrawContext } from '../view/index.js';
+import { inheritChromeOps } from '../view/draw-context.js';
 import type { DrawContext } from '../view/index.js';
 import type { Point } from '../view/geometry.js';
 
@@ -41,11 +43,9 @@ export interface SurfaceOptions {
   fill?: Style & { char?: string };
 }
 
-/** Sum of the display widths of a string's code points (wide glyphs count 2). */
-function displayWidth(str: string): number {
-  let total = 0;
-  for (const glyph of str) total += charWidth(glyph.codePointAt(0) ?? 0x20, 'wcwidth');
-  return total;
+/** Display width of a string in whole grapheme clusters under a width policy. */
+function displayWidth(str: string, policy: WidthMode | TextWidthPolicy): number {
+  return coreStringWidth(str, policy);
 }
 
 /**
@@ -89,27 +89,28 @@ export class Surface {
    */
   constructor(opts: SurfaceOptions) {
     this.fill = opts.fill ?? DEFAULT_FILL;
-    this.buf = new ScreenBuffer(opts.size.x, opts.size.y, this.fill);
-    this.size = { x: this.buf.width, y: this.buf.height };
     this.theme = opts.theme ?? defaultTheme;
     this.caps = opts.caps ?? DEFAULT_CAPS;
+    this.buf = new ScreenBuffer(opts.size.x, opts.size.y, this.fill, this.caps.unicode);
+    this.size = { x: this.buf.width, y: this.buf.height };
   }
 
   /**
    * Build a `Surface` from an array of text rows. Sizes to `max(displayWidth(row)) × rows.length`
-   * (wide glyphs count as 2; at least 1×1) and writes each row through the sanitizing text writer, so
-   * no control byte becomes a cell.
+   * using the cap policy (wide CJK counts as 2; narrow emoji policy counts emoji as 1; at least 1×1)
+   * and writes each row through the sanitizing text writer, so no control byte becomes a cell.
    *
    * @param rows The text rows (top to bottom).
    * @param opts Optional `theme`/`caps`/`fill` (size is derived from `rows`).
    * @returns A surface sized to fit the rows, with each row written at the left edge.
    */
   static from(rows: readonly string[], opts?: Omit<SurfaceOptions, 'size'>): Surface {
+    const policy = (opts?.caps ?? DEFAULT_CAPS).unicode;
     let width = 0;
-    for (const row of rows) width = Math.max(width, displayWidth(row));
+    for (const row of rows) width = Math.max(width, displayWidth(row, policy));
     const height = rows.length;
     const s = new Surface({ size: { x: Math.max(1, width), y: Math.max(1, height) }, ...opts });
-    for (let y = 0; y < rows.length; y += 1) s.buf.text(0, y, rows[y], DEFAULT_FILL);
+    for (let y = 0; y < rows.length; y += 1) s.buf.text(0, y, rows[y], DEFAULT_FILL, policy);
     s.bump();
     return s;
   }
@@ -120,13 +121,14 @@ export class Surface {
   }
 
   /**
-   * Resize to `size`, **preserving the overlapping region** and blanking the newly-exposed area.
-   * Allocates a fresh buffer and copies the overlap cell-by-cell (wide glyphs are re-emitted so their
-   * continuation cell is recreated), then swaps in the new buffer and bumps the version. A non-positive
-   * dimension clamps to 1, so the buffer is never unusable.
+   * Resize to `size`, **preserving the overlapping region** (including sanitized link metadata) and
+   * blanking the newly-exposed area. Allocates a fresh buffer and copies the overlap cell-by-cell
+   * (wide glyphs are re-emitted so their continuation cell and link are recreated), then swaps in the
+   * new buffer and bumps the version. A non-positive dimension clamps to 1, so the buffer is never
+   * unusable.
    */
   resize(size: Point): void {
-    const next = new ScreenBuffer(size.x, size.y, this.fill);
+    const next = new ScreenBuffer(size.x, size.y, this.fill, this.caps.unicode);
     const minW = Math.min(this.buf.width, next.width);
     const minH = Math.min(this.buf.height, next.height);
     for (let y = 0; y < minH; y += 1) {
@@ -134,7 +136,14 @@ export class Surface {
         const c = this.buf.get(x, y);
         // Skip a wide glyph's trailing continuation cell — re-emitting the lead recreates it.
         if (!c || c.width === 0) continue;
-        next.set(x, y, c.char, { fg: c.fg, bg: c.bg, attrs: c.attrs });
+        const base = { fg: c.fg, bg: c.bg, attrs: c.attrs };
+        if (c.width === 2 && x + 1 >= next.width) {
+          // A wide glyph whose continuation would be clipped cannot survive; emit a plain space
+          // without carrying the old link onto an invisible half.
+          next.set(x, y, ' ', base);
+          continue;
+        }
+        next.set(x, y, c.char, { ...base, link: c.link });
       }
     }
     this.buf = next;
@@ -154,14 +163,14 @@ export class Surface {
   }
 
   /**
-   * Read the cell at `(x, y)` as a **read-only** frozen copy, or `undefined` when out of bounds. The
-   * returned cell is a copy, not a live handle, so it cannot be mutated. Writes go through
-   * {@link Surface.set} or the paint facade.
+   * Read the cell at `(x, y)` as a **read-only** frozen copy (including optional `link` metadata),
+   * or `undefined` when out of bounds. The returned cell is a copy, not a live handle, so it cannot
+   * be mutated. Writes go through {@link Surface.set} or the paint facade.
    */
   at(x: number, y: number): Readonly<Cell> | undefined {
     const c = this.buf.get(x, y);
     if (!c) return undefined;
-    return Object.freeze({ char: c.char, fg: c.fg, bg: c.bg, attrs: c.attrs, width: c.width });
+    return Object.freeze({ char: c.char, fg: c.fg, bg: c.bg, attrs: c.attrs, width: c.width, link: c.link });
   }
 
   /**
@@ -187,7 +196,7 @@ export class Surface {
     const inner = makeDrawContext(this.buf, rect, rect, overrides?.theme ?? this.theme, overrides?.caps ?? this.caps);
     const bump = (): void => this.bump();
     // Wrap the mutating writers so any facade paint bumps the version; reads pass straight through.
-    return {
+    const wrapped: DrawContext = {
       ...inner,
       text: (x, y, str, style) => {
         inner.text(x, y, str, style);
@@ -210,6 +219,8 @@ export class Surface {
         bump();
       },
     };
+    inheritChromeOps(inner, wrapped, bump);
+    return wrapped;
   }
 
   /**

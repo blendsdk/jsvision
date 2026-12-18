@@ -21,6 +21,7 @@ import type { Signal } from '../reactive/index.js';
 import type { Point } from '../view/geometry.js';
 import { Surface } from './surface.js';
 import { computeClip, marginRects, clampDelta } from './surface-geometry.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 
 /** A static surface, `null`, or a reactive accessor of either (so the surface can be swapped live). */
 export type SurfaceSource = Surface | null | (() => Surface | null);
@@ -139,11 +140,21 @@ export class SurfaceView extends View {
     const srcX0 = Math.max(d.x, 0);
     const srcY0 = Math.max(d.y, 0);
     const buf = s.buffer;
+    const chrome = chromeOpsOf(ctx) ?? ctx;
     for (let vy = clip.y; vy < clip.y + clip.height; vy += 1) {
       for (let vx = clip.x; vx < clip.x + clip.width; vx += 1) {
         const cell = buf.get(srcX0 + (vx - clip.x), srcY0 + (vy - clip.y));
         if (!cell || cell.width === 0) continue; // skip a wide glyph's continuation — its lead drew it
-        ctx.text(vx, vy, cell.char, { fg: cell.fg, bg: cell.bg, attrs: cell.attrs });
+        const style = {
+          fg: cell.fg,
+          bg: cell.bg,
+          attrs: cell.attrs,
+          ...(cell.link === undefined ? {} : { link: cell.link }),
+        };
+        // Preserve the surface cell's stored width: width-1 cells (including single-cell chrome such
+        // as blocks/box glyphs) are emitted single-width; width-2 cells use the active width mode.
+        if (cell.width === 1) chrome.text(vx, vy, cell.char, style);
+        else ctx.text(vx, vy, cell.char, style);
       }
     }
   }

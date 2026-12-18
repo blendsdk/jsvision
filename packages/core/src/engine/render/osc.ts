@@ -20,13 +20,58 @@ const BEL = '\x07';
 /** String Terminator (`ESC \`) used by OSC 8 and the Kitty OSC 99 form. */
 const ST = '\x1b\\';
 
+/** Schemes accepted for OSC 8 hyperlink targets. */
+const ALLOWED_HYPERLINK_SCHEMES = new Set(['http:', 'https:', 'mailto:']);
+
+/** Any remaining whitespace that is unsafe inside an OSC 8 URL field. */
+const HYPERLINK_WHITESPACE = /\s/u;
+
+/** C0/C1 control bytes (including tab/newline) that may survive sanitize and are unsafe in a URL. */
+const HYPERLINK_CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
+
+/**
+ * Validate and sanitize a candidate OSC 8 hyperlink URL at a trust boundary.
+ *
+ * Terminal control bytes are stripped with {@link sanitize}; the result is trimmed and must be a
+ * non-empty absolute `http:`, `https:`, or `mailto:` URL accepted by the WHATWG URL parser, with no
+ * remaining whitespace or control characters. The cleaned original string is returned (without
+ * re-serializing it) so callers keep byte-stable URLs; anything else returns `undefined` so the
+ * link degrades to plain text instead of throwing.
+ *
+ * @param url Candidate URL; non-string runtime values are rejected safely.
+ * @returns The cleaned URL string, or `undefined` when the value is not an allowed URL.
+ * @example
+ * import { sanitizeHyperlinkUrl } from '@jsvision/core';
+ *
+ * sanitizeHyperlinkUrl('  https://example.com/docs  '); // 'https://example.com/docs'
+ * sanitizeHyperlinkUrl('javascript:alert(1)'); // undefined
+ * sanitizeHyperlinkUrl('https://example.com/a b'); // undefined
+ * sanitizeHyperlinkUrl('https://example.com/\x1b]8;;evil\x07'); // 'https://example.com/]8;;evil'
+ */
+export function sanitizeHyperlinkUrl(url: unknown): string | undefined {
+  if (typeof url !== 'string') return undefined;
+  const stripped = sanitize(url);
+  if (HYPERLINK_CONTROL.test(stripped)) return undefined;
+  const cleaned = stripped.trim();
+  if (cleaned === '' || HYPERLINK_WHITESPACE.test(cleaned)) return undefined;
+  const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/u.exec(cleaned)?.[1]?.toLowerCase();
+  if (scheme === undefined || !ALLOWED_HYPERLINK_SCHEMES.has(`${scheme}:`)) return undefined;
+  try {
+    // Parse only to validate structure; the cleaned original string stays byte-stable.
+    void new URL(cleaned);
+  } catch {
+    return undefined;
+  }
+  return cleaned;
+}
+
 /**
  * Emit an OSC 8 hyperlink wrapping `text` with `url`. When the terminal lacks
- * hyperlink support, returns the sanitized text as plain text (so it still reads
- * correctly, just without the clickable link).
+ * hyperlink support or `url` is not a valid allowed URL, returns the sanitized
+ * text as plain text (so it still reads correctly, just without the clickable link).
  *
  * @param text Visible link text (sanitized).
- * @param url Target URL (sanitized).
+ * @param url Target URL; validated and sanitized by {@link sanitizeHyperlinkUrl}.
  * @param caps Resolved terminal capabilities.
  * @returns The ANSI string to write to the terminal.
  * @example
@@ -37,7 +82,8 @@ const ST = '\x1b\\';
 export function hyperlink(text: string, url: string, caps: CapabilityProfile): string {
   const t = sanitize(text);
   if (!caps.osc.hyperlink8) return t;
-  const u = sanitize(url);
+  const u = sanitizeHyperlinkUrl(url);
+  if (u === undefined) return t;
   return `\x1b]8;;${u}${ST}${t}\x1b]8;;${ST}`;
 }
 

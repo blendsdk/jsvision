@@ -10,6 +10,7 @@
  * available (headless), opening is a no-op.
  */
 import type { I18n } from '@jsvision/i18n';
+import type { TextWidthPolicy, WidthMode } from '@jsvision/core';
 import { Group, View } from '../view/index.js';
 import type { DrawContext, DispatchEvent } from '../view/index.js';
 import type { LayoutProps } from '../layout/index.js';
@@ -19,7 +20,7 @@ import { Input, picture } from '../controls/index.js';
 import { openAnchoredPopup, absoluteRect, drawDropdownIcon } from '../dropdown/index.js';
 import { Calendar } from './calendar.js';
 import { localizedCalendarMetrics } from './calendar-localization.js';
-import type { CalendarDensity, CalendarMetrics } from './calendar-metrics.js';
+import type { CalendarDensity } from './calendar-metrics.js';
 import type { CalendarDate } from './calendar-date.js';
 import { compare } from './calendar-date.js';
 import { dateFormat } from './date-format.js';
@@ -114,8 +115,8 @@ export class DatePicker extends Group {
   protected readonly firstDayOfWeek?: 0 | 1;
   protected readonly showWeekNumbers: boolean;
   protected readonly density: CalendarDensity;
-  /** The hosted calendar's resolved geometry (sizes the anchored popup). */
-  protected readonly metrics: CalendarMetrics;
+  /** Active text-width policy captured on the last draw for popup sizing. */
+  protected textWidthPolicy: WidthMode | TextWidthPolicy = 'wcwidth';
 
   /**
    * @param opts The two-way `value`, optional translation service and format, plus the date and
@@ -133,7 +134,6 @@ export class DatePicker extends Group {
     this.firstDayOfWeek = opts.firstDayOfWeek;
     this.showWeekNumbers = opts.showWeekNumbers ?? false;
     this.density = opts.density ?? 'comfortable';
-    this.metrics = localizedCalendarMetrics(opts.i18n ?? createEnglishUiI18n(), this.density, this.showWeekNumbers);
 
     const initial = this.value();
     this.text = signal(initial !== null ? this.spec.serialize(initial) : '');
@@ -172,6 +172,12 @@ export class DatePicker extends Group {
     );
   }
 
+  /** Capture the active width policy during draw so popup sizing matches the rendered calendar. */
+  override draw(ctx: DrawContext): void {
+    this.textWidthPolicy = ctx.caps.unicode;
+    super.draw(ctx);
+  }
+
   /**
    * Open on Down / Alt+Down while the field is focused. A mouse-down on the trailing button also opens
    * the dropdown.
@@ -196,6 +202,14 @@ export class DatePicker extends Group {
     const host = ev.popupHost;
     if (host === undefined) return; // no overlay host (headless / no shell) → decline to open
     ev.focusView?.(this.input); // focus the field first
+    const metrics = localizedCalendarMetrics(
+      this.i18n ?? createEnglishUiI18n(),
+      this.density,
+      this.showWeekNumbers,
+      undefined,
+      undefined,
+      this.textWidthPolicy,
+    );
     openAnchoredPopup({
       host,
       anchor: absoluteRect(this),
@@ -213,7 +227,7 @@ export class DatePicker extends Group {
           onChange: () => commit(), // a day-commit sets `value` then closes the popup
         }),
       // The popup sizes to the calendar's density (width × height) + 1 row of placement border compensation.
-      contentSize: { width: this.metrics.width, height: this.metrics.height + 1 },
+      contentSize: { width: metrics.width, height: metrics.height + 1 },
       focusTarget: (c) => c, // the calendar itself is the focus target
     });
   }

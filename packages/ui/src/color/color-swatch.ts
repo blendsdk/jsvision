@@ -23,6 +23,7 @@ import { signal } from '../reactive/index.js';
 import type { Signal } from '../reactive/index.js';
 import { PALETTE, ANSI16_ORDER } from '@jsvision/core';
 import type { Color, Style } from '@jsvision/core';
+import { chromeOpsOf } from '../view/draw-context.js';
 import {
   gridDims,
   cellX,
@@ -166,17 +167,18 @@ export class ColorSwatch extends View {
   /** Paint the color cells, then the `◘` marker on the selected cell (contrasting colour if near-black). */
   draw(ctx: DrawContext): void {
     const marked = this.colors.indexOf(this.value());
+    const chrome = chromeOpsOf(ctx) ?? ctx;
     for (let i = 0; i < this.colors.length; i += 1) {
       const x = cellX(i, this.columns);
       const y = cellRow(i, this.columns);
       const cellColor = this.colors[i];
       const cellStyle: Style = { fg: cellColor, bg: PALETTE.black };
-      ctx.fillRect(x, y, CELL_WIDTH, 1, CELL_GLYPH, cellStyle); // the cell's 3-wide colored block
+      chrome.fillRect(x, y, CELL_WIDTH, 1, CELL_GLYPH, cellStyle); // the cell's 3-wide colored block
       if (i === marked) {
         // On a near-black cell the knockout marker would be invisible, so draw it in a contrasting
         // colour; otherwise use the cell's own colour (the ◘ punches a black dot into it).
         const markerStyle = isNearBlack(cellColor) ? ctx.color('colorMarker') : cellStyle;
-        ctx.text(x + 1, y, MARKER_GLYPH, markerStyle);
+        chrome.text(x + 1, y, MARKER_GLYPH, markerStyle);
       }
     }
   }

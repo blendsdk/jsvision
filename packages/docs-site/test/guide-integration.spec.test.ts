@@ -265,12 +265,12 @@ describe('ST-41 Guide learning path and links', () => {
 });
 
 describe('ST-42 catalog, navigation, registry, and file coherence', () => {
-  test('should publish exactly 29 Guide routes and two specialists at Complete', () => {
-    expect(CATALOG.entries).toHaveLength(31);
+  test('should publish exactly 28 Guide routes and two specialists at Complete', () => {
+    expect(CATALOG.entries).toHaveLength(30);
     expect(CATALOG.entries.every((entry) => entry.stage === 'complete')).toBe(true);
     expect(CATALOG.entries.filter((entry) => entry.profile === 'specialist')).toHaveLength(2);
-    expect(CATALOG.entries.filter((entry) => entry.profile !== 'specialist')).toHaveLength(29);
-    expect(CATALOG.entries.filter((entry) => entry.page.startsWith('/guide/'))).toHaveLength(29);
+    expect(CATALOG.entries.filter((entry) => entry.profile !== 'specialist')).toHaveLength(28);
+    expect(CATALOG.entries.filter((entry) => entry.page.startsWith('/guide/'))).toHaveLength(28);
     expect(CATALOG.entries.filter((entry) => entry.page.startsWith('/components/'))).toHaveLength(2);
   });
 
@@ -514,8 +514,8 @@ describe('ST-46 production trust and VitePress build inputs', () => {
       verify: expect.stringContaining('check:docs'),
     });
     expect(AGENTS).toContain('guide-course-template1');
-    expect(AGENTS).toContain('yarn docs:build');
-    expect(AGENTS).toContain('yarn verify');
+    expect(AGENTS).toContain('pnpm docs:build');
+    expect(AGENTS).toContain('pnpm verify');
     for (const entry of EXAMPLES.filter((candidate) => candidate.id.startsWith('guides/'))) {
       expect(existsSync(join(PACKAGE_ROOT, entry.sourcePath)), entry.id).toBe(true);
       await expect(entry.load(), entry.id).resolves.toHaveProperty('default.build');
@@ -530,6 +530,6 @@ describe('ST-47 final gate declaration', () => {
   test('should reserve completion for the production docs build and authoritative repository gate', () => {
     expect(ROOT_MANIFEST.scripts?.['docs:build']).toBeDefined();
     expect(ROOT_MANIFEST.scripts?.verify).toBeDefined();
-    expect(AGENTS).toMatch(/focused docs typecheck\/tests[\s\S]{0,300}yarn docs:build[\s\S]{0,300}yarn verify/iu);
+    expect(AGENTS).toMatch(/focused docs typecheck\/tests[\s\S]{0,300}pnpm docs:build[\s\S]{0,300}pnpm verify/iu);
   });
 });

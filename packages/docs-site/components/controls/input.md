@@ -11,8 +11,10 @@ Use an Input for short values such as names, numbers, search terms, phone number
 use [`Editor`](/components/editor/editor) or [`Memo`](/components/editor/memo) when text must wrap or
 span multiple lines.
 
-The control provides caret movement, keyboard and mouse selection, clipboard editing, placeholder
-text, a stored-length cap for user edits, and horizontal scrolling for values wider than the field.
+The control provides grapheme-aware caret movement, keyboard and mouse selection, clipboard editing,
+placeholder text, a stored-length cap for user edits, and display-column horizontal scrolling for
+values wider than the field. Editing keeps whole clusters together while `caretPos` and `selection`
+remain UTF-16 offsets on cluster boundaries.
 An optional `Validator` separates **live acceptance** from **completed-value validation**, so a
 partial value can remain editable without being accepted as final.
 
@@ -56,7 +58,7 @@ updates and explicit validation; the **View** menu lets you compare the same sta
 | Option        | Type                       | Default    | Purpose                                                                          |
 | ------------- | -------------------------- | ---------- | -------------------------------------------------------------------------------- |
 | `value`       | `Signal<string>`           | —          | Required two-way binding and source of truth for the text.                       |
-| `maxLength`   | `number`                   | `Infinity` | Caps text inserted by typing or paste.                                           |
+| `maxLength`   | `number`                   | `Infinity` | Caps UTF-16 length of typed, pasted, or filled text at whole-cluster boundaries. |
 | `validator`   | `Validator`                | —          | Filters edits live and checks the completed value on focus-leave or `valid()`.   |
 | `placeholder` | `string \| Signal<string>` | —          | Muted hint shown only while `value()` is empty; it is never stored in the value. |
 
@@ -85,12 +87,12 @@ assigns a concrete size; an auto-sized flow cannot infer how wide a text field s
 The normal height is **one terminal row**. Text begins one cell inside the field because the first
 and last columns can display `◄` and `►` overflow arrows. Choose a width for the expected value plus
 that display budget, but do not rely on width to enforce data length—use `maxLength` for that.
-Placeholder text and long values clip to the assigned width rather than wrapping.
+Placeholder text and long values clip to the assigned cell width without splitting grapheme clusters.
 
-When the caret moves beyond the visible region, the Input scrolls horizontally and exposes the
-arrows. Clicking an arrow scrolls by one position. The current display math uses JavaScript string
-indices as terminal columns, so do not assume grapheme- or wide-glyph-aware cursor geometry for
-arbitrary Unicode text.
+When the caret moves beyond the visible region, the Input scrolls horizontally in display columns
+and exposes the arrows. Clicking an arrow scrolls by one whole cluster. Caret and selection offsets
+remain UTF-16 cluster-boundary values, while wide or ambiguous clusters render and hit-test as whole
+cells under the active caps width mode.
 
 Pair a field with [`Label`](/components/controls/label) so its purpose and Alt-hotkey remain visible:
 
@@ -188,29 +190,33 @@ const { start, end } = nameInput.selection;
 const selectedText = name().slice(start, end);
 ```
 
-The selection and caret offsets are JavaScript string indices. Treat them as positions within the
-bound string, not measured terminal-cell coordinates.
+The selection and caret offsets are UTF-16 string indices at grapheme-cluster boundaries. Treat them
+as positions within the bound string; terminal geometry is measured in display cells under the active
+width mode. If an external update shortens the value, Input clamps the caret and selection to valid
+cluster boundaries.
 
 ## Keyboard, mouse, and clipboard
 
 | Input                                 | Result                                                                                    |
 | ------------------------------------- | ----------------------------------------------------------------------------------------- |
-| **Left / Right**                      | Moves the caret by one string position.                                                   |
+| **Left / Right**                      | Moves the caret by one grapheme cluster.                                                  |
 | **Ctrl+Left / Ctrl+Right**            | Moves to the previous or next space-delimited word boundary.                              |
 | **Home / End**                        | Moves to the beginning or end.                                                            |
 | **Shift** plus a movement key         | Extends the selection from its fixed anchor.                                              |
-| **Backspace / Delete**                | Deletes one position, or replaces/deletes the active selection.                           |
-| **Ctrl/Alt+Backspace / Ctrl+Delete**  | Deletes to the previous or next word boundary.                                            |
+| **Backspace / Delete**                | Deletes one grapheme cluster, or replaces/deletes the active selection.                   |
+| **Ctrl/Alt+Backspace / Ctrl+Delete**  | Deletes whole clusters to the previous or next space-delimited word boundary.             |
 | **Ctrl+A / Ctrl+C / Ctrl+X / Ctrl+V** | Selects all, copies, cuts, or pastes through the application's clipboard commands.        |
-| **Click / drag**                      | Positions the caret or selects text; dragging continues beyond the field through capture. |
+| **Click / drag**                      | Maps the displayed cluster's start boundary; drag selects whole clusters through capture. |
 | **Second click on the same cell**     | Selects the entire value.                                                                 |
-| **Click `◄` / `►`**                   | Scrolls an overflowing value one position.                                                |
+| **Click `◄` / `►`**                   | Scrolls an overflowing value by one whole cluster in display columns.                     |
 | **Tab / Enter**                       | Passes through for focus traversal or a dialog's default button.                          |
 
-Typing or pasting over a selection replaces it. Paste is processed one code point at a time:
-tabs and line breaks become spaces, other control characters are dropped, invalid characters are
-skipped, and `maxLength` is respected. That makes the single-line invariant reliable, but it is
-still presentation-layer validation—validate data again at the server or other trust boundary.
+Typing or pasting over a selection replaces it. Paste is processed one grapheme cluster at a time:
+tabs and line breaks become spaces, other control characters are dropped, invalid or over-cap
+clusters are skipped, and `maxLength` is respected as a UTF-16 code-unit cap truncated only at
+whole-cluster boundaries (including validator `fill` output). That makes the single-line invariant
+reliable, but it is still presentation-layer validation—validate data again at the server or other
+trust boundary.
 
 Clipboard commands use JSVision's application-local clipboard and synchronize with the host when
 the host adapter permits it. See [Keyboard & clipboard](/guide/keyboard-and-clipboard) for browser,

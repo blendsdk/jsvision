@@ -292,6 +292,8 @@ export class SortHeader<T> extends View {
    */
   override draw(ctx: DrawContext): void {
     const width = ctx.size.width;
+    const widthMode = ctx.caps.unicode.widthMode;
+    const measure = (text: string): number => stringWidth(text, widthMode);
     const geom = this.geometry(width);
     const indent = this.clampedIndent(geom, width);
     const header = ctx.color('tableHeader');
@@ -318,7 +320,7 @@ export class SortHeader<T> extends View {
       // Reserve the funnel cell only when the funnel is actually drawn, so the title clips one cell
       // earlier there; a column with no visible funnel keeps its full title width.
       const reserve = Math.min(sortReserve + (funnelVisible ? 1 : 0), w);
-      ctx.text(x, 0, alignCell(col.title, Math.max(0, w - reserve), 'left', stringWidth), header);
+      ctx.text(x, 0, alignCell(col.title, Math.max(0, w - reserve), 'left', measure), header);
       // Funnel first (leftmost reserved cell), then the sort glyphs to its right — painted last, so a
       // too-narrow column drops the funnel before the arrow. Muted (listDivider) when the column has no
       // active filter, emphasized (tableHeader) when it does — same glyph either way.

@@ -4,6 +4,7 @@
  * width-aware cell alignment, and the sort comparator. No view state and no signals; callers pass
  * plain snapshots, so every helper here is deterministic and directly testable.
  */
+import { graphemeSegments } from '@jsvision/core';
 import type { TrackItem } from '../layout/apportion.js';
 import { solveTrack } from '../layout/apportion.js';
 
@@ -192,24 +193,25 @@ export function apportionColumns<T>(
  * @param text    The cell text.
  * @param width   The target cell width (≤ 0 returns an empty string).
  * @param align   The horizontal alignment.
- * @param measure Per-glyph display-width function (measures in terminal cells, wide-glyph aware).
+ * @param measure Display-width function called with whole grapheme clusters (terminal cells).
  * @returns A string that occupies exactly `width` terminal cells.
  * @example
  * ```ts
- * import { alignCell } from '@jsvision/ui';
+ * import { alignCell, stringWidth } from '@jsvision/ui';
  *
- * alignCell('Ada', 6, 'right', (s) => s.length);         // '   Ada'
- * alignCell('Bartholomew', 6, 'left', (s) => s.length);  // 'Bartho' (clipped to 6 cells)
+ * alignCell('Ada', 6, 'right', stringWidth);          // '   Ada'
+ * alignCell('Bartholomew', 6, 'left', stringWidth);   // 'Bartho' (clipped to 6 cells)
+ * alignCell('👨‍👩‍👧', 2, 'left', stringWidth);           // '👨‍👩‍👧' (one 2-column cluster)
  * ```
  */
 export function alignCell(text: string, width: number, align: ColumnAlign, measure: (s: string) => number): string {
   if (width <= 0) return '';
   let clipped = '';
   let w = 0;
-  for (const ch of text) {
-    const cw = measure(ch);
+  for (const { segment } of graphemeSegments(text)) {
+    const cw = measure(segment);
     if (w + cw > width) break;
-    clipped += ch;
+    clipped += segment;
     w += cw;
   }
   const pad = width - w;

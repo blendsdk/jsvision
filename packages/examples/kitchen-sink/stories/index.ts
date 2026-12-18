@@ -12,6 +12,7 @@ import { reactiveStory } from './reactive.story.js';
 import { layoutStory } from './layout.story.js';
 import { layoutDslStory } from './layout-dsl.story.js';
 import { viewStory } from './view.story.js';
+import { hyperlinksStory } from './hyperlinks.story.js';
 import { eventsStory } from './events.story.js';
 import { shellStory } from './shell.story.js';
 import { statusBarStory } from './status-bar.story.js';
@@ -69,6 +70,7 @@ export const STORIES: readonly Story[] = [
   layoutStory,
   layoutDslStory,
   viewStory,
+  hyperlinksStory,
   eventsStory,
   shellStory,
   statusBarStory,

@@ -11,6 +11,7 @@
 import { lineStart, lineEnd, nextChar, prevChar, nextWord, prevWord, nextLine, lineMove } from './buffer/index.js';
 import type { EditorAction } from './keymap.js';
 import { Editor, SM_EXTEND } from './editor.js';
+import { editorWidthMode } from './editor-width.js';
 
 /**
  * The app-level editor command names. Bind these from a menu or the status line; the focused
@@ -108,16 +109,16 @@ export function applyAction(ed: Editor, action: EditorAction, selectMode: number
       ed.setCurPtr(lineEnd(ed.buf, ed.curPtr), selectMode);
       break;
     case 'lineUp':
-      ed.setCurPtr(lineMove(ed.buf, ed.curPtr, -1), selectMode);
+      ed.setCurPtr(lineMove(ed.buf, ed.curPtr, -1, editorWidthMode(ed)), selectMode);
       break;
     case 'lineDown':
-      ed.setCurPtr(lineMove(ed.buf, ed.curPtr, 1), selectMode);
+      ed.setCurPtr(lineMove(ed.buf, ed.curPtr, 1, editorWidthMode(ed)), selectMode);
       break;
     case 'pageUp':
-      ed.setCurPtr(lineMove(ed.buf, ed.curPtr, -(ed.viewH() - 1)), selectMode);
+      ed.setCurPtr(lineMove(ed.buf, ed.curPtr, -(ed.viewH() - 1), editorWidthMode(ed)), selectMode);
       break;
     case 'pageDown':
-      ed.setCurPtr(lineMove(ed.buf, ed.curPtr, ed.viewH() - 1), selectMode);
+      ed.setCurPtr(lineMove(ed.buf, ed.curPtr, ed.viewH() - 1, editorWidthMode(ed)), selectMode);
       break;
     case 'textStart':
       ed.setCurPtr(0, selectMode);

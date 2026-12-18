@@ -7,7 +7,7 @@
  * workflow with authentic manifest, compiler, export-map, and doctor evidence instead of a live
  * example.
  */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -64,7 +64,7 @@ function readManifest(directory: string): PackageManifest {
 function hasExactInstallCommand(expected: readonly string[]): boolean {
   const wanted = [...expected].sort();
   return GUIDE.split('\n').some((line) => {
-    const match = line.trim().match(/^(?:npm install|yarn add|pnpm add)\s+(.+)$/u);
+    const match = line.trim().match(/^(?:npm install|pnpm add)\s+(.+)$/u);
     if (match?.[1] === undefined || match[1].includes('--save-dev')) return false;
     return match[1].split(/\s+/u).sort().join('\0') === wanted.join('\0');
   });
@@ -81,6 +81,19 @@ function packageImports(): readonly string[] {
 function compileConsumer(mainSource: string): { readonly status: number | null; readonly output: string } {
   const fixture = mkdtempSync(join(REPOSITORY_ROOT, '.install-guide-consumer-'));
   try {
+    // pnpm keeps each workspace package linked only into packages that declare it, so the
+    // isolated consumer fixture links the public workspace packages itself instead of relying
+    // on a hoisted root node_modules.
+    const linkedScope = join(fixture, 'node_modules', '@jsvision');
+    mkdirSync(linkedScope, { recursive: true });
+    for (const packageName of PUBLIC_PACKAGES) {
+      const shortName = packageName.slice('@jsvision/'.length);
+      symlinkSync(
+        join(REPOSITORY_ROOT, 'packages', shortName),
+        join(linkedScope, shortName),
+        process.platform === 'win32' ? 'junction' : 'dir',
+      );
+    }
     writeFileSync(
       join(fixture, 'package.json'),
       JSON.stringify({ name: 'install-guide-consumer', private: true, type: 'module' }),
@@ -114,7 +127,7 @@ function compileConsumer(mainSource: string): { readonly status: number | null; 
 /** Probe the real Node 22 CommonJS failure at the published package-root boundary. */
 function requireUiPackage(): { readonly status: number | null; readonly output: string } {
   const result = spawnSync(process.execPath, ['--input-type=commonjs', '--eval', "require('@jsvision/ui')"], {
-    cwd: REPOSITORY_ROOT,
+    cwd: DOCS_ROOT,
     encoding: 'utf8',
   });
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
@@ -151,7 +164,7 @@ describe('Install & packages course contract', () => {
     expect(GUIDE).toMatch(
       /@jsvision\/web[\s\S]*(?:private|internal)[\s\S]*(?:not published|cannot install|unsupported)/iu,
     );
-    expect(GUIDE).not.toMatch(/(?:npm install|yarn add|pnpm add)\s+@jsvision\/web/u);
+    expect(GUIDE).not.toMatch(/(?:npm install|pnpm add)\s+@jsvision\/web/u);
   });
 
   test('should configure a strict Node 22 or newer ESM TypeScript project', () => {

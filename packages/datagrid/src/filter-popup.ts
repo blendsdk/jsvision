@@ -10,6 +10,7 @@
  * mechanism the in-cell editor host relies on. A `distinct` thunk in the config reserves the value-list
  * section (added in a later phase); the condition section here ignores it.
  */
+import type { WidthMode } from '@jsvision/core';
 import type { I18n } from '@jsvision/i18n';
 import {
   Group,
@@ -83,6 +84,8 @@ export interface FilterPopupConfig<T> {
   distinct?: () => Promise<DistinctResult>;
   /** Host width used to select a complete horizontal or stacked action arrangement. */
   availableWidth?: number;
+  /** Active Unicode width mode for translated labels/desired sizing; defaults to `'wcwidth'`. */
+  widthMode?: () => WidthMode;
   /** Reports an applied condition filter for the column. */
   onApply: (columnId: string, filter: ColumnFilter) => void;
   /** Reports that the column's filter should be cleared. */
@@ -116,6 +119,8 @@ export interface FilterPopupContext<T> {
   readonly current?: ColumnFilter;
   /** The distinct-value source for the value-list section. */
   readonly distinct: () => Promise<DistinctResult>;
+  /** Active Unicode width mode for popup sizing; defaults to `'wcwidth'`. */
+  readonly widthMode?: () => WidthMode;
   /** Report an applied condition/set filter for the column. */
   readonly onApply: (columnId: string, filter: ColumnFilter) => void;
   /** Report that the column's filter should be cleared. */
@@ -154,6 +159,7 @@ export class FilterPopup<T> extends Group {
   private readonly onApply: (columnId: string, filter: ColumnFilter) => void;
   private readonly onClear: (columnId: string) => void;
   private readonly onClose: () => void;
+  private readonly widthMode: () => WidthMode;
 
   /** The selected operator's index into {@link operators} (the `RadioGroup`'s two-way binding). */
   private readonly operatorIndex: Signal<number>;
@@ -188,6 +194,7 @@ export class FilterPopup<T> extends Group {
     this.onApply = cfg.onApply;
     this.onClear = cfg.onClear;
     this.onClose = cfg.onClose;
+    this.widthMode = cfg.widthMode ?? (() => 'wcwidth');
     this.background = 'dialog'; // the light-gray dialog surface that its controls sit on
     this.castsShadow = true; // the overlay casts a drop shadow over the grid behind it
 
@@ -271,10 +278,11 @@ export class FilterPopup<T> extends Group {
       this.text('datagrid.filter.field.from'),
       this.text('datagrid.filter.field.to'),
     ];
+    const widthMode = this.widthMode();
     this.conditionWidth = Math.max(
       34,
-      ...operatorLabels.map((label) => stringWidth(label) + 6),
-      ...fieldLabels.map((label) => stringWidth(label) + 2),
+      ...operatorLabels.map((label) => stringWidth(label, widthMode) + 6),
+      ...fieldLabels.map((label) => stringWidth(label, widthMode) + 2),
       stackActions ? buttonWidth + 2 : horizontalActionWidth,
     );
 
@@ -289,6 +297,7 @@ export class FilterPopup<T> extends Group {
         current: currentSet,
         i18n: this.i18n,
         buttonWidth,
+        widthMode: this.widthMode,
         availableWidth: cfg.availableWidth === undefined ? undefined : Math.max(0, cfg.availableWidth - 2),
         onApply: (selected) => {
           this.onApply(this.columnId, { kind: 'set', selected });

@@ -74,7 +74,6 @@ describe('Introduction course content', () => {
     expect(GUIDE).toContain('](/guide/install-and-packages)');
     expect(GUIDE).toContain('](/guide/layout)');
     expect(GUIDE).toContain('](/guide/reactive-state)');
-    expect(GUIDE).toContain('](/guide/codex-plugin)');
   });
 
   test('should register the runtime lesson as one complete Guide application', () => {

@@ -1,3 +1,4 @@
+import type { WidthMode } from '@jsvision/core';
 import type { CodeEditorLanguageId } from '../index.js';
 import type { DocumentLimits, ResolvedDocumentLimits } from './limits.js';
 import type { DocumentSearchMatch, DocumentSearchOptions } from './search.js';
@@ -31,6 +32,8 @@ export interface CreateDocumentModelOptions {
   readonly languageId?: CodeEditorLanguageId;
   readonly readOnly?: boolean;
   readonly tabSize?: number;
+  /** Active Unicode width-resolution mode for visual geometry; defaults to `'wcwidth'`. */
+  readonly widthMode?: WidthMode;
   readonly limits?: DocumentLimits;
   readonly confirmLargeDocument?: (details: LargeDocumentDetails) => boolean;
 }
@@ -49,6 +52,7 @@ interface NormalizedCreateOptions {
   readonly languageId: CodeEditorLanguageId;
   readonly readOnly: boolean;
   readonly tabSize: number;
+  readonly widthMode: WidthMode;
   readonly limits?: DocumentLimits;
   readonly confirmLargeDocument?: (details: LargeDocumentDetails) => boolean;
 }
@@ -72,6 +76,7 @@ export class CodeEditorDocumentModel {
   #sizeMode: DocumentSizeMode;
   #limits: ResolvedDocumentLimits;
   #tabSize: number;
+  #widthMode: WidthMode;
   #uri: string | undefined;
   #languageId: CodeEditorLanguageId;
   #lineEnding: DocumentLineEnding;
@@ -92,7 +97,8 @@ export class CodeEditorDocumentModel {
     this.#sizeMode = resolveDocumentSizeMode(byteLength, lineCount, this.#limits);
     confirmReducedMode(this.#sizeMode, byteLength, lineCount, normalized.confirmLargeDocument);
     this.#storage = new DocumentStorage(normalized.text, byteLength);
-    this.#lineExtents = new DocumentLineExtents(this.#storage, normalized.tabSize);
+    this.#widthMode = normalized.widthMode;
+    this.#lineExtents = new DocumentLineExtents(this.#storage, normalized.tabSize, this.#widthMode);
     this.#lineage = createLineage();
     this.#readOnly = normalized.readOnly;
     this.#savedStorage = this.#storage;
@@ -185,6 +191,36 @@ export class CodeEditorDocumentModel {
   /** Returns the validated editor tab size. */
   public get tabSize(): number {
     return this.#tabSize;
+  }
+
+  /**
+   * Returns the active Unicode width-resolution mode used by document visual geometry.
+   *
+   * @returns The document width mode (`'wcwidth'` or `'ambiguous-wide'`).
+   */
+  public get widthMode(): WidthMode {
+    return this.#widthMode;
+  }
+
+  /**
+   * Changes the Unicode width-resolution mode used for visual column/offset geometry. Rebuilds the
+   * line-extent cache only when the mode changes; text, revision, selection, and undo/redo history
+   * are untouched.
+   *
+   * @param widthMode Active width-resolution mode (`'ambiguous-wide'` enables double-width
+   *   East-Asian Ambiguous characters; any other runtime value falls back to `'wcwidth'`).
+   * @example
+   * import { createDocumentModel } from '@jsvision/code-editor';
+   *
+   * const document = createDocumentModel({ text: '¡a' });
+   * document.setWidthMode('ambiguous-wide');
+   * document.visualColumnAt(1); // 2
+   */
+  public setWidthMode(widthMode: WidthMode): void {
+    const normalized = normalizeWidthMode(widthMode);
+    if (normalized === this.#widthMode) return;
+    this.#widthMode = normalized;
+    this.#lineExtents = new DocumentLineExtents(this.#storage, this.#tabSize, this.#widthMode);
   }
 
   /** Returns the exact greatest terminal-cell width of any logical line. */
@@ -337,7 +373,10 @@ export class CodeEditorDocumentModel {
 
   /** Replaces every document-scoped value and starts a new revision lineage. */
   public replaceDocument(options: CreateDocumentModelOptions): void {
-    const replacement = new CodeEditorDocumentModel(options);
+    const replacement = new CodeEditorDocumentModel({
+      ...options,
+      widthMode: options.widthMode === undefined ? this.#widthMode : options.widthMode,
+    });
     this.#storage = replacement.#storage;
     this.#lineage = replacement.#lineage;
     this.#revision = 0;
@@ -348,6 +387,7 @@ export class CodeEditorDocumentModel {
     this.#sizeMode = replacement.#sizeMode;
     this.#limits = replacement.#limits;
     this.#tabSize = replacement.#tabSize;
+    this.#widthMode = replacement.#widthMode;
     this.#uri = replacement.#uri;
     this.#languageId = replacement.#languageId;
     this.#lineEnding = replacement.#lineEnding;
@@ -425,6 +465,7 @@ function normalizeCreateOptions(options: CreateDocumentModelOptions): Normalized
     const languageId = options.languageId ?? 'plain';
     const readOnly = options.readOnly ?? false;
     const tabSize = options.tabSize ?? 4;
+    const widthMode = normalizeWidthMode(options.widthMode);
     const limits = options.limits;
     const confirmLargeDocument = options.confirmLargeDocument;
     if (typeof text !== 'string') {
@@ -448,6 +489,7 @@ function normalizeCreateOptions(options: CreateDocumentModelOptions): Normalized
       languageId,
       readOnly,
       tabSize: validateTabSize(tabSize),
+      widthMode,
       limits,
       confirmLargeDocument,
     });
@@ -464,6 +506,10 @@ function validateTabSize(tabSize: number): number {
     throw new RangeError('Tab size must be an integer from 1 through 32.');
   }
   return tabSize;
+}
+
+function normalizeWidthMode(widthMode: unknown): WidthMode {
+  return widthMode === 'ambiguous-wide' ? 'ambiguous-wide' : 'wcwidth';
 }
 
 function confirmReducedMode(

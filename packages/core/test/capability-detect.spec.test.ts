@@ -185,7 +185,7 @@ test('ST-11: reasons record env / table / default across fields', () => {
 
   expect(reasons.colorDepth).toBe('env'); // COLORTERM (soft) outranks the table
   expect(reasons.mouse).toBe('table'); // iTerm2 supplies the mouse group
-  expect(reasons.keyboard).toBe('default'); // no layer touches keyboard
+  expect(reasons.keyboard).toBe('table'); // iTerm2 supplies Kitty keyboard support
 });
 
 // ST-19 (RD-02 must-have): tmux/screen is detected as a multiplexer with

@@ -13,7 +13,8 @@
 import type { Owner, Signal } from '../reactive/index.js';
 import { runWithOwner, untrack, createRoot, effect, onCleanup, getOwner, signal, computed } from '../reactive/index.js';
 import { TuiError } from '@jsvision/core';
-import type { Rect, Size2D, LayoutProps } from '../layout/index.js';
+import type { WidthMode } from '@jsvision/core';
+import type { Rect, Size2D, LayoutMeasureContext, LayoutProps } from '../layout/index.js';
 import type { DrawContext, ViewState, DispatchEvent } from './types.js';
 import type { Point } from './geometry.js';
 import { createViewState, notePaintRequested, noteRelayoutRequested } from './view-state.js';
@@ -28,6 +29,13 @@ export interface ViewHost {
   markRepaint(view: View): void;
   /** Mark the tree as needing a reflow and schedule a frame. */
   markRelayout(): void;
+  /**
+   * The active Unicode width-resolution mode for the mounted tree. Optional for custom/headless
+   * hosts; when absent, views use the `'wcwidth'` default.
+   *
+   * @returns The active width mode from the render root's resolved capabilities.
+   */
+  widthMode?(): WidthMode;
   /**
    * Re-home focus after `group` lost its currently-focused child to removal. Optional: wired only
    * when an event loop is attached (it owns the focus manager). A standalone render root leaves it
@@ -86,8 +94,11 @@ export abstract class View {
    * absolutely-placed view reports where it was put.
    */
   readonly layout: Readonly<LayoutProps> = {};
-  /** Optional intrinsic-size hook for `auto` sizing — return the size this view wants for `available`. */
-  measure?(available: Size2D): Size2D;
+  /**
+   * Optional intrinsic-size hook for `auto` sizing — return the size this view wants for
+   * `available`, honoring the active measurement context's width mode when text is involved.
+   */
+  measure?(available: Size2D, context?: LayoutMeasureContext): Size2D;
 
   /**
    * When true, the renderer paints a drop shadow on the cells just below and to the right of this

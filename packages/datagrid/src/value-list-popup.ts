@@ -12,6 +12,7 @@
  * checkbox list scrolls by keyboard, mouse wheel, and a grabbable scroll bar. All labels are checked
  * by default (equivalent to no filter); unchecking narrows the kept rows.
  */
+import type { WidthMode } from '@jsvision/core';
 import type { I18n } from '@jsvision/i18n';
 import {
   Group,
@@ -85,6 +86,8 @@ export interface ValueListConfig {
   i18n?: I18n;
   /** Available content width used to choose a horizontal or stacked action arrangement. */
   availableWidth?: number;
+  /** Active Unicode width mode for desired-width measurement; defaults to `'wcwidth'`. */
+  widthMode?: () => WidthMode;
 }
 
 /**
@@ -246,6 +249,8 @@ export class ValueList extends Group {
   private readonly actionWidth: number;
   /** The search-narrowed, sorted labels (case-insensitive contains); a stable derived accessor. */
   private readonly visible: () => string[];
+  /** Active Unicode width mode provider for desired sizing. */
+  private readonly widthMode: () => WidthMode;
 
   /** The type-ahead search text — narrows the visible labels, never the selection. */
   readonly search: Signal<string> = signal('');
@@ -258,6 +263,7 @@ export class ValueList extends Group {
     this.i18n = cfg.i18n ?? createEnglishDatagridI18n();
     this.comparisonI18n = cfg.i18n;
     this.onApplySink = cfg.onApply;
+    this.widthMode = cfg.widthMode ?? (() => 'wcwidth');
     this.actionButtonWidth = cfg.buttonWidth ?? valueListButtonWidth(this.i18n);
     this.checked = signal<ReadonlySet<string>>(cfg.current ?? new Set());
     this.visible = this.derived(() => {
@@ -380,14 +386,15 @@ export class ValueList extends Group {
    * the embedding popup's placement calculation without a second geometry path.
    */
   desiredWidth(): number {
-    const labelWidth = this.visible().reduce((width, label) => Math.max(width, stringWidth(label) + 5), 0);
+    const mode = this.widthMode();
+    const labelWidth = this.visible().reduce((width, label) => Math.max(width, stringWidth(label, mode) + 5), 0);
     const chromeKeys = [
       'datagrid.filter.field.search',
       'datagrid.filter.status.loading',
       'datagrid.filter.status.error',
       'datagrid.filter.status.truncated',
     ] as const;
-    const chromeWidth = chromeKeys.reduce((width, key) => Math.max(width, stringWidth(this.text(key))), 0);
+    const chromeWidth = chromeKeys.reduce((width, key) => Math.max(width, stringWidth(this.text(key), mode)), 0);
     return Math.max(32, this.actionWidth, labelWidth, chromeWidth);
   }
 

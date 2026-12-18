@@ -39,7 +39,7 @@ describe('Guide catalog parser hardening', () => {
     const catalog = parseGuideCatalog(CATALOG_SOURCE, 'guides.json', {
       registeredExampleIds: REGISTERED_IDS,
     });
-    expect(catalog.entries).toHaveLength(31);
+    expect(catalog.entries).toHaveLength(30);
     expect(catalog.entries.every((entry) => entry.stage === 'complete')).toBe(true);
   });
 

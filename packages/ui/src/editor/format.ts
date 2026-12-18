@@ -15,6 +15,8 @@
  * Cell contents are passed through raw; control characters are made inert later, at the point where
  * the row is written to the screen — that is not this function's concern.
  */
+import { resolveTextWidthPolicy } from '@jsvision/core';
+import type { TextWidthPolicy, WidthMode } from '@jsvision/core';
 import { stringWidth } from '../controls/measure.js';
 import { nextClusterEnd } from './buffer/segment.js';
 import { lineEnd } from './buffer/navigate.js';
@@ -26,7 +28,7 @@ export interface FormatCell {
   ch: string;
   /** `true` when this cell falls within the selection (paint it in the selected colour). */
   selected: boolean;
-  /** Display width in columns (a wide CJK/emoji cluster is 2). */
+  /** Display width in columns (wide CJK is 2; emoji follows the active width policy). */
   width: 1 | 2;
 }
 
@@ -38,6 +40,7 @@ export interface FormatCell {
  * @param hScroll Columns scrolled off the left edge (clamped ≥ 0).
  * @param width Row width in columns (clamped ≥ 0).
  * @param sel The absolute selection range `[start, end)`, or `null` for none.
+ * @param policy Legacy width mode or text width policy for cluster widths; defaults to `'wcwidth'`.
  * @returns The row's cells, in order; total width = `width` (a straddling trailing wide glyph may
  *   exceed it by 1 — it is emitted whole and the screen buffer clips it).
  */
@@ -47,7 +50,9 @@ export function formatLine(
   hScroll: number,
   width: number,
   sel: { start: number; end: number } | null,
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
 ): FormatCell[] {
+  const resolved = resolveTextWidthPolicy(policy);
   const h = Math.max(0, Math.trunc(hScroll) || 0);
   const w = Math.max(0, Math.trunc(width) || 0);
   const len = b.length;
@@ -70,7 +75,7 @@ export function formatLine(
       // A C0 control / DEL steps as ONE column: when the row is written to the screen each control
       // char becomes exactly one space cell, so the column math here must agree — never treat it as
       // a zero-width cluster.
-      const w = cp0 < 0x20 || cp0 === 0x7f ? 1 : stringWidth(text.slice(i, nextI));
+      const w = cp0 < 0x20 || cp0 === 0x7f ? 1 : stringWidth(text.slice(i, nextI), resolved);
       nextPos = pos + w;
     }
 

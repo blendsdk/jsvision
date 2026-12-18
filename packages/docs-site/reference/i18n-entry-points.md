@@ -1,4 +1,4 @@
-<!-- GENERATED FILE — regenerate with `yarn docs:api`. -->
+<!-- GENERATED FILE — regenerate with `pnpm docs:api`. -->
 
 # Internationalization entry points
 

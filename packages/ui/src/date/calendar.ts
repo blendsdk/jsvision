@@ -23,9 +23,12 @@
  * Use {@link Calendar.measure} to size the widget to the chosen density.
  */
 import type { I18n } from '@jsvision/i18n';
+import { resolveTextWidthPolicy } from '@jsvision/core';
+import type { ResolvedTextWidthPolicy, TextWidthPolicy, WidthMode } from '@jsvision/core';
 import { View } from '../view/index.js';
 import type { DrawContext, DispatchEvent, ThemeRoleName } from '../view/index.js';
-import type { Size2D } from '../layout/index.js';
+import type { LayoutMeasureContext, Size2D } from '../layout/index.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 import { signal } from '../reactive/index.js';
 import type { Signal } from '../reactive/index.js';
 import type { CalendarDate } from './calendar-date.js';
@@ -35,10 +38,10 @@ import type { MonthGrid } from './calendar-grid.js';
 import {
   dayFieldX,
   fitCalendarMetrics,
-  weekdayLabelX,
-  weekRowY,
-  weekdayLabels,
   headerLine,
+  weekdayLabelX,
+  weekdayLabels,
+  weekRowY,
 } from './calendar-metrics.js';
 import type { CalendarDensity, CalendarMetrics } from './calendar-metrics.js';
 import { localizedCalendarMetrics, localizedMonthNames, localizedWeekdayNames } from './calendar-localization.js';
@@ -125,8 +128,14 @@ export class Calendar extends View {
   protected readonly firstDayOfWeek: 0 | 1;
   protected readonly showWeekNumbers: boolean;
   protected readonly onChange?: (date: CalendarDate) => void;
-  /** Resolved layout geometry for the chosen density + week-number flag (computed once). */
+  /** Resolved layout geometry for the chosen density + week-number flag under the default policy. */
   protected readonly metrics: CalendarMetrics;
+  /** Cached metrics per canonical width policy identity, keyed without per-call allocations. */
+  protected readonly metricsByPolicy = new Map<ResolvedTextWidthPolicy, CalendarMetrics>();
+  /** Chosen density (kept to recompute metrics for the active width policy). */
+  protected readonly density: CalendarDensity;
+  /** Width policy of the most recent draw, used by mouse hit-testing against the drawn geometry. */
+  protected lastTextWidthPolicy: ResolvedTextWidthPolicy = resolveTextWidthPolicy();
   /** Service used for framework-owned labels. */
   protected readonly i18n: I18n;
   /** Localized month names indexed 1-12 (index 0 unused). */
@@ -157,13 +166,15 @@ export class Calendar extends View {
     this.onChange = opts.onChange;
     this.monthNames = localizedMonthNames(this.i18n);
     this.weekdayNames = localizedWeekdayNames(this.i18n);
+    this.density = opts.density ?? 'comfortable';
     this.metrics = localizedCalendarMetrics(
       this.i18n,
-      opts.density ?? 'comfortable',
+      this.density,
       this.showWeekNumbers,
       this.monthNames,
       this.weekdayNames,
     );
+    this.metricsByPolicy.set(resolveTextWidthPolicy(), this.metrics);
 
     const initial = this.clampBounds(this.value() ?? this.todayDate);
     this.visibleYear = signal(initial.year);
@@ -183,14 +194,38 @@ export class Calendar extends View {
     });
   }
 
-  /** Advertise the density's intrinsic size (width × height) for `auto` sizing. */
-  override measure(): Size2D {
-    return { width: this.metrics.width, height: this.metrics.height };
+  /** Resolve (and cache) localized metrics for one normalized width policy. */
+  protected metricsFor(policy: WidthMode | TextWidthPolicy = 'wcwidth'): CalendarMetrics {
+    const resolved = resolveTextWidthPolicy(policy);
+    let metrics = this.metricsByPolicy.get(resolved);
+    if (metrics === undefined) {
+      metrics = localizedCalendarMetrics(
+        this.i18n,
+        this.density,
+        this.showWeekNumbers,
+        this.monthNames,
+        this.weekdayNames,
+        resolved,
+      );
+      this.metricsByPolicy.set(resolved, metrics);
+    }
+    return metrics;
+  }
+
+  /**
+   * Advertise the density's intrinsic size (width × height) for `auto` sizing under the active
+   * measurement context's width mode and emoji policy (default `'wcwidth'`/`'unknown'`).
+   */
+  override measure(_available?: Size2D, context?: LayoutMeasureContext): Size2D {
+    const metrics = this.metricsFor(context ?? 'wcwidth');
+    return { width: metrics.width, height: metrics.height };
   }
 
   /** Resolve geometry against the live assigned width while retaining the intrinsic day-cell stride. */
-  protected visibleMetrics(): CalendarMetrics {
-    return fitCalendarMetrics(this.metrics, this.bounds.width > 0 ? this.bounds.width : this.metrics.width);
+  protected visibleMetrics(policy: WidthMode | TextWidthPolicy = this.lastTextWidthPolicy): CalendarMetrics {
+    const resolved = resolveTextWidthPolicy(policy);
+    const base = this.metricsFor(resolved);
+    return fitCalendarMetrics(base, this.bounds.width > 0 ? this.bounds.width : base.width, resolved);
   }
 
   /** Clamp a date into `[min,max]` (only where the respective bound is set); the cursor never leaves it. */
@@ -308,16 +343,27 @@ export class Calendar extends View {
 
   /** Paint the header, weekday row, 6 grid rows, and (comfortable/spacious) the footer, per the metrics. */
   draw(ctx: DrawContext): void {
-    const m = this.visibleMetrics();
+    const policy = resolveTextWidthPolicy(ctx.caps.unicode);
+    this.lastTextWidthPolicy = policy;
+    const m = this.visibleMetrics(policy);
     const normal = ctx.color('calendarNormal');
+    const chrome = chromeOpsOf(ctx) ?? ctx;
     ctx.fill(' ', normal); // the whole grid background is the normal (cyan) fill
 
     // Row 0 — the header: month ↑↓ at the left, the centred month/year, year ↑↓ at the right.
+    // The arrow pairs are single-cell chrome; the centred month/year block is measured text.
     const monthName = this.monthNames[this.visibleMonth()];
-    ctx.text(m.wkw, 0, headerLine(m, monthName, this.visibleYear()), normal);
+    const header = headerLine(m, monthName, this.visibleYear(), policy);
+    if (m.contentWidth < 4) {
+      chrome.text(m.wkw, 0, header, normal);
+    } else {
+      chrome.text(m.wkw, 0, header.slice(0, 2), normal);
+      ctx.text(m.wkw + 2, 0, header.slice(2, -2), normal);
+      chrome.text(m.wkw + m.contentWidth - 2, 0, header.slice(-2), normal);
+    }
 
     // The weekday-label row, rotated by firstDayOfWeek, at this density's cell width.
-    const labels = weekdayLabels(m, this.firstDayOfWeek, this.weekdayNames);
+    const labels = weekdayLabels(m, this.firstDayOfWeek, this.weekdayNames, policy);
     for (let j = 0; j < 7; j += 1) ctx.text(weekdayLabelX(m, j), m.weekdayY, labels[j], normal);
 
     // The 6×7 day matrix; each in-month day is 2-digit right-justified at its day column.
@@ -335,7 +381,7 @@ export class Calendar extends View {
 
     // Footer (comfortable/spacious) — a divider, the selected-date echo, and a Today button.
     if (m.footer !== null) {
-      ctx.text(m.wkw, m.footer.dividerY, '─'.repeat(m.contentWidth), normal);
+      chrome.fillRect(m.wkw, m.footer.dividerY, m.contentWidth, 1, '─', normal);
       const val = this.value();
       if (val !== null) ctx.text(m.wkw, m.footer.textY, toISO(val), normal);
       // The Today button borrows the "today" colour so it reads as the today affordance. The face is

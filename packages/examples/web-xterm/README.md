@@ -8,8 +8,8 @@ byte stream, which is precisely xterm.js's output and input contract) and the li
 dogfood of `@jsvision/web`.
 
 ```bash
-yarn build                                      # build @jsvision/core + @jsvision/ui + @jsvision/web first
-yarn workspace @jsvision/examples demo:web      # → http://localhost:5173
+pnpm build                                      # build @jsvision/core + @jsvision/ui + @jsvision/web first
+pnpm --filter @jsvision/examples run demo:web      # → http://localhost:5173
 ```
 
 Open the page and you get a live Turbo Vision desktop: a menu bar, a status line, two

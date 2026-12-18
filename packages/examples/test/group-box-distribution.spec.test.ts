@@ -1,5 +1,5 @@
 /**
- * Distribution specification for GroupBox agent guidance, generated plugin output, and release
+ * Distribution specification for GroupBox agent guidance, generated skill output, and release
  * notes. These assertions pin the supported consumer surfaces independently from their generators.
  */
 import { readFileSync } from 'node:fs';
@@ -12,7 +12,6 @@ function artifact(relativePath: string): string {
 }
 
 const CANONICAL_CATALOG = artifact('../../../tools/jsvision-skill/references/component-catalog.md');
-const GENERATED_CATALOG = artifact('../../../plugins/jsvision-plugin/skills/jsvision/references/component-catalog.md');
 const GENERATED_CONTAINERS = artifact('../../../tools/jsvision-skill/references/api/containers.md');
 const GENERATED_CORE = artifact('../../../tools/jsvision-skill/references/api/core-essentials.md');
 
@@ -27,8 +26,7 @@ describe('GroupBox supported distribution', () => {
     expect(CANONICAL_CATALOG).toMatch(/shadow[\s\S]*two columns[\s\S]*one row/iu);
   });
 
-  test('keeps the assembled plugin copy and generated API category synchronized', () => {
-    expect(GENERATED_CATALOG).toBe(CANONICAL_CATALOG);
+  test('keeps the generated API category synchronized with the public surface', () => {
     expect(GENERATED_CONTAINERS).toContain('## GroupBox');
     expect(GENERATED_CONTAINERS).toContain('interface GroupBoxOptions');
     expect(GENERATED_CONTAINERS).toContain("type GroupBoxTitleAlignment = 'start' | 'center' | 'end'");

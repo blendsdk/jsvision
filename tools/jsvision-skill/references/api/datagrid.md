@@ -1,4 +1,4 @@
-<!-- GENERATED FILE — do not edit by hand. Regenerate with `yarn plugin:update`. Source: @jsvision/* JSDoc. -->
+<!-- GENERATED FILE — do not edit by hand. Regenerate with `pnpm skill:api`. Source: @jsvision/* JSDoc. -->
 
 # API — @jsvision/datagrid — editable enterprise grids
 
@@ -139,14 +139,6 @@ Value-driven cell colour.
 type CellStyle<T, V> = (value: V, row: T) => ThemeRoleName | Style
 ```
 
-## ColumnAlign
-
-Horizontal alignment of a cell's text within its column width.
-
-```ts
-type ColumnAlign = 'left' | 'right' | 'center'
-```
-
 ## ColumnFilter
 
 A single column's filter condition.
@@ -162,14 +154,6 @@ type ColumnFilter<V = unknown> = | { readonly kind: 'set'; readonly selected: Re
       readonly b?: CalendarDate;
     }
   | { readonly kind: 'custom'; readonly predicate: (value: V, row: unknown) => boolean }
-```
-
-## ColumnWidth
-
-How a column is sized: an exact cell count, an `fr` flex weight, or `auto` (measured over rows).
-
-```ts
-type ColumnWidth = number | `${number}fr` | 'auto'
 ```
 
 ## CurrencyFormatOptions
@@ -253,7 +237,7 @@ interface DistinctResult {
 An editable, self-drawing data grid over a typed column model and a GridDataSource.
 
 ```ts
-new EditableDataGrid<T>(opts: EditableDataGridOptions<T>)   // extends Group
+new EditableDataGrid<T>(opts: EditableDataGridOptions<T>)   // extends WidthModeGroup
 // methods & signals:
 rows: EditableGridRows<T>
 overlay: Group
@@ -461,6 +445,7 @@ interface FilterPopupConfig<T> {
   i18n?: I18n;   // Translation service for package-owned labels; defaults to isolated English text.
   distinct?: () => Promise<DistinctResult>;   // When present, embeds the value-list section (added in a later phase).
   availableWidth?: number;   // Host width used to select a complete horizontal or stacked action arrangement.
+  widthMode?: () => WidthMode;   // Active Unicode width mode for translated labels/desired sizing; defaults to `'wcwidth'`.
   onApply: (columnId: string, filter: ColumnFilter) => void;   // Reports an applied condition filter for the column.
   onClear: (columnId: string) => void;   // Reports that the column's filter should be cleared.
   onClose: () => void;   // Closes the popup — called after Apply/Clear and on Escape / click-away.
@@ -478,6 +463,7 @@ interface FilterPopupContext<T> {
   filterType: FilterType;   // The resolved filter type (selects the operator set + operand editors).
   current?: ColumnFilter;   // The column's existing filter, if any (pre-fills a reopened popup).
   distinct: () => Promise<DistinctResult>;   // The distinct-value source for the value-list section.
+  widthMode?: () => WidthMode;   // Active Unicode width mode for popup sizing; defaults to `'wcwidth'`.
   onApply: (columnId: string, filter: ColumnFilter) => void;   // Report an applied condition/set filter for the column.
   onClear: (columnId: string) => void;   // Report that the column's filter should be cleared.
   onClose: () => void;   // Close the popup — call after applying/clearing, or on cancel.
@@ -999,6 +985,7 @@ interface ValueListConfig {
   buttonWidth?: number;   // Forced Select All / Apply width, so a popup can size all its buttons alike; omit to self-size.
   i18n?: I18n;   // Translation service for package-owned labels; defaults to isolated English text.
   availableWidth?: number;   // Available content width used to choose a horizontal or stacked action arrangement.
+  widthMode?: () => WidthMode;   // Active Unicode width mode for desired-width measurement; defaults to `'wcwidth'`.
 }
 ```
 

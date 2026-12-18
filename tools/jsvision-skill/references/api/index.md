@@ -1,4 +1,4 @@
-<!-- GENERATED FILE — do not edit by hand. Regenerate with `yarn plugin:update`. Source: @jsvision/* JSDoc. -->
+<!-- GENERATED FILE — do not edit by hand. Regenerate with `pnpm skill:api`. Source: @jsvision/* JSDoc. -->
 
 # API reference
 
@@ -9,7 +9,7 @@ When you already know which widget you want, open its category page and copy the
 ## Categories
 
 - [Reactivity](./reactivity.md) — Signals, computeds, effects, and reactive control flow. (18 exports)
-- [Layout & view system](./layout-views.md) — The `col`/`row`/`stack` DSL, `View`/`Group`, layout props, and the render root. (47 exports)
+- [Layout & view system](./layout-views.md) — The `col`/`row`/`stack` DSL, `View`/`Group`, layout props, and the render root. (48 exports)
 - [Controls](./controls.md) — Leaf input widgets and the `Input` validators. (32 exports)
 - [Containers, scrolling, lists & tabs](./containers.md) — Scroll bars, scrollers, list views, dialogs, dropdowns, tabs, and split panes. (41 exports)
 - [Data views](./data-views.md) — The `DataGrid` table and the `Tree` outline. (19 exports)
@@ -18,10 +18,10 @@ When you already know which widget you want, open its category page and copy the
 - [Surfaces & terminal](./surfaces-terminal.md) — Offscreen surfaces and the scrollback terminal view. (8 exports)
 - [Text editing](./text-editing.md) — The multi-line `Editor`, `Memo`, and edit-window chrome. (27 exports)
 - [App shell](./app-shell.md) — Application, desktop, windows, menus, status line, and the event loop. (43 exports)
-- [@jsvision/core — engine, capabilities & themes](./core-essentials.md) — Rendering, terminal capabilities, input, colors, contrast, themes, and safety. (215 exports)
+- [@jsvision/core — engine, capabilities & themes](./core-essentials.md) — Rendering, terminal capabilities, input, colors, contrast, themes, and safety. (183 exports)
 - [@jsvision/i18n — catalogs, translation & formatting](./i18n.md) — Catalog authoring, plurals, loading, validation, diagnostics, and locale formatting. (37 exports)
 - [@jsvision/forms — form state & validation](./forms.md) — Typed form state, field bindings, validation, and form dialogs. (12 exports)
-- [@jsvision/datagrid — editable enterprise grids](./datagrid.md) — Typed columns, editing, sorting, filtering, selection, variants, and windowing. (118 exports)
+- [@jsvision/datagrid — editable enterprise grids](./datagrid.md) — Typed columns, editing, sorting, filtering, selection, variants, and windowing. (116 exports)
 - [@jsvision/code-editor — terminal-native source editing](./code-editor.md) — The document model, terminal editor surfaces, language adapters, LSP coordination, themes, safety limits, and observability. (147 exports)
 - [@jsvision/web — browser runtime](./web.md) — Mount an app in an xterm.js terminal; the in-memory browser file system. (19 exports)
 - [@jsvision/files — file dialogs & editor](./files.md) — File/dir dialogs, the file-system seam, and the openers. (35 exports)

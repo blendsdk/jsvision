@@ -2,7 +2,7 @@
  * `demo:kitchen` — the jsvision **kitchen-sink showcase**: one live, interactive app that demos every
  * component, grown alongside the implementation (a Storybook-for-TUI). Run it in a real terminal:
  *
- *   yarn workspace @jsvision/examples demo:kitchen
+ *   pnpm --filter @jsvision/examples run demo:kitchen
  *
  * Navigate with the menu bar (F10 / Alt-letter → a category → a story), the clickable status hints,
  * or Ctrl+→ / Ctrl+← to cycle stories; F1 returns to the welcome catalog; Alt-X exits. Each story is
@@ -19,7 +19,7 @@ async function main(): Promise<number> {
   if (process.stdout.isTTY !== true) {
     process.stdout.write(
       'demo:kitchen needs a real interactive terminal (TTY).\n' +
-        'Run it directly:  yarn workspace @jsvision/examples demo:kitchen\n',
+        'Run it directly:  pnpm --filter @jsvision/examples run demo:kitchen\n',
     );
     return 0;
   }

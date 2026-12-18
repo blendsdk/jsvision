@@ -17,10 +17,11 @@
  * The close glyph is `×` (rather than a filled square) because a square renders at an ambiguous width
  * on many terminals and would misalign.
  */
-import type { Style } from '@jsvision/core';
+import type { Style, TextWidthPolicy, WidthMode } from '@jsvision/core';
 import type { DrawContext, Point } from '../view/index.js';
 import type { Size2D } from '../layout/index.js';
 import { clipCellText, stringWidth } from '../controls/measure.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 
 /** Frame cells reserved around an unnumbered title for icons, padding, and border spacing. */
 const FRAME_TITLE_CHROME = 16;
@@ -30,14 +31,21 @@ const FRAME_TITLE_CHROME = 16;
  *
  * @param title Visible title text.
  * @param numbered Whether the frame also shows a window number.
+ * @param policy Legacy width mode or text width policy used to measure the title; defaults to
+ *   `'wcwidth'` with emoji `'unknown'`.
  * @returns Required full frame width in terminal cells.
  * @example
  * import { frameTitleMinimumWidth } from '@jsvision/ui';
  *
  * const width = frameTitleMinimumWidth('Settings');
+ * const wide = frameTitleMinimumWidth('¡', false, 'ambiguous-wide');
  */
-export function frameTitleMinimumWidth(title: string, numbered = false): number {
-  return stringWidth(title) + FRAME_TITLE_CHROME + (numbered ? 4 : 0);
+export function frameTitleMinimumWidth(
+  title: string,
+  numbered = false,
+  policy: WidthMode | TextWidthPolicy = 'wcwidth',
+): number {
+  return stringWidth(title, policy) + FRAME_TITLE_CHROME + (numbered ? 4 : 0);
 }
 
 /** A frame hit-zone — what a mouse-down at a window-local point means. */
@@ -116,18 +124,19 @@ const DOUBLE_BORDER: BorderGlyphs = {
  * @param style  The border fg/bg style.
  */
 function drawBorder(ctx: DrawContext, w: number, h: number, glyphs: BorderGlyphs, style: Style): void {
+  const chrome = chromeOpsOf(ctx) ?? ctx;
   ctx.fillRect(0, 0, w, h, ' ', style); // opaque interior
-  ctx.text(0, 0, glyphs.tl, style);
-  ctx.text(w - 1, 0, glyphs.tr, style);
-  ctx.text(0, h - 1, glyphs.bl, style);
-  ctx.text(w - 1, h - 1, glyphs.br, style);
+  chrome.text(0, 0, glyphs.tl, style);
+  chrome.text(w - 1, 0, glyphs.tr, style);
+  chrome.text(0, h - 1, glyphs.bl, style);
+  chrome.text(w - 1, h - 1, glyphs.br, style);
   for (let col = 1; col < w - 1; col += 1) {
-    ctx.text(col, 0, glyphs.h, style);
-    ctx.text(col, h - 1, glyphs.h, style);
+    chrome.text(col, 0, glyphs.h, style);
+    chrome.text(col, h - 1, glyphs.h, style);
   }
   for (let row = 1; row < h - 1; row += 1) {
-    ctx.text(0, row, glyphs.v, style);
-    ctx.text(w - 1, row, glyphs.v, style);
+    chrome.text(0, row, glyphs.v, style);
+    chrome.text(w - 1, row, glyphs.v, style);
   }
 }
 
@@ -144,6 +153,8 @@ export function drawFrame(ctx: DrawContext, size: Size2D, state: FrameState, rol
   const { width: w, height: h } = size;
   if (w < 2 || h < 2) return; // too small for a frame — draw nothing
   const theme = ctx.role(role);
+  const chrome = chromeOpsOf(ctx) ?? ctx;
+  const policy = ctx.caps.unicode;
   const borderStyle = { fg: theme.border, bg: theme.bg };
   const titleStyle = { fg: theme.title, bg: theme.bg };
   // The brighter icon accent: the `[ ]` brackets keep the border colour, while the inner icon glyph
@@ -157,7 +168,7 @@ export function drawFrame(ctx: DrawContext, size: Size2D, state: FrameState, rol
   // Window number (1–9) at column w-7, in the border colour — shown on both active and inactive
   // windows (unlike the close/zoom boxes, which are active-only).
   if (state.number !== undefined && state.number >= 1 && state.number <= 9 && w >= 8) {
-    ctx.text(w - 7, 0, String(state.number), borderStyle);
+    chrome.text(w - 7, 0, String(state.number), borderStyle);
   }
 
   // Centered title, clipped in renderer cells so wide and combining glyphs agree with placement.
@@ -165,9 +176,9 @@ export function drawFrame(ctx: DrawContext, size: Size2D, state: FrameState, rol
   if (state.title.length > 0) {
     let max = w - FRAME_TITLE_CHROME;
     if (state.number !== undefined) max -= 4; // −4: window number
-    const titleText = clipCellText(state.title, max);
+    const titleText = clipCellText(state.title, max, policy);
     if (titleText.length > 0) {
-      const i = Math.max(1, Math.floor((w - stringWidth(titleText)) / 2));
+      const i = Math.max(1, Math.floor((w - stringWidth(titleText, policy)) / 2));
       ctx.text(i - 1, 0, ` ${titleText} `, titleStyle);
     }
   }
@@ -180,14 +191,14 @@ export function drawFrame(ctx: DrawContext, size: Size2D, state: FrameState, rol
   const zoomable = state.zoomable ?? true;
   if (state.active && w >= 8) {
     if (closable) {
-      ctx.text(2, 0, '[', borderStyle);
-      ctx.text(3, 0, CLOSE_GLYPH, iconStyle);
-      ctx.text(4, 0, ']', borderStyle);
+      chrome.text(2, 0, '[', borderStyle);
+      chrome.text(3, 0, CLOSE_GLYPH, iconStyle);
+      chrome.text(4, 0, ']', borderStyle);
     }
     if (zoomable) {
-      ctx.text(w - 5, 0, '[', borderStyle);
-      ctx.text(w - 4, 0, state.zoomed ? RESTORE_GLYPH : MAXIMIZE_GLYPH, iconStyle);
-      ctx.text(w - 3, 0, ']', borderStyle);
+      chrome.text(w - 5, 0, '[', borderStyle);
+      chrome.text(w - 4, 0, state.zoomed ? RESTORE_GLYPH : MAXIMIZE_GLYPH, iconStyle);
+      chrome.text(w - 3, 0, ']', borderStyle);
     }
   }
 
@@ -195,10 +206,10 @@ export function drawFrame(ctx: DrawContext, size: Size2D, state: FrameState, rol
   // single-line `└─` (cols 0,1) and `─┘` (cols w-2,w-1) in the icon accent so they stand out against
   // the double-line active border.
   if (state.active && state.resizable && w >= 4) {
-    ctx.text(0, h - 1, SINGLE_BORDER.bl, iconStyle); // └
-    ctx.text(1, h - 1, SINGLE_BORDER.h, iconStyle); // ─
-    ctx.text(w - 2, h - 1, SINGLE_BORDER.h, iconStyle); // ─
-    ctx.text(w - 1, h - 1, SINGLE_BORDER.br, iconStyle); // ┘
+    chrome.text(0, h - 1, SINGLE_BORDER.bl, iconStyle); // └
+    chrome.text(1, h - 1, SINGLE_BORDER.h, iconStyle); // ─
+    chrome.text(w - 2, h - 1, SINGLE_BORDER.h, iconStyle); // ─
+    chrome.text(w - 1, h - 1, SINGLE_BORDER.br, iconStyle); // ┘
   }
 }
 

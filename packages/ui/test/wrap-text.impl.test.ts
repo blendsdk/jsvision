@@ -20,19 +20,13 @@ test('a lone surrogate in the input is consumed rather than looped on', () => {
   expect(wrapText(`ab${lone}`, 10)).toEqual([`ab${lone}`]);
 });
 
-// Grapheme clusters are explicitly out of scope: a ZWJ sequence or a skin-tone modifier is several
-// code points, and the wrap may fall between them. Pinned so that a future grapheme-aware wrap is a
-// deliberate, visible change — the same way the surrogate-pair gap was pinned before it was fixed.
-test('a ZWJ sequence may still wrap between its code points (documented limitation)', () => {
+// Grapheme clusters are now kept whole: a ZWJ sequence is one 2-column cluster and wraps only as a
+// unit, never between its component code points.
+test('a ZWJ sequence stays one cluster and never wraps between its code points', () => {
   const family = '👨‍👩‍👧'; // man + ZWJ + woman + ZWJ + girl — one rendered grapheme
-  const lines = wrapText(family, 2);
-  // It breaks into more than one line: each component emoji is measured on its own.
-  expect(lines.length).toBeGreaterThan(1);
-  // But every line is still made of whole code points — no surrogate is ever halved.
-  for (const line of lines) {
-    expect([...line].every((cp) => cp.codePointAt(0) !== undefined)).toBe(true);
-    expect(line).toBe([...line].join(''));
-  }
+  expect(wrapText(family, 2)).toEqual([family]);
+  expect(wrapText(family, 1)).toEqual([family]); // wider than the width still emits whole
+  expect(wrapText(`a${family}b`, 3)).toEqual([`a${family}`, 'b']);
 });
 
 // A zero-width combining mark adds no columns, so it never forces a break of its own.

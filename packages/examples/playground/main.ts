@@ -3,7 +3,7 @@
  *
  * Run it (needs a real terminal):
  *
- *   yarn workspace @jsvision/examples playground
+ *   pnpm --filter @jsvision/examples run playground
  *
  * The smallest complete application: a menu bar, a status line, one window with
  * a line of text, and a quit path (Alt-X). Terminal capabilities are
@@ -29,7 +29,7 @@ async function main(): Promise<number> {
   if (process.stdout.isTTY !== true) {
     process.stdout.write(
       'playground needs a real interactive terminal (TTY).\n' +
-        'Run it directly:  yarn workspace @jsvision/examples playground\n',
+        'Run it directly:  pnpm --filter @jsvision/examples run playground\n',
     );
     return 0;
   }

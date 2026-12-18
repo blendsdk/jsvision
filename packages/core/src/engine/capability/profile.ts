@@ -34,8 +34,19 @@ export interface MouseCaps {
 
 /** Unicode rendering capabilities. */
 export interface UnicodeCaps {
+  /** Whether the terminal/process locale supports UTF-8 text output. */
   readonly utf8: boolean;
+  /**
+   * Cluster-width policy consumed by JSVision's grapheme measurement, layout, cells, and
+   * rendering controls.
+   */
   readonly widthMode: 'wcwidth' | 'ambiguous-wide';
+  /**
+   * Emoji-presentation width policy consumed by JSVision's shared text-width policy. `'narrow'`
+   * measures emoji-presentation clusters as one cell; `'wide'` and `'unknown'` measure them as two
+   * cells (the wide-compatible fallback). No live probe infers emoji width: refine it through
+   * capability overrides or pass a caller `TextWidthPolicy`.
+   */
   readonly emoji: 'narrow' | 'wide' | 'unknown';
 }
 
@@ -50,9 +61,18 @@ export interface OscCaps {
   readonly progress9_4: boolean;
 }
 
-/** Keyboard-protocol capabilities. */
+/**
+ * Detected enhanced-keyboard protocol support, not whether the host enabled a protocol.
+ *
+ * Activation is the host/application `keyboardProtocol` option. Static table entries may depend
+ * on terminal configuration or version (for example WezTerm requires `enable_kitty_keyboard=true`,
+ * Windows Terminal Kitty support is 1.25+, iTerm2 is approximately 3.5+, and Alacritty is 0.13+);
+ * live probing can add positive hints when the terminal replies.
+ */
 export interface KeyboardCaps {
+  /** Whether Kitty keyboard protocol support is advertised (enable with `keyboardProtocol`). */
   readonly kittyFlags: boolean;
+  /** Whether xterm `modifyOtherKeys` support is advertised (enable with `keyboardProtocol`). */
   readonly modifyOtherKeys: boolean;
 }
 

@@ -1,3 +1,4 @@
+import type { WidthMode } from '@jsvision/core';
 import type { I18n } from '@jsvision/i18n';
 import { stringWidth } from '@jsvision/ui';
 
@@ -44,12 +45,17 @@ const DIAGNOSTIC_DEFAULTS = Object.freeze({
  * clipCodeEditorDisplayText('A界B', 3); // 'A界'
  * ```
  */
-export function clipCodeEditorDisplayText(text: string, maximumWidth: number, ellipsis = true): string {
+export function clipCodeEditorDisplayText(
+  text: string,
+  maximumWidth: number,
+  ellipsis = true,
+  widthMode: WidthMode = 'wcwidth',
+): string {
   const width = boundedWidth(maximumWidth);
   if (width === 0 || typeof text !== 'string') return '';
   const normalized: { text: string; width: number }[] = [];
   for (const character of text) {
-    const characterWidth = stringWidth(character);
+    const characterWidth = stringWidth(character, widthMode);
     if (characterWidth === 0) {
       const previous = normalized.at(-1);
       if (previous !== undefined) previous.text += character;
@@ -97,6 +103,7 @@ export function formatCodeEditorDiagnosticOverlay(
   overlay: CodeEditorOverlayPresentation,
   i18n: I18n = createEnglishCodeEditorI18n(),
   maximumWidth = 240,
+  widthMode: WidthMode = 'wcwidth',
 ): readonly string[] {
   const diagnostic = ownData(overlay, 'diagnostic');
   if (isObject(diagnostic)) {
@@ -106,7 +113,7 @@ export function formatCodeEditorDiagnosticOverlay(
       const label = i18n.t(`code-editor.diagnostic.severity.${severity}`, {
         defaultMessage: DIAGNOSTIC_DEFAULTS[severity],
       });
-      return Object.freeze([clipCodeEditorDisplayText(`[${label}] ${detail}`, maximumWidth)]);
+      return Object.freeze([clipCodeEditorDisplayText(`[${label}] ${detail}`, maximumWidth, true, widthMode)]);
     }
   }
   const items = ownData(overlay, 'items');
@@ -118,7 +125,7 @@ export function formatCodeEditorDiagnosticOverlay(
   const rows: string[] = [];
   for (let index = 0; index < length; index += 1) {
     const row = sanitizeProtocolText(ownData(items, String(index)), 65_536);
-    if (row !== undefined) rows.push(clipCodeEditorDisplayText(row, maximumWidth));
+    if (row !== undefined) rows.push(clipCodeEditorDisplayText(row, maximumWidth, true, widthMode));
   }
   return Object.freeze(rows);
 }
@@ -202,6 +209,7 @@ export function formatCodeEditorStatus(
   status: { readonly language: string; readonly line: number; readonly column: number },
   i18n: I18n = createEnglishCodeEditorI18n(),
   maximumWidth = 2_000,
+  widthMode: WidthMode = 'wcwidth',
 ): string {
   const language = sanitizeProtocolText(ownData(status, 'language'), 2_000) ?? '';
   const lineValue = positiveInteger(ownData(status, 'line'));
@@ -211,11 +219,13 @@ export function formatCodeEditorStatus(
   const position = `${line} ${i18n.number(lineValue)}, ${column} ${i18n.number(columnValue)}`;
   const complete = language.length === 0 ? position : `${position}  ${language}`;
   const width = boundedWidth(maximumWidth);
-  if (stringWidth(complete) <= width) return complete;
-  const positionWidth = stringWidth(position);
+  if (stringWidth(complete, widthMode) <= width) return complete;
+  const positionWidth = stringWidth(position, widthMode);
   if (positionWidth === width) return position;
-  if (positionWidth < width) return `${position}${clipCodeEditorDisplayText('…', width - positionWidth, false)}`;
-  return clipCodeEditorDisplayText(position, width);
+  if (positionWidth < width) {
+    return `${position}${clipCodeEditorDisplayText('…', width - positionWidth, false, widthMode)}`;
+  }
+  return clipCodeEditorDisplayText(position, width, true, widthMode);
 }
 
 /** Reads an own data property without invoking hostile getters or proxy traps beyond the descriptor lookup. */

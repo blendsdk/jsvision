@@ -120,7 +120,7 @@ describe('In production course and authentic-substitute contract', () => {
     expect(source).toMatch(
       /(?:public entry|package entry|exports)[\s\S]{0,300}(?:never|avoid|do not)[\s\S]{0,250}internal/iu,
     );
-    expect(source).toMatch(/(?:frozen lockfile|immutable install|yarn\.lock)[\s\S]{0,300}(?:build|verify)/iu);
+    expect(source).toMatch(/(?:frozen lockfile|immutable install|pnpm-lock\.yaml)[\s\S]{0,300}(?:build|verify)/iu);
     expect(source).toMatch(/(?:artifact|bundle|dist)[\s\S]{0,350}(?:checksum|digest|version|commit)/iu);
     expect(source).toMatch(/(?:CommonJS|require\(\))[\s\S]{0,300}(?:unsupported|dynamic import|ESM)/iu);
   });

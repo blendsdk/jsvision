@@ -230,7 +230,7 @@ describe('Internationalization course contract', () => {
       /diagnostic[\s\S]{0,350}(?:bounded|100)[\s\S]{0,350}(?:deduplicat|value-free)[\s\S]{0,350}(?:parameter value|translated text)/iu,
     );
     expect(source).toMatch(/unsafe[\s\S]{0,300}(?:control|bidi|Unicode|terminal)/iu);
-    expect(source).toContain('yarn workspace @jsvision/examples demo:i18n');
+    expect(source).toContain('pnpm --filter @jsvision/examples run demo:i18n');
     expect(source).toMatch(
       /en[\s,|/]+nl[\s,|/]+de[\s,|/]+fr[\s,|/]+es[\s,|/]+it[\s,|/]+pt-PT[\s,|/]+pl[\s,|/]+ro[\s,|/]+sv/u,
     );

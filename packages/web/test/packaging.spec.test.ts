@@ -1,7 +1,7 @@
 /**
  * Specification test (immutable oracle) — `@jsvision/web` packaging (ST-1, ST-12).
  *
- * ST-1: `yarn workspace @jsvision/web build` (run by turbo before `test`) emits the three dist
+ * ST-1: `pnpm --filter @jsvision/web run build` (run by turbo before `test`) emits the three dist
  * artifacts — `dist/index.js`, `dist/index.d.ts`, and the standalone `dist/browser-stubs.js`.
  * ST-12: the `@jsvision/web/browser-stubs` subpath resolves and each stub **throws** when invoked; the
  * `.` barrel does **not** re-export the stubs (importing the package never drags the throwing native

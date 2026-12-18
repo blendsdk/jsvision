@@ -39,13 +39,14 @@
     "check:docs": "node ../../scripts/check-jsdoc.mjs ."
   },
   "dependencies": {
-    "@jsvision/core": "1.7.1",
-    "@jsvision/ui": "1.7.1",
-    "@jsvision/files": "1.7.1"
+    "@jsvision/core": "workspace:*",
+    "@jsvision/ui": "workspace:*",
+    "@jsvision/files": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.1.1",
     "@xterm/headless": "^6.0.0",
+    "@xterm/xterm": "^6.0.0",
     "vitest": "^4.1.10"
   }
 }

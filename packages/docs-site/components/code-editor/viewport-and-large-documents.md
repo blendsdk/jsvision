@@ -21,7 +21,10 @@ const tier = classifyDocumentSize({ bytes: sourceBytes, lines: lineCount });
 
 Mouse coordinates are translated through frame, gutter, scroll, visual-column, and folded-row
 geometry before they become document positions. Resize the containing `Template1Dialog` to test
-that projection under both compact and maximized layouts.
+that projection under both compact and maximized layouts. `CodeEditor` and `projectCodeEditor`
+synchronize document geometry, projection, caret/mouse mapping, and presentation from the active
+`caps.unicode.widthMode`; standalone document helpers default to `'wcwidth'` unless you pass the
+mode explicitly or call `document.setWidthMode()`.
 
 <PlayExample id="code-editor/viewport-mouse"
   title="Responsive viewport laboratory"

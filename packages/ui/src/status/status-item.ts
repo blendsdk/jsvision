@@ -13,8 +13,9 @@
 import type { Style } from '@jsvision/core';
 import { View } from '../view/index.js';
 import type { DrawContext } from '../view/index.js';
-import type { Size2D } from '../layout/index.js';
+import type { LayoutMeasureContext, Size2D } from '../layout/index.js';
 import { parseTilde, tildeSegments, accentStyle } from '../menu/index.js';
+import { stringWidth } from '../controls/measure.js';
 
 /**
  * A status entry's readable contract: its (possibly live) label, the command it emits, and an
@@ -89,8 +90,8 @@ export class StatusItemView extends View implements StatusItem {
    *
    * @returns The `{ width, height: 1 }` this item wants.
    */
-  override measure(): Size2D {
-    return { width: parseTilde(this.rawText()).text.length + 2, height: 1 };
+  override measure(_available?: Size2D, context?: LayoutMeasureContext): Size2D {
+    return { width: stringWidth(parseTilde(this.rawText()).text, context) + 2, height: 1 };
   }
 
   /**
@@ -121,10 +122,13 @@ export class StatusItemView extends View implements StatusItem {
     const hotStyle = this.pressed ? selAccent : accent;
 
     const raw = this.rawText();
-    const width = parseTilde(raw).text.length + 2;
+    const policy = ctx.caps.unicode;
+    const width = stringWidth(parseTilde(raw).text, policy) + 2;
     ctx.fillRect(0, 0, width, 1, ' ', style); // colour the full span, both pad columns included
+    let displayCol = 0;
     for (const seg of tildeSegments(raw)) {
-      ctx.text(1 + seg.col, 0, seg.text, enabled && seg.hot ? hotStyle : style);
+      ctx.text(1 + displayCol, 0, seg.text, enabled && seg.hot ? hotStyle : style);
+      displayCol += stringWidth(seg.text, policy);
     }
   }
 }

@@ -12,7 +12,8 @@
  */
 import { View } from '../view/index.js';
 import type { DrawContext, DispatchEvent } from '../view/index.js';
-import type { Size2D } from '../layout/index.js';
+import type { LayoutMeasureContext, Size2D } from '../layout/index.js';
+import { chromeOpsOf } from '../view/draw-context.js';
 import { parseTilde, tildeSegments, accentStyle } from '../menu/index.js';
 import type { ParsedLabel } from '../menu/index.js';
 import { stringWidth } from './measure.js';
@@ -143,8 +144,8 @@ export class Button extends View {
    *
    * @returns The natural `{ width, height }` in terminal cells.
    */
-  override measure(): Size2D {
-    return { width: stringWidth(this.parsed.text) + 4, height: 2 };
+  override measure(_available?: Size2D, context?: LayoutMeasureContext): Size2D {
+    return { width: stringWidth(this.parsed.text, context) + 4, height: 2 };
   }
 
   /**
@@ -166,6 +167,7 @@ export class Button extends View {
     // A disabled button draws its hotkey run in the plain face colour — a greyed hotkey never lights up.
     const accent = disabled ? face : accentStyle(ctx.color('buttonShortcut'), ctx.revealAccelerators);
     const shadow = ctx.color('buttonShadow');
+    const chrome = chromeOpsOf(ctx) ?? ctx;
     const down = this.pressed;
     const { width: w, height: h } = ctx.size;
     if (w < 2 || h < 2) return; // needs at least a content row plus the bottom shadow row
@@ -182,7 +184,7 @@ export class Button extends View {
         ctx.text(1, y, ' ', shadow); // pressed: the face shifts one cell to the right
         titleIndent = 2;
       } else {
-        ctx.text(s, y, y === 0 ? '\u2584' : '\u2588', shadow); // shadow glyphs down the right column
+        chrome.text(s, y, y === 0 ? '\u2584' : '\u2588', shadow); // shadow glyphs down the right column
         titleIndent = 1;
       }
       if (y === titleRow) this.drawTitle(ctx, y, s, titleIndent, face, accent);
@@ -190,7 +192,7 @@ export class Button extends View {
     // Bottom shadow row: two leading spaces, then the shadow fill across the remaining columns.
     const by = h - 1;
     ctx.fillRect(0, by, Math.min(2, w), 1, ' ', shadow);
-    if (s - 1 > 0) ctx.fillRect(2, by, s - 1, 1, bottomFill, shadow);
+    if (s - 1 > 0) chrome.fillRect(2, by, s - 1, 1, bottomFill, shadow);
   }
 
   /**
@@ -212,10 +214,13 @@ export class Button extends View {
     face: ReturnType<DrawContext['color']>,
     accent: ReturnType<DrawContext['color']>,
   ): void {
-    const textW = stringWidth(this.parsed.text);
+    const policy = ctx.caps.unicode;
+    const textW = stringWidth(this.parsed.text, policy);
     const l = Math.max(1, Math.floor((s - textW - 1) / 2));
+    let displayCol = 0;
     for (const seg of tildeSegments(this.raw)) {
-      ctx.text(indent + l + seg.col, row, seg.text, seg.hot ? accent : face);
+      ctx.text(indent + l + displayCol, row, seg.text, seg.hot ? accent : face);
+      displayCol += stringWidth(seg.text, policy);
     }
   }
 

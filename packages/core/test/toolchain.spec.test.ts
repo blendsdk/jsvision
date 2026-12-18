@@ -113,18 +113,17 @@ test('ST-10: guard also rejects a native optional runtime dependency', () => {
   }
 });
 
-// ST-11 (AC-2 structure, AR-4, AR-23): the CI workflow covers the full matrix.
-test('ST-11: ci.yml declares the 3×2 OS/Node matrix and runs verify', () => {
+// ST-11 (AC-2 structure, AR-4, AR-23): the CI workflow covers the full OS matrix on one LTS Node.
+test('ST-11: ci.yml declares the 3-OS matrix on Node 24 and runs verify', () => {
   const yml = readFileSync(resolve(monorepoRoot, '.github/workflows/ci.yml'), 'utf8');
   for (const os of ['ubuntu-latest', 'macos-latest', 'windows-latest']) {
     expect(yml.includes(os)).toBeTruthy();
   }
-  for (const node of ['22', '24']) {
-    // Node 20 dropped (EOL 2026-04); the supported matrix is the maintenance
-    // LTS (22) and the active LTS (24).
-    expect(new RegExp(`(^|[^0-9])${node}([^0-9]|$)`, 'm').test(yml)).toBeTruthy();
-  }
-  expect(/yarn verify/.test(yml)).toBeTruthy();
+  // Single supported CI runtime: Node 24 (Maintenance LTS); no Node-axis matrix remains.
+  expect(yml).toMatch(/node-version:\s*24\b/);
+  expect(yml).not.toMatch(/node-version:\s*(?:22|23|25|26)\b/);
+  expect(yml).not.toMatch(/matrix\.node/);
+  expect(/pnpm verify/.test(yml)).toBeTruthy();
 });
 
 // ST-12 removed (runtime AR-22): it tested the custom scripts/run-tests.mjs

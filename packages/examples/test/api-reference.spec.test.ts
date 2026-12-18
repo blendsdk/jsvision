@@ -17,7 +17,7 @@ import {
   CATEGORIES,
   compareApiNames,
   firstLineDifference,
-} from '../../../scripts/gen-plugin-api.mjs';
+} from '../../../scripts/gen-skill-api.mjs';
 import { barrelExports } from '../../docs-site/src/api/barrel-exports.mjs';
 
 const entry = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));

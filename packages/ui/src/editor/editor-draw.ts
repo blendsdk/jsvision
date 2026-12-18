@@ -9,22 +9,33 @@
  */
 import type { DrawContext, ThemeRoleName } from '../view/index.js';
 import { Commands } from '../status/index.js';
-import { nextLine } from './buffer/index.js';
+import { charPos, lineStart, nextLine } from './buffer/index.js';
 import { formatLine } from './format.js';
 import { lineMove } from './buffer/index.js';
 import { EditorCommands } from './editor-actions.js';
 import type { Point } from '../view/index.js';
 import { charPtr } from './buffer/index.js';
 import type { Editor } from './editor.js';
+import { resolveTextWidthPolicy } from '@jsvision/core';
+import { editorWidthMode, setEditorWidthMode } from './editor-width.js';
 
 /** The fixed horizontal scroll extent, in columns — how far right a line can scroll. */
 export const MAX_LINE_LENGTH = 256;
 
 /** Paint the visible rows from the current scroll anchor, colouring selected runs. */
 export function drawEditor(ed: Editor, ctx: DrawContext, normalRole: ThemeRoleName, selectedRole: ThemeRoleName): void {
+  const policy = resolveTextWidthPolicy(ctx.caps.unicode);
+  const active = editorWidthMode(ed);
+  if (policy.widthMode !== active.widthMode || policy.emoji !== active.emoji) {
+    setEditorWidthMode(ed, policy);
+    ed.curX = charPos(ed.buf, lineStart(ed.buf, ed.curPtr), ed.curPtr, policy);
+    ed.curPos.set({ line: ed.curY + 1, col: ed.curX + 1 });
+    ed.indicator?.setValue({ line: ed.curY + 1, col: ed.curX + 1 }, ed.modified());
+    ed.trackCursor(false);
+  }
   const dy = ed.delta.y();
   if (ed.drawLine !== dy) {
-    ed.drawPtrP = lineMove(ed.buf, ed.drawPtrP, dy - ed.drawLine);
+    ed.drawPtrP = lineMove(ed.buf, ed.drawPtrP, dy - ed.drawLine, policy);
     ed.drawLine = dy;
   }
   const sel = ed.selStartP !== ed.selEndP ? { start: ed.selStartP, end: ed.selEndP } : null;
@@ -32,7 +43,7 @@ export function drawEditor(ed: Editor, ctx: DrawContext, normalRole: ThemeRoleNa
   const selected = ctx.color(selectedRole);
   let linePtr = ed.drawPtrP;
   for (let y = 0; y < ctx.size.height; y++) {
-    const cells = formatLine(ed.buf, linePtr, ed.delta.x(), ctx.size.width, sel);
+    const cells = formatLine(ed.buf, linePtr, ed.delta.x(), ctx.size.width, sel, policy);
     let x = 0;
     let run = '';
     let runStart = 0;
@@ -134,6 +145,7 @@ export function editorViewResized(ed: Editor, size: { width: number; height: num
 export function editorMousePtr(ed: Editor, local: Point): number {
   const mx = Math.max(0, Math.min(local.x, ed.viewW() - 1));
   const my = Math.max(0, Math.min(local.y, ed.viewH() - 1));
-  const linePtr = lineMove(ed.buf, ed.drawPtrP, my + ed.delta.y() - ed.drawLine);
-  return charPtr(ed.buf, linePtr, mx + ed.delta.x());
+  const policy = editorWidthMode(ed);
+  const linePtr = lineMove(ed.buf, ed.drawPtrP, my + ed.delta.y() - ed.drawLine, policy);
+  return charPtr(ed.buf, linePtr, mx + ed.delta.x(), policy);
 }

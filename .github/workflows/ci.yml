@@ -3,9 +3,9 @@
 # The project is pre-1.0 and far from release, so there is deliberately NO
 # publish/deploy step here (publish-with-provenance comes at a later milestone).
 #
-# Cross-platform matrix: 3 OSes × 2 supported-LTS Node versions = 6 cells. Every cell
-# installs the workspace (yarn), typechecks each package (fail-fast), then runs
-# `yarn verify` (lint + turbo typecheck/build/unit-tests/docs-guard) across the packages,
+# Cross-platform matrix: 3 OSes on the single Node 24 LTS = 3 cells. Every cell
+# installs the workspace (pnpm), typechecks each package (fail-fast), then runs
+# `pnpm verify` (lint + turbo typecheck/build/unit-tests/docs-guard) across the packages,
 # then guards the dependency policy, the lockstep versions, the
 # audit, and the package file set. The end-to-end suites (restore-on-exit, signals,
 # pack-and-install, probe) run on POSIX only because their SIGTERM/SIGHUP cases are POSIX.
@@ -18,7 +18,7 @@ on:
 
 jobs:
   build-test:
-    name: build & test (${{ matrix.os }}, node ${{ matrix.node }})
+    name: build & test (${{ matrix.os }}, node 24)
     runs-on: ${{ matrix.os }}
     # A healthy cell finishes in 3–6 minutes, so this is roughly 5x headroom over the slowest
     # observed run. It is not a performance budget — it is there because a hosted runner can wedge
@@ -29,7 +29,6 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        node: [22, 24]
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -39,20 +38,24 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Node ${{ matrix.node }}
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          cache: true
+
+      - name: Set up Node 24
         uses: actions/setup-node@v5
         with:
-          node-version: ${{ matrix.node }}
-          cache: yarn
+          node-version: 24
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       # Per-package typecheck up front (turbo builds each package's deps via `^build`, then
       # `tsc --noEmit` per package) so a type error fails here in seconds with clear per-package
       # attribution, before the heavier build/test in Verify. Verify re-runs it as a cache hit.
       - name: Typecheck (per package, fail-fast)
-        run: yarn typecheck
+        run: pnpm typecheck
 
       # The cross-platform matrix exists to validate the SHIPPED runtime (core, ui,
       # web, files) on each OS — the native tty host, path handling, and byte output
@@ -65,29 +68,29 @@ jobs:
       # runs on every OS.
       - name: 'Verify — all packages (Linux)'
         if: runner.os == 'Linux'
-        run: yarn verify
+        run: pnpm verify
 
       - name: 'Verify — shipped packages only (Windows/macOS)'
         if: runner.os != 'Linux'
-        run: yarn verify:shipped
+        run: pnpm verify:shipped
 
       # Informational only: prints median/p95, never gates. Scoped to a single cell to avoid
       # redundant runs and Windows shell-quoting. The hard ceiling belongs to the deliberate
-      # serial `yarn perf:check` command, not a shared CI runner.
+      # serial `pnpm perf:check` command, not a shared CI runner.
       - name: Performance bench (informational — one cell, never fails)
-        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        if: matrix.os == 'ubuntu-latest'
         continue-on-error: true
-        run: yarn bench
+        run: pnpm bench
 
       - name: End-to-end tests (POSIX only — SIGTERM/SIGHUP, real child processes)
         if: runner.os != 'Windows'
         run: |
-          yarn workspace @jsvision/core test:e2e
-          yarn workspace @jsvision/examples test:e2e
-          yarn workspace @jsvision/theme-designer test:e2e
+          pnpm --filter @jsvision/core run test:e2e
+          pnpm --filter @jsvision/examples run test:e2e
+          pnpm --filter @jsvision/theme-designer run test:e2e
 
       - name: Dependency policy guard (no native runtime deps)
-        run: yarn check:deps
+        run: pnpm check:deps
 
       - name: Package VERSION constants match their package.json
         run: node scripts/sync-package-versions.mjs --check
@@ -97,12 +100,10 @@ jobs:
       # Dev-only build tooling (VitePress/Vite/esbuild/mermaid for the docs site,
       # Vite/xterm for the examples) never ships and is out of scope here.
       - name: Security audit (high/critical, production deps)
-        run: |
-          npm install --package-lock-only --ignore-scripts
-          npm audit --omit=dev --audit-level=high
+        run: pnpm audit --prod --audit-level=high
 
       - name: Packaging sanity (file allowlist, no publish)
-        run: npm pack --dry-run --workspace @jsvision/core
+        run: pnpm --filter @jsvision/core pack --dry-run
 
   release-preflight:
     name: release preflight
@@ -116,22 +117,26 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Node 22
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          cache: true
+
+      - name: Set up Node 24
         uses: actions/setup-node@v5
         with:
-          node-version: 22
-          cache: yarn
+          node-version: 24
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       # Verify the committed tree before release preparation mutates version sources. This keeps
-      # plugin:update limited to deterministic release-derived changes rather than hiding drift.
+      # skill:api limited to deterministic release-derived changes rather than hiding drift.
       - name: Verify the candidate merge
-        run: yarn verify
+        run: pnpm verify
 
       - name: Simulate release preparation
-        run: yarn release:prepare
+        run: pnpm release:prepare
 
       - name: Rebuild the prepared packages
-        run: yarn build
+        run: pnpm build
