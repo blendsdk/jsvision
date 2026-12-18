@@ -11,8 +11,9 @@
 # Only @jsvision/core, @jsvision/ui, @jsvision/i18n, @jsvision/files,
 # @jsvision/datagrid, @jsvision/code-editor, and @jsvision/forms are public; every
 # other workspace (including @jsvision/web, which stays internal for now) is
-# `private` and npm skips it. Provenance requires the id-token permission and a
-# `repository` field in each published package (both satisfied here).
+# `private` and npm skips it. Publishing uses npm trusted publishing (OIDC) with
+# automatic provenance, requiring the id-token permission and a matching
+# `repository` field in each published package (all satisfied here).
 #
 name: Release
 
@@ -81,13 +82,14 @@ jobs:
           git commit -m "chore(release): v${VERSION} [skip ci]"
           git tag "v${VERSION}"
 
-      - name: Publish to npm (lockstep, provenance, push the release commit)
-        # lockstep detects pnpm from pnpm-lock.yaml and delegates publishing to the pnpm CLI.
-        # setup-node writes the npmjs auth token to .npmrc, and npm_config_registry below
-        # keeps the publish registry pinned to registry.npmjs.org for provenance.
+      - name: Publish to npm (trusted publishing, provenance, push the release commit)
+        # Trusted publishing (OIDC): each published @jsvision/* package must have a
+        # GitHub Actions trusted publisher configured on npmjs.com with repository
+        # blendsdk/jsvision, workflow filename release.yml, and npm publish allowed.
+        # No long-lived NPM_TOKEN is used. lockstep detects pnpm from pnpm-lock.yaml
+        # and delegates publishing to the pnpm CLI.
         run: pnpm exec lockstep publish --tag "$RELEASE_DIST_TAG" --git-push --provenance
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           npm_config_registry: 'https://registry.npmjs.org/'
 
       # `--git-push` pushes the release BRANCH; the tag created above lives only in the
