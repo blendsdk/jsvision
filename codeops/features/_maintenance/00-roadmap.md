@@ -22,3 +22,4 @@
 | T-05 | Deduplicate cross-package re-exports in the skill API reference | — | [dedupe-skill-api-reexports](plans/dedupe-skill-api-reexports/99-execution-plan.md) | Done | ✅ | 2026-12-17 | API specs 13/13; skill:check green |
 | T-06 | Pin all CI workflows to single Node 24 LTS | — | [single-node-lts](plans/single-node-lts/99-execution-plan.md) | Done | ✅ | 2026-12-18 | 3 OSes × Node 24; toolchain spec 5/5; verify:local green |
 | T-07 | Migrate the monorepo toolchain from Yarn 1 to pnpm 12 | — | [pnpm-migration](plans/pnpm-migration/99-execution-plan.md) | Done | ✅ | 2026-12-18 | Full `pnpm verify` green (turbo 19/19 + perf); docs:check 21/21; audit clean |
+| T-08 | Fix pnpm release blockers | — | [pnpm-release-hardening](plans/pnpm-release-hardening/99-execution-plan.md) | Done | ✅ | 2026-12-18 | Lockstep 1.4.1 workspace preservation; Code Editor release check green |
