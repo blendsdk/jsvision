@@ -3,3 +3,7 @@ packages:
 
 allowBuilds:
   esbuild: true
+
+# npm availability can lag behind an accepted publish (malware scanning). Wait for the
+# registry to expose each version before lockstep pushes the release tag and GitHub Release.
+publishWaitTimeout: 600000

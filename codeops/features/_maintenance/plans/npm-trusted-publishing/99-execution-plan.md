@@ -1,7 +1,8 @@
 # Task T-09: Adopt npm trusted publishing (OIDC) for releases
 
 > **Type**: Task (lightweight) · **Feature**: _maintenance · **CodeOps Artifact Schema**: 1
-> **Progress**: 1/2 tasks (50%) — trusted publishers configured for all seven packages; retrying release via master-push trigger
+> **Progress**: 3/3 tasks (100%)
+> **Last Updated**: 2026-12-18
 > **Reasoning**: medium — release authentication change with per-package npm configuration
 
 ## Objective
@@ -17,8 +18,13 @@ secret.
   publish path; switch the trigger from `pull_request_target` to `push` on `master` (npm rejects
   OIDC tokens from `pull_request_target`) and drop `setup-node` `registry-url` so no dummy
   `NODE_AUTH_TOKEN` `.npmrc` is written. ✅
-- [ ] T-09.2 Configure `npm trust github` for all seven published packages (repository
+- [x] T-09.2 Configure `npm trust github` for all seven published packages (repository
   `blendsdk/jsvision`, workflow `release.yml`, `--allow-publish`) and verify the next release
-  publishes with provenance.
+  publishes with provenance. ✅ (Release run 50346528741 succeeded; v1.8.0 published for core,
+  i18n, ui, code-editor, datagrid, files, forms with SLSA provenance/v1 attestations; GitHub
+  Release and tag v1.8.0 created; develop back-merged)
+- [x] T-09.3 Set `publishWaitTimeout: 600000` in `pnpm-workspace.yaml` so future releases wait for
+  npm registry availability (observed ~2 minute malware-scan propagation lag) before lockstep
+  pushes the release tag and GitHub Release. ✅
 
-**Verify**: Release workflow publishes all seven packages with provenance and no NPM_TOKEN.
+**Verify**: `pnpm verify`; Release workflow publishes all seven packages with provenance.
