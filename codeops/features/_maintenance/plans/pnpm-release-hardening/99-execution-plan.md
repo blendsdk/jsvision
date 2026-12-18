@@ -28,4 +28,11 @@ package check must run under pnpm.
   shared host load average was 20–38; CI runs the authoritative full gate on clean runners after
   push.)
 
+## Deployment note
+
+GitHub now blocks `pull_request_target` in public repositories by default unless an applicable
+Actions event policy allows it. The repository admin policy `Allow pull_request_target for Release
+workflow` (policy id 35802) allows the event only for `.github/workflows/release.yml`, which
+checks out the trusted default branch and never executes pull-request-head code.
+
 **Verify**: `pnpm verify`
